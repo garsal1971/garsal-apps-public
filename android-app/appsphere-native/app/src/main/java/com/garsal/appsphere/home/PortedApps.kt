@@ -22,7 +22,7 @@ object Route {
     /** 🔔 Le notifiche ricevute e non ancora gestite (dalla campanella in home). */
     const val NOTIFICHE = "notifiche"
 
-    /** 📨 Inoltro di SMS e WhatsApp a Supabase (dal ⚙️ della home). */
+    /** 📨 Inoltro di SMS e WhatsApp: la sezione ⏳ Da decidere (le altre in `SezioneInoltro`). */
     const val INOLTRO = "inoltro"
 }
 

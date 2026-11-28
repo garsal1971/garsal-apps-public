@@ -5490,7 +5490,17 @@ sarebbe riscrivere OpenPGP a mano, che in un forziere è precisamente ciò che n
 
 ### 📨 Inoltro messaggi: SMS e WhatsApp in `msg_messaggi` (APK 1.0.161, ⏳ da decidere dalla 1.0.162)
 
-`inoltro/` nell'APK nativa, dal ⚙️ della home → «📨 Inoltro messaggi» (o dalla notifica dei
+☰ **Il menù della home** (APK 1.0.171, `home/MenuHome.kt`) ha preso il posto del ⚙️: un cassetto
+che si apre da destra, con 📱 **Versione e aggiornamento** (il `DialogoAggiornamento` di sempre) e
+📨 **Inoltro messaggi** diviso in sei voci, una per `SezioneInoltro` e una rotta ciascuna:
+🔐 Permessi e fonti · 📩 Impostazioni SMS (impianto e mittenti) · 💬 Impostazioni WhatsApp (chat)
+· ⏳ Da decidere · 📤 Invio e registro · 🗂 Archivio. `InoltroScreen(sezione)` mostra la sola
+sezione scelta, e l'archivio si legge solo nella sua. ⚠️ ⏳ Da decidere tiene `Route.INOLTRO`, la
+rotta della notifica. ⚠️ Il cassetto a chiuso non ha il gesto di apertura (`gesturesEnabled`): il
+campo delle bolle si trascina. Il lato destro è la direzione girata a RTL attorno a
+`ModalNavigationDrawer` e rimessa dentro.
+
+`inoltro/` nell'APK nativa, dal ☰ della home (o dalla notifica dei
 messaggi da decidere, `Destinazione.INOLTRO`). Gli SMS (`SmsReceiver`, `RECEIVE_SMS`) e le
 notifiche di `com.whatsapp` / `com.whatsapp.w4b` (`WhatsAppListener`, accesso alle notifiche)
 passano dai filtri **sul telefono** (`Inoltro.esito`), poi in una coda su file

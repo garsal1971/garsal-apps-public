@@ -58,6 +58,7 @@ import com.garsal.appsphere.memo.MemoScreen
 import com.garsal.appsphere.notifiche.Notifiche
 import com.garsal.appsphere.notifiche.NotificheScreen
 import com.garsal.appsphere.inoltro.InoltroScreen
+import com.garsal.appsphere.inoltro.SezioneInoltro
 import com.garsal.appsphere.notifiche.Push
 import com.garsal.appsphere.obiettivi.ObiettiviScreen
 import com.garsal.appsphere.obiettivi.PianoScreen
@@ -447,8 +448,11 @@ private fun Navigazione() {
         composable(Route.NOTIFICHE) {
             NotificheScreen(onIndietro = { nav.popBackStack() })
         }
-        composable(Route.INOLTRO) {
-            InoltroScreen(onIndietro = { nav.popBackStack() })
+        // 📨 Una rotta per sezione: ognuna è una voce del ☰ della home.
+        SezioneInoltro.entries.forEach { sezione ->
+            composable(sezione.rotta) {
+                InoltroScreen(sezione = sezione, onIndietro = { nav.popBackStack() })
+            }
         }
     }
 }
