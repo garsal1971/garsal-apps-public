@@ -23,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.TextButton
@@ -36,6 +36,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -162,6 +170,29 @@ fun HomeScreen(
     // centrare col dito. Stesso tetto della top bar.
     val scala = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
 
+    // ☰ Il menù sta a destra, dov'era il ⚙️: ModalNavigationDrawer apre solo dal lato «iniziale»,
+    // quindi si gira la direzione attorno al cassetto e la si rimette dentro.
+    val cassetto = rememberDrawerState(DrawerValue.Closed)
+    val scopeMenu = rememberCoroutineScope()
+    val direzione = LocalLayoutDirection.current
+    BackHandler(enabled = cassetto.isOpen) { scopeMenu.launch { cassetto.close() } }
+    fun dalMenu(azione: () -> Unit) { scopeMenu.launch { cassetto.close() }; azione() }
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    ModalNavigationDrawer(
+        drawerState = cassetto,
+        // ⚠️ A cassetto chiuso niente gesto di apertura: il campo delle bolle si trascina.
+        gesturesEnabled = cassetto.isOpen,
+        drawerContent = {
+            CompositionLocalProvider(LocalLayoutDirection provides direzione) {
+                MenuHome(
+                    onVersione = { dalMenu { mostraVersione = true } },
+                    onSezione = { rotta -> dalMenu { onApriApp(rotta) } },
+                )
+            }
+        },
+    ) {
+    CompositionLocalProvider(LocalLayoutDirection provides direzione) {
     Scaffold(
         topBar = {
             GarsalTopBar(
@@ -188,13 +219,13 @@ fun HomeScreen(
                             .clickable { onApriApp(Route.NOTIFICHE) },
                     )
                     Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Versione e aggiornamento",
+                        imageVector = Icons.Default.Menu,
+                        contentDescription = "Menù",
                         tint = Palette.light,
                         modifier = Modifier
                             .padding(start = 10.dp)
                             .size(26.dp * scala)
-                            .clickable { mostraVersione = true },
+                            .clickable { scopeMenu.launch { cassetto.open() } },
                     )
                 },
             )
@@ -325,11 +356,13 @@ fun HomeScreen(
             }
         }
     }
+    }
+    }
+    }
 
     if (mostraVersione) {
         DialogoAggiornamento(
             onChiudi = { mostraVersione = false },
-            onInoltro = { onApriApp(Route.INOLTRO) },
         )
     }
 

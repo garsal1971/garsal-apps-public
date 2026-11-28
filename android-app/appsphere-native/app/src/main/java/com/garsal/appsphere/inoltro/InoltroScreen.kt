@@ -50,6 +50,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.garsal.appsphere.core.GarsalTopBar
+import com.garsal.appsphere.home.Route
 import com.garsal.appsphere.core.Palette
 import com.garsal.appsphere.core.Pillola
 import com.garsal.appsphere.core.RigaScorrevole
@@ -110,13 +111,26 @@ private suspend fun cancellaDaArchivio(r: Archiviato) = withContext(Dispatchers.
 }
 
 /**
- * 📨 Inoltro messaggi: permessi, interruttori, ⏳ messaggi da decidere, elenchi, coda,
- * prova e l'archivio letto dal DB (con «✗ Filtra» per riga).
- * Si apre dal ⚙️ della home → «📨 Inoltro messaggi», o dalla notifica dei messaggi da decidere.
+ * Le sezioni di 📨 Inoltro messaggi, una voce ciascuna nel ☰ della home.
+ * ⚠️ [DA_DECIDERE] usa [Route.INOLTRO], la rotta che apre la notifica dei messaggi da decidere.
+ */
+enum class SezioneInoltro(val rotta: String, val titolo: String) {
+    PERMESSI("inoltro_permessi", "🔐 Permessi e fonti"),
+    SMS("inoltro_sms", "📩 Impostazioni SMS"),
+    WHATSAPP("inoltro_whatsapp", "💬 Impostazioni WhatsApp"),
+    DA_DECIDERE(Route.INOLTRO, "⏳ Da decidere"),
+    INVIO("inoltro_invio", "📤 Invio e registro"),
+    ARCHIVIO("inoltro_archivio", "🗂 Archivio"),
+}
+
+/**
+ * 📨 Inoltro messaggi, una sezione per volta (APK 1.0.171): permessi e fonti, SMS (impianto ed
+ * elenchi), WhatsApp (elenchi), ⏳ messaggi da decidere, coda e registro, archivio letto dal DB
+ * (con «✗ Filtra» per riga). Si apre dal ☰ della home, o dalla notifica dei messaggi da decidere.
  */
 @SuppressLint("BatteryLife")
 @Composable
-fun InoltroScreen(onIndietro: () -> Unit) {
+fun InoltroScreen(sezione: SezioneInoltro, onIndietro: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var giro by remember { mutableIntStateOf(0) }   // ridisegno dopo ogni modifica
@@ -196,7 +210,8 @@ fun InoltroScreen(onIndietro: () -> Unit) {
             caricando = false
         }
     }
-    LaunchedEffect(Unit) { caricaArchivio() }
+    // L'archivio si legge solo nella sua sezione: è una chiamata di rete.
+    LaunchedEffect(Unit) { if (sezione == SezioneInoltro.ARCHIVIO) caricaArchivio() }
 
     daFiltrare?.let { r ->
         val quanti = archivio.count { it.fonte == r.fonte && Inoltro.norm(it.chiave) == Inoltro.norm(r.chiave) }
@@ -228,7 +243,7 @@ fun InoltroScreen(onIndietro: () -> Unit) {
         )
     }
 
-    Scaffold(topBar = { GarsalTopBar(titolo = "📨 Inoltro messaggi", onIndietro = onIndietro) }) { p ->
+    Scaffold(topBar = { GarsalTopBar(titolo = sezione.titolo, onIndietro = onIndietro) }) { p ->
         // Si rilegge tutto a ogni `giro`: sono preferenze e file piccoli.
         key(giro) { Column(
             Modifier.fillMaxSize().padding(p).verticalScroll(rememberScrollState()).padding(12.dp),
@@ -236,6 +251,7 @@ fun InoltroScreen(onIndietro: () -> Unit) {
         ) {
             avviso?.let { Text(it, color = Palette.accent, style = MaterialTheme.typography.bodyMedium) }
 
+            if (sezione == SezioneInoltro.PERMESSI) {
             Riquadro("🔐 Permessi") {
                 RigaPermesso("Ricezione SMS", permSms) { chiediSms.launch(Manifest.permission.RECEIVE_SMS) }
                 RigaPermesso("Accesso alle notifiche (WhatsApp)", permNotifiche) {
@@ -263,6 +279,9 @@ fun InoltroScreen(onIndietro: () -> Unit) {
                 )
             }
 
+            }
+
+            if (sezione == SezioneInoltro.SMS) {
             Riquadro("📥 SMS già sul telefono") {
                 Nota(
                     "L'impianto: tutti gli SMS ricevuti del periodo vanno nella tabella, senza passare da " +
@@ -283,15 +302,24 @@ fun InoltroScreen(onIndietro: () -> Unit) {
                 }
             }
 
-            DaDecidere(ctx, ::rifai)
-
-            Riquadro("📋 Elenchi") {
+            Riquadro("📋 Mittenti") {
+                if (!Inoltro.smsAcceso(ctx)) Nota("Gli SMS sono spenti: si accendono da 🔐 Permessi e fonti.")
                 EditorLista(ctx, "📩 SMS inoltrati", Inoltro.FONTE_SMS, true, "numero o sigla (es. UniCredit)", ::rifai)
                 EditorLista(ctx, "📩 SMS filtrati", Inoltro.FONTE_SMS, false, "numero o sigla", ::rifai)
+            }
+            }
+
+            if (sezione == SezioneInoltro.WHATSAPP) {
+            Riquadro("📋 Chat") {
+                if (!Inoltro.waAcceso(ctx)) Nota("WhatsApp è spento: si accende da 🔐 Permessi e fonti.")
                 EditorLista(ctx, "💬 Chat WhatsApp inoltrate", Inoltro.FONTE_WA, true, "nome come in WhatsApp", ::rifai)
                 EditorLista(ctx, "💬 Chat WhatsApp filtrate", Inoltro.FONTE_WA, false, "nome come in WhatsApp", ::rifai)
             }
+            }
 
+            if (sezione == SezioneInoltro.DA_DECIDERE) DaDecidere(ctx, ::rifai)
+
+            if (sezione == SezioneInoltro.INVIO) {
             Riquadro("📤 Invio") {
                 val inCoda = Inoltro.coda(ctx).size
                 Text(if (inCoda == 0) "Coda vuota" else "$inCoda in attesa di rete o di login")
@@ -317,6 +345,9 @@ fun InoltroScreen(onIndietro: () -> Unit) {
                 }
             }
 
+            }
+
+            if (sezione == SezioneInoltro.ARCHIVIO) {
             Riquadro("🗂 In archivio") {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Pillola(if (caricando) "Carico…" else "↻ Rileggi", Palette.accent) { if (!caricando) caricaArchivio() }
@@ -348,6 +379,7 @@ fun InoltroScreen(onIndietro: () -> Unit) {
                             modifier = Modifier.clickable { daFiltrare = m }.padding(vertical = 4.dp))
                     }
                 }
+            }
             }
         } }
     }
