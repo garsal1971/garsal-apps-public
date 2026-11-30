@@ -3054,6 +3054,7 @@ disegno dalle posizioni di **tutti** i portafogli. Apri → porta alla vista
   periodo» (entrate − uscite importate). Fra i saldi della banca vince il contabile
   (`TIPI_SALDO`). Lo leggono `leggiSaldo()` in Spese Personali e `leggiSaldoSal()` in Finanza:
   cambiando la forma del JSON, cambiale insieme.
+- **⬇️ PDF** (v1.37.3, `cumulativoPdf`): A4 orizzontale con KPI, righe (segue il filtro Tipo), Totale, liquidità e conto; stessi numeri di `cumulativoStats()`, niente grafichini. jsPDF caricato al primo clic come nei Report.
 - Non tocca database, snapshot né l'app nativa.
 - ⚠️ **`S.priceHistory` resta di ~1000 righe (un mese) per tutta Finanza** (v1.35.2,
   `caricaPriceHistory`): basta per prezzo attuale e chiusura di ieri, e un titolo senza righe
