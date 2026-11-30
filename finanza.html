@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.37.2</title>
+  <title>GarsalFinanza v1.37.3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -627,8 +627,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.37.2';
-const APP_BUILD   = '2026-11-28T01:00:00Z';
+const APP_VERSION = 'v1.37.3';
+const APP_BUILD   = '2026-11-30T12:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -2563,6 +2563,7 @@ function renderPortafoglioCumulativo() {
           <p class="page-sub">Virtuale, solo lettura · tutti i portafogli sommati per intero (non per quota)</p>
         </div>
       </div>
+      <button class="btn btn-sm btn-outline" data-action="cumul-pdf" title="Scarica il cumulativo in PDF (segue il filtro Tipo)">⬇️ PDF</button>
     </div>
     <div class="kpi-grid">
       ${kpi('Valore intero', fmtEUR(c.totale), 'neutral')}
@@ -2629,6 +2630,74 @@ function renderPortafoglioCumulativo() {
           </tr>` : ''}
         </tbody></table></div>`}
     </div>`);
+}
+/* ── Σ Il cumulativo in PDF ───────────────────────────────────────────────────
+   Gli stessi numeri della tabella (cumulativoStats), con lo stesso filtro Tipo:
+   il PDF dice quel che si vede. Niente grafichini: non stanno in una tabella. */
+async function cumulativoPdf(btn) {
+  const c = cumulativoStats();
+  const tipo = S.cumulTipo && c.titoli.some(r => r.product.asset_type === S.cumulTipo) ? S.cumulTipo : '';
+  const nomeTipo = v => (ASSET_MAP[v] || [v || ''])[0];
+  const righe = tipo ? c.titoli.filter(r => r.product.asset_type === tipo) : c.titoli;
+  const peso = v => c.totale > 0 ? fmtPct(v / c.totale * 100).replace(/^\+/, '') : '—';
+  const oggi = new Date();
+  const data = `${oggi.getFullYear()}-${String(oggi.getMonth() + 1).padStart(2, '0')}-${String(oggi.getDate()).padStart(2, '0')}`;
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ PDF…'; }
+  try {
+    await repCarica('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    await repCarica('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
+    doc.setFontSize(14); doc.text('Portafoglio cumulativo' + (tipo ? ' · ' + nomeTipo(tipo) : ''), 40, 40);
+    doc.setFontSize(9); doc.setTextColor(120);
+    doc.text(`GarsalFinanza · ${oggi.toLocaleDateString('it-IT')} · tutti i portafogli sommati per intero (non per quota)`, 40, 56);
+    doc.setTextColor(20); doc.setFontSize(10);
+    const kpiTxt = [
+      'Valore intero: ' + fmtEUR(c.totale),
+      c.cash > 0 ? 'di cui liquidità: ' + fmtEUR(c.cash) : null,
+      'Investito: ' + fmtEUR(c.investito),
+      'P&L: ' + fmtEUR(c.pnl) + (c.pnlPct != null ? ' (' + fmtPct(c.pnlPct) + ')' : ''),
+      'Var. 1d: ' + fmtPct(c.dailyPct),
+    ].filter(Boolean).join('   ·   ');
+    doc.text(kpiTxt.replace(/\u202F/g, ' '), 40, 76);
+    const body = righe.map(r => [
+      r.product.symbol, r.product.name || '', nomeTipo(r.product.asset_type), fmtQty(r.qty),
+      r.currentPrice != null ? fmtEURc(r.currentPrice) : '—',
+      r.pd ? fmtPct(r.pd.change_pct) : '—',
+      fmtEUR(r.value), peso(r.value),
+      r.pnl != null ? fmtEUR(r.pnl) : '—', r.pnlPct != null ? fmtPct(r.pnlPct) : '—',
+      r.portafogli.join(', '),
+    ]);
+    const foot = [];
+    if (righe.length) {
+      const tv = righe.reduce((a, r) => a + r.value, 0);
+      const conP = righe.filter(r => r.pnl != null);
+      const pnl = conP.reduce((a, r) => a + r.pnl, 0);
+      const cost = conP.reduce((a, r) => a + r.cost, 0);
+      foot.push([`Totale (${righe.length} ${righe.length === 1 ? 'titolo' : 'titoli'})`, '', '', '', '', '',
+        fmtEUR(tv), peso(tv), conP.length ? fmtEUR(pnl) : '—', cost > 0 ? fmtPct(pnl / cost * 100) : '—',
+        conP.length < righe.length ? 'P&L senza le monete a saldi' : '']);
+    }
+    if (!tipo && c.cashFondi > 0)
+      body.push(['Liquidità', 'Liquidità dei fondi collegati', '', '', '', '', fmtEUR(c.cashFondi), peso(c.cashFondi), '—', '—', '']);
+    if (!tipo && c.salSaldo)
+      body.push(['Conto Spese Pers.', 'Saldo letto dalla banca' + (c.salSaldo.data ? ' al ' + fmtDate(String(c.salSaldo.data).slice(0, 10)) : ''),
+        '', '', '', '', fmtEUR(c.contoSal), peso(c.contoSal), '—', '—', '']);
+    // Lo spazio stretto (U+202F) che Intl mette in alcuni formati non sta nel font di jsPDF.
+    const pulito = v => String(v).replace(/\u202F/g, ' ');
+    body.forEach((r, i) => { body[i] = r.map(pulito); }); foot.forEach((r, i) => { foot[i] = r.map(pulito); });
+    const destra = {}; [3, 4, 5, 6, 7, 8, 9].forEach(i => { destra[i] = { halign: 'right' }; });
+    doc.autoTable({ startY: 90,
+      head: [['Simbolo', 'Nome', 'Tipo', 'Qtà', 'Prezzo', 'Var. 1d', 'Valore', 'Peso', 'P&L', 'P&L %', 'Portafogli']],
+      body, foot, showFoot: 'lastPage',
+      styles: { fontSize: 8, cellPadding: 3 }, headStyles: { fillColor: [0, 129, 200] },
+      footStyles: { fillColor: [230, 230, 230], textColor: 20, fontStyle: 'bold' },
+      columnStyles: { ...destra, 1: { cellWidth: 150 }, 10: { cellWidth: 120 } } });
+    doc.save(`cumulativo-${data}.pdf`);
+  } catch (err) {
+    alert('Errore PDF: ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⬇️ PDF'; }
+  }
 }
 /* ── Σ Il dettaglio di un titolo del cumulativo ───────────────────────────────
    Dati dalla stessa cumulativoStats() della tabella (per intero, non per quota),
@@ -8975,6 +9044,7 @@ document.addEventListener('click', async e => {
     case 'report-out':      reportOut(t.dataset.fmt); break;
     case 'view-portfolio':  navigate('portafoglio-detail', t.dataset.id); break;
     case 'titolo-cumul':    navigate('titolo-cumulativo', t.dataset.id); break;
+    case 'cumul-pdf':       cumulativoPdf(t); break;
     case 'tit-periodo':     S.titPeriodo = t.dataset.tf; renderTitoloCumulativo(); break;
     case 'new-portfolio':   openNewPortfolioModal(); break;
     case 'edit-portfolio':  openNewPortfolioModal(t.dataset.id); break;
