@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Habit Stack Tracker v9.11.6</title>
+    <title>Habit Stack Tracker v9.11.7</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
@@ -1856,8 +1856,8 @@
         // ==========================================
         // VERSION
         // ==========================================
-        const APP_VERSION = 'v9.11.6';
-        const BUILD_TIME  = '2026-12-01T23:00:00Z';
+        const APP_VERSION = 'v9.11.7';
+        const BUILD_TIME  = '2026-12-01T23:20:00Z';
         console.log('%c Habit Stack ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
             'background:#FF3366;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
             'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -3517,6 +3517,7 @@
                 const isCompleted = completion && completion.status === 'completed';
                 const isFailed = completion && (completion.status === 'failed' || completion.status === 'missed');
                 const btnFailClass = completion?.status === 'missed' ? 'btn-missed' : isFailed ? 'btn-failed' : '';
+                const riquadro = classeSlot(completion);
 
                 // Usa oggi senza conversione UTC
                 const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
@@ -3542,6 +3543,7 @@
                     isCompleted,
                     isFailed,
                     btnFailClass,
+                    riquadro,
                     isToday,
                     canComplete
                 };
@@ -3555,7 +3557,7 @@
             // del ciclo a oggi), che si correggono in tutt'e due le direzioni.
             const actionDays = weekDays.filter(d => d.canComplete);
             const actionHtml = actionDays.map(day => `
-                <div class="week-action-row" data-week-day="${day.dateStr}" data-habit-week="${habit.id}">
+                <div class="week-action-row slot-riquadro ${day.riquadro}" data-week-day="${day.dateStr}" data-habit-week="${habit.id}">
                     <span class="week-action-label">${day.dayName}${day.isToday ? ' · oggi' : ''}</span>
                     <div class="state-buttons" style="gap: 0.4rem;">
                         <button class="simple-btn ${day.isCompleted ? 'btn-completed' : ''}"
@@ -4319,6 +4321,10 @@
             const btnFailClass = completion?.status === 'missed' ? 'btn-missed' : isFailed ? 'btn-failed' : '';
 
             console.log(`📊 Stato week-day: isCompleted=${isCompleted}, isFailed=${isFailed}`);
+
+            // 🎨 Il riquadro del giorno dice la scelta (v9.11.7)
+            weekDay.classList.remove('slot-fatto', 'slot-jolly', 'slot-mancato');
+            if (classeSlot(completion)) weekDay.classList.add(classeSlot(completion));
 
             // Aggiorna bottoni del week-day
             const btnComplete = weekDay.querySelector('[data-action="complete"]');
