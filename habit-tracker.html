@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Habit Stack Tracker v9.11.1</title>
+    <title>Habit Stack Tracker v9.11.2</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
@@ -1855,7 +1855,7 @@
         // ==========================================
         // VERSION
         // ==========================================
-        const APP_VERSION = 'v9.11.1';
+        const APP_VERSION = 'v9.11.2';
         const BUILD_TIME  = '2026-12-01T15:00:00Z';
         console.log('%c Habit Stack ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
             'background:#FF3366;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
@@ -2427,6 +2427,9 @@
                 updateTimeSlot(habitId, time, dateStr, newState);
                 refreshDebugStats();
                 await riconcilia({ dopo: habitId });
+                // Un giorno passato lasciato vuoto la riconciliazione lo ha
+                // appena riscritto `missed`: si ridisegna dal dato vero.
+                if (targetDate < localDateStr()) updateTimeSlot(habitId, time, targetDate, newState);
             } catch (error) {
                 console.error('❌ Errore impostazione stato orario:', error);
                 showToast('Errore nel salvataggio');
@@ -2451,7 +2454,8 @@
             });
             
             const isCompleted = completion && completion.status === 'completed';
-            const isFailed = completion && completion.status === 'failed';
+            const btnFailClass = completion?.status === 'missed' ? 'btn-missed'
+                : completion?.status === 'failed' ? 'btn-failed' : '';
 
             const btnComplete = timeSlot.querySelector('[data-action="complete"]');
             const btnSkip = timeSlot.querySelector('[data-action="fail"]');
@@ -2462,8 +2466,8 @@
             }
             
             if (btnSkip) {
-                btnSkip.classList.remove('btn-failed');
-                if (isFailed) btnSkip.classList.add('btn-failed');
+                btnSkip.classList.remove('btn-failed', 'btn-missed');
+                if (btnFailClass) btnSkip.classList.add(btnFailClass);
             }
 
             // Ricalcola disabled e visibilità bottoni in base al nuovo stato
@@ -2500,7 +2504,7 @@
 
 
         // 🎨 Il colore della card di un giorno a più orari, come quello di una
-        // giornaliera (v9.11.1): tutti gli orari fatti = verde, almeno un mancato
+        // giornaliera (v9.11.2): tutti gli orari fatti = verde, almeno un mancato
         // = arancio, almeno un saltato col jolly = blu, altrimenti neutra. Prima
         // la card passata prendeva la classe `past` (grigia e sbiadita) anche
         // con le spunte, e «tutti fatti» contava anche i ✕.
@@ -3863,6 +3867,7 @@
                 updateWeekDay(habitId, dateStr, newState);
                 refreshDebugStats();
                 await riconcilia({ dopo: habitId });
+                if (dateStr < localDateStr()) updateWeekDay(habitId, dateStr, newState);
             } catch (error) {
                 console.error('❌ Errore impostazione stato week-day:', error);
                 showToast('Errore nel salvataggio');
@@ -3877,6 +3882,7 @@
                 if (habit && habit.frequency === 'count_window') renderHabitsTimeline();
                 refreshDebugStats();
                 await riconcilia({ dopo: habitId });
+                if (dateStr < localDateStr()) updateSingleCard(habitId, dateStr, newState);
             } catch (error) {
                 console.error('❌ Errore impostazione stato:', error);
                 showToast('Errore nel salvataggio');
@@ -5368,6 +5374,12 @@
                     const isFailed = completion && (completion.status === 'failed' || completion.status === 'missed');
 
                     addDebugLog(`🕐 ${time}: ${action}, completed=${isCompleted}, skipped=${isFailed}`);
+                    // ⚠️ Un giorno passato già mancato resta mancato: la ✕ non lo
+                    // toglie (la riconciliazione lo riscriverebbe comunque).
+                    if (action === 'fail' && completion?.status === 'missed' && dateStr < localDateStr()) {
+                        showToast('Giorno già mancato: il jolly resta consumato');
+                        return;
+                    }
                     
                     if (action === 'complete') {
                         setTimeState(habitId, time, dateStr, isCompleted ? 'none' : 'completed');
@@ -5392,6 +5404,12 @@
                     const isFailed = completion && (completion.status === 'failed' || completion.status === 'missed');
 
                     addDebugLog(`📅 ${dateStr}: ${action}, completed=${isCompleted}, skipped=${isFailed}`);
+                    // ⚠️ Un giorno passato già mancato resta mancato: la ✕ non lo
+                    // toglie (la riconciliazione lo riscriverebbe comunque).
+                    if (action === 'fail' && completion?.status === 'missed' && dateStr < localDateStr()) {
+                        showToast('Giorno già mancato: il jolly resta consumato');
+                        return;
+                    }
                     
                     if (action === 'complete') {
                         setWeekDayState(habitId, dateStr, isCompleted ? 'none' : 'completed');
@@ -5415,6 +5433,12 @@
                 const isFailed = completion && (completion.status === 'failed' || completion.status === 'missed');
 
                 addDebugLog(`🔘 ${dateStr}: ${action}, completed=${isCompleted}, skipped=${isFailed}`);
+                    // ⚠️ Un giorno passato già mancato resta mancato: la ✕ non lo
+                    // toglie (la riconciliazione lo riscriverebbe comunque).
+                    if (action === 'fail' && completion?.status === 'missed' && dateStr < localDateStr()) {
+                        showToast('Giorno già mancato: il jolly resta consumato');
+                        return;
+                    }
 
                 if (action === 'complete') {
                     if (isCompleted) {

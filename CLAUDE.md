@@ -6252,6 +6252,9 @@ I punti dove la regola *è* la funzionalità, e non un dettaglio:
   sulle schede di `StoricoFinestre` in 📋 Tutte. I pallini rossi li riallinea `hb_reconcile`, che
   da `20261201100000_hb_cw_finestre_passate.sql` **toglie** le righe `missed` di troppo
   (progressivo oltre N − fatte) prima di aggiungere quelle che mancano.
+  ⚠️ **Togliere ✕ o ✓ da un giorno passato lo lascia `missed` (giallo) e il jolly resta consumato;
+  la ✕ su un giorno già `missed` non fa niente** (web v9.11.1: la scheda si ridisegna dopo la
+  riconciliazione; APK 1.0.174: ✕ arancio e senza effetto sul mancato).
 - **Interrompi ↔ Riprendi** sono le due direzioni di `hb_habits.status` fra `active` e `stopped`, e
   non passano dall'archivio: un'abitudine interrotta resta in `hb_habits` con tutte le sue spunte,
   ma esce dalla dashboard e dalla riconciliazione, quindi da lì in poi non genera `missed`, non
