@@ -3023,7 +3023,11 @@ invece di finirla con uno `slice`, che lasciava senza colore le posizioni dalla 
 disegno dalle posizioni di **tutti** i portafogli. Apri → porta alla vista
 `portafoglio-cumulativo` (`renderPortafoglioCumulativo`), senza transazioni né modifiche.
 
-- ⚠️ **Per intero, non per quota**: il possesso % dei singoli portafogli NON si applica.
+- ⚠️ **In quota** (v1.37.4; fino alla v1.37.3 era per intero): importi (valore, costo, P&L,
+  var. 1d, liquidità dei fondi, versato dei portafogli a saldi) moltiplicati per il possesso % di
+  ciascun portafoglio; **quantità e prezzi restano interi**, come in `renderPortafoglioDetail`, e il
+  costo medio del dettaglio si calcola sul costo intero (`costIntero`). Il Conto Spese Personali
+  entra intero. ⚠️ Il gemello nativo (`Cumulativo.da`) è ancora **per intero**.
 - **Lo stesso titolo in più portafogli è una riga sola** (quantità, valore e costo sommati),
   con l'elenco dei portafogli in cui sta e il peso % sul totale.
 - **La liquidità entra nel valore** come riga «💶 Liquidità».
