@@ -526,7 +526,11 @@ private fun SchedaAbitudine(
                     }
                 } else {
                     val statoOggi = stato.statoDi(abitudine.id, oggi)
-                    RiquadroSpunte(bordoDiStato(statoOggi)) {
+                    // 🟡 Giallo solo sulle giornaliere: la settimanale porta i sette pallini.
+                    RiquadroSpunte(
+                        bordoDiStato(statoOggi),
+                        scelto = statoOggi != null && !abitudine.settimanale,
+                    ) {
                         Spunte(statoOggi) { nuovo -> onSegna(oggi, nuovo, null) }
                         // I pulsanti prima e il riepilogo dopo, come nella
                         // scheda della settimana nel web: si agisce su oggi,
@@ -786,7 +790,7 @@ private fun GiorniDelCiclo(
             }
         } else {
             val s = stato.statoDi(abitudine.id, giorno)
-            RiquadroSpunte(bordoDiStato(s)) {
+            RiquadroSpunte(bordoDiStato(s), scelto = s != null && !abitudine.settimanale) {
                 Text(
                     text = etichetta,
                     color = Palette.muted,
