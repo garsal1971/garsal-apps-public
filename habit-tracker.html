@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Habit Stack Tracker v9.11.1</title>
+    <title>Habit Stack Tracker v9.11.2</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
@@ -1855,8 +1855,8 @@
         // ==========================================
         // VERSION
         // ==========================================
-        const APP_VERSION = 'v9.11.1';
-        const BUILD_TIME  = '2026-12-01T12:30:00Z';
+        const APP_VERSION = 'v9.11.2';
+        const BUILD_TIME  = '2026-12-01T15:00:00Z';
         console.log('%c Habit Stack ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
             'background:#FF3366;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
             'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -2492,11 +2492,9 @@
                 const completionsOnDay = completions.filter(c => 
                     c.habit_id === habitId && c.completed_at.startsWith(dateStr)
                 );
-                const completedCount = completionsOnDay.filter(c => c.status === 'completed').length;
-                const allCompleted = completedCount >= habit.daily_times.length;
-                
-                card.classList.remove('completed', 'failed');
-                if (allCompleted) card.classList.add('completed');
+                card.classList.remove('completed', 'failed', 'missed', 'past');
+                const cls = classeCardMulti(habit, dateStr);
+                if (cls) card.classList.add(cls);
             }
 
             // Aggiorna l'header con il nuovo progress e streak
@@ -2504,6 +2502,20 @@
         }
 
 
+
+        // 🎨 Il colore della card di un giorno a più orari, come quello di una
+        // giornaliera (v9.11.2): tutti gli orari fatti = verde, almeno un mancato
+        // = arancio, almeno un saltato col jolly = blu, altrimenti neutra. Prima
+        // la card passata prendeva la classe `past` (grigia e sbiadita) anche
+        // con le spunte, e «tutti fatti» contava anche i ✕.
+        function classeCardMulti(habit, dateStr) {
+            const righe = completions.filter(c => c.habit_id === habit.id && c.completed_at.startsWith(dateStr));
+            const n = (habit.daily_times || []).length;
+            if (n > 0 && righe.filter(c => c.status === 'completed').length >= n) return 'completed';
+            if (righe.some(c => c.status === 'missed')) return 'missed';
+            if (righe.some(c => c.status === 'failed')) return 'failed';
+            return '';
+        }
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -3646,7 +3658,8 @@
                     return c.completed_at.substring(11, 16);
                 });
 
-                const allCompleted = completedTimes.length >= times.length;
+                const cardClass = classeCardMulti(habit, dateStr);
+                const allCompleted = cardClass === 'completed';
 
                 const timeSlots = times.map(time => {
                     const completion = completionsOnDay.find(c => {
@@ -3683,7 +3696,7 @@
                 }).join('');
 
                 return `
-                    <div class="day-card ${isToday ? 'today' : ''} ${isPast ? 'past' : ''} ${allCompleted ? 'completed' : ''} ${isFuture ? 'future' : ''}" 
+                    <div class="day-card ${isToday ? 'today' : ''} ${cardClass} ${isFuture ? 'future' : ''}" 
                          data-habit="${habit.id}" 
                          data-date="${dateStr}"
                          data-completed="${allCompleted}">
