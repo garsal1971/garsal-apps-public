@@ -3120,6 +3120,13 @@ nel registro le quantità che risultavano dalle transazioni e ha passato il port
   cambiare insieme). Senza prezzo una moneta vale 0: non c'è un costo su cui ripiegare. Dal
   12 ottobre 2026 costo e P&L totali degli snapshot non contano più le crypto.
 - La regola sta in `fnz_posizioni`, quindi home, recap e snapshot si allineano da soli.
+- ⚠️ **Dal 1° dicembre 2026 il portafoglio CRYPTO è tornato a `'transazioni'`**: i carichi sono
+  **ricostruiti**, non veri — a ogni versamento del fondo collegato si è ipotizzato di comprare una
+  parte delle monete di oggi (solo quelle già quotate quel giorno), coi prezzi storici di
+  Coinbase/Gate.io, in modo che il costo totale sia il versato e le quantità finali quelle del
+  registro. Le righe portano la nota «ricostruita (ipotesi dai versamenti del fondo)». Fatto coi
+  soli dati in produzione, senza migration in repo. Nessun portafoglio è oggi a `'saldi'`, ma la
+  regola resta in codice.
 - ⚠️ **Un portafoglio a saldi non ha liquidità** (`20261012120000_fnz_liquidita_saldi.sql`):
   tutto quel che il fondo collegato raccoglie è convertito in crypto, quindi `fnz_liquidita` dà
   `cash = 0` per `gestione = 'saldi'` — altrimenti ogni versamento comparirebbe come contante in
