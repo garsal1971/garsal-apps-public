@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Habit Stack Tracker v9.10.1</title>
+    <title>Habit Stack Tracker v9.11.1</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
@@ -1855,8 +1855,8 @@
         // ==========================================
         // VERSION
         // ==========================================
-        const APP_VERSION = 'v9.10.1';
-        const BUILD_TIME  = '2026-12-01T10:30:00Z';
+        const APP_VERSION = 'v9.11.1';
+        const BUILD_TIME  = '2026-12-01T12:30:00Z';
         console.log('%c Habit Stack ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
             'background:#FF3366;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
             'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -2733,24 +2733,48 @@
         // Quante ne ho già segnate OGGI (il tetto `P` si conta sul giorno, non
         // sulla finestra): è quello che spegne il ＋ fino a domani.
         function cwOggiCount(habit) {
-            const oggiStr = localDateStr();
+            return cwGiornoCount(habit, localDateStr());
+        }
+        function cwGiornoCount(habit, giornoStr) {
             return completions.filter(c => c.habit_id === habit.id
-                && c.status === 'completed' && c.completed_at.startsWith(oggiStr)).length;
+                && c.status === 'completed' && c.completed_at.startsWith(giornoStr)).length;
+        }
+        // ✏️ v9.11.0: il giorno su cui va un ＋ dato alla finestra `k`. Nella
+        // finestra in corso è oggi; in una già chiusa è l'ultimo giorno che ha
+        // ancora posto sotto il tetto P (null = nessuno).
+        function cwGiornoPerPiu(habit, k) {
+            const { M, P } = cwParams(habit);
+            const ws = cwWindowStartByIndex(habit, k); if (!ws) return null;
+            const oggi = new Date(); oggi.setHours(12, 0, 0, 0);
+            const we = new Date(ws); we.setDate(ws.getDate() + M - 1);
+            if (oggi >= ws && oggi <= we) {
+                const o = localDateStr();
+                return cwGiornoCount(habit, o) < P ? o : null;
+            }
+            if (we >= oggi) return null; // futura
+            for (let d = new Date(we); d >= ws; d.setDate(d.getDate() - 1)) {
+                const g = localDateStr(d);
+                if (cwGiornoCount(habit, g) < P) return g;
+            }
+            return null;
         }
         // ⚠️ Il ＋ NON passa da `setDayState`: quella cerca la riga per
         // `period_key = data` e con più spunte nello stesso giorno aggiornerebbe
         // la prima invece di aggiungerne una. Qui la chiave porta il progressivo
         // del giorno (`2026-09-16#2`), così due spunte sono due righe.
-        async function cwAggiungi(habitId) {
+        async function cwAggiungi(habitId, k) {
             const habit = habits.find(h => h.id === habitId); if (!habit) return;
             if (cwInVolo.has(habitId)) return;
             const { N, M, P } = cwParams(habit);
-            const ws = cwWindowStart(habit, new Date());
+            if (k == null) k = cwCurrentWindowIndex(habit);
+            const ws = k >= 0 ? cwWindowStartByIndex(habit, k) : null;
             if (!ws) { showToast('Questa abitudine non è ancora cominciata'); return; }
             // Lo stesso tetto dei pallini disegnati: max(N, M).
             if (cwWindowDoneCount(habit, ws) >= Math.max(N, M)) { showToast('La finestra è già piena'); return; }
-            const oggiStr = localDateStr();
-            if (cwOggiCount(habit) >= P) { showToast(`Oggi hai già segnato ${P}${P === 1 ? ' volta' : ' volte'}`); return; }
+            // ✏️ v9.11.0: anche una finestra già chiusa; la spunta va sull'ultimo
+            // suo giorno che ha ancora posto sotto il tetto giornaliero.
+            const oggiStr = cwGiornoPerPiu(habit, k);
+            if (!oggiStr) { showToast(k === cwCurrentWindowIndex(habit) ? `Oggi hai già segnato ${P}${P === 1 ? ' volta' : ' volte'}` : 'Tutti i giorni di questa finestra sono già al massimo'); return; }
             cwInVolo.add(habitId);
             try {
                 const { data, error } = await supabaseClient
@@ -2776,14 +2800,16 @@
                 cwInVolo.delete(habitId);
             }
         }
-        // Il − toglie l'ULTIMA spunta della finestra in corso. Le finestre
-        // chiuse non si toccano: i loro pallini rossi hanno già consumato i
-        // jolly, e rimetterci mano riscriverebbe un conto già fatto.
-        async function cwTogli(habitId) {
+        // Il − toglie l'ULTIMA spunta della finestra `k` (di partenza quella in
+        // corso). ✏️ v9.11.0: anche di una finestra già chiusa — i suoi pallini
+        // rossi li riallinea `hb_reconcile` (`20261201100000_…`), che toglie
+        // quelli di troppo e aggiunge quelli che mancano.
+        async function cwTogli(habitId, k) {
             const habit = habits.find(h => h.id === habitId); if (!habit) return;
             if (cwInVolo.has(habitId)) return;
             const { M } = cwParams(habit);
-            const ws = cwWindowStart(habit, new Date()); if (!ws) return;
+            if (k == null) k = cwCurrentWindowIndex(habit);
+            const ws = k >= 0 ? cwWindowStartByIndex(habit, k) : null; if (!ws) return;
             const w0 = new Date(ws); w0.setHours(0, 0, 0, 0);
             const w1 = new Date(w0); w1.setDate(w0.getDate() + M - 1);
             // ⚠️ «L'ultima» è quella col (giorno, progressivo) più alto, non col
@@ -3276,8 +3302,9 @@
             // ⚠️ Un pallino per giorno, ma MAI MENO DEL TRAGUARDO: con N > M
             // (più spunte al giorno) M pallini non basterebbero a contenerlo.
             const caselle = Math.max(N, M);
-            const puoPiu  = corrente && fatte < caselle && oggiFatte < P;
-            const puoMeno = corrente && fatte > 0;
+            // ✏️ v9.11.0: anche le finestre già chiuse si correggono.
+            const puoPiu  = !futura && fatte < caselle && !!cwGiornoPerPiu(habit, k);
+            const puoMeno = !futura && fatte > 0;
 
             let dots = '';
             for (let i = 0; i < caselle; i++) {
@@ -5294,8 +5321,9 @@
                 const cwCard = btn.closest('.cw-card');
                 if (cwCard) {
                     const habitId = cwCard.dataset.habit;
-                    if (btn.dataset.action === 'cw-add') cwAggiungi(habitId);
-                    else if (btn.dataset.action === 'cw-sub') cwTogli(habitId);
+                    const k = Number(cwCard.dataset.window);
+                    if (btn.dataset.action === 'cw-add') cwAggiungi(habitId, k);
+                    else if (btn.dataset.action === 'cw-sub') cwTogli(habitId, k);
                     return;
                 }
 

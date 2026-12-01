@@ -145,9 +145,31 @@ data class AbituatiState(
      * Quante ne ho già segnate **oggi**: il tetto `P` si conta sul giorno e non
      * sulla finestra, ed è quello che spegne il ＋ fino a domani.
      */
-    fun fatteOggi(a: HbAbitudine, oggi: LocalDate = LocalDate.now()): Int {
-        val g = oggi.toString()
+    fun fatteOggi(a: HbAbitudine, oggi: LocalDate = LocalDate.now()): Int = fatteIl(a, oggi)
+
+    /** Quante spunte completate in un giorno qualsiasi (il tetto `P` è per giorno). */
+    fun fatteIl(a: HbAbitudine, giorno: LocalDate): Int {
+        val g = giorno.toString()
         return spunte.count { it.abitudineId == a.id && it.stato == "completed" && it.giorno == g }
+    }
+
+    /**
+     * ✏️ Il giorno su cui va un ＋ dato alla finestra `k`: nella finestra in corso
+     * è oggi; in una già chiusa l'ultimo suo giorno con posto sotto il tetto
+     * `P`; null se non c'è posto o la finestra è futura. Gemella di
+     * `cwGiornoPerPiu()` in `habit-tracker.html` (v9.11.0).
+     */
+    fun giornoPerPiu(a: HbAbitudine, k: Int, oggi: LocalDate = LocalDate.now()): LocalDate? {
+        val inizio = a.inizioFinestra(k) ?: return null
+        val fine = inizio.plusDays((a.m - 1).toLong())
+        if (!oggi.isBefore(inizio) && !oggi.isAfter(fine)) return oggi.takeIf { fatteIl(a, it) < a.p }
+        if (!fine.isBefore(oggi)) return null
+        var g = fine
+        while (!g.isBefore(inizio)) {
+            if (fatteIl(a, g) < a.p) return g
+            g = g.minusDays(1)
+        }
+        return null
     }
 
     /**
@@ -285,9 +307,9 @@ class AbituatiViewModel : ViewModel() {
      * il progressivo del giorno (`2026-09-16#2`), così due spunte sono due
      * righe.
      */
-    fun aggiungi(abitudine: HbAbitudine, oggi: LocalDate = LocalDate.now()) {
+    fun aggiungi(abitudine: HbAbitudine, oggi: LocalDate = LocalDate.now(), finestra: Int? = null) {
         val stato = _state.value
-        val k = abitudine.finestraDi(oggi)
+        val k = finestra ?: abitudine.finestraDi(oggi)
         if (k < 0) {
             _state.value = stato.copy(messaggio = "Questa abitudine non è ancora cominciata")
             return
@@ -298,18 +320,22 @@ class AbituatiViewModel : ViewModel() {
             _state.value = stato.copy(messaggio = "La finestra è già piena")
             return
         }
-        if (stato.fatteOggi(abitudine, oggi) >= abitudine.p) {
+        // ✏️ Anche una finestra già chiusa: la spunta va sull'ultimo suo giorno
+        // che ha ancora posto sotto il tetto giornaliero.
+        val giorno = stato.giornoPerPiu(abitudine, k, oggi)
+        if (giorno == null) {
             _state.value = stato.copy(
-                messaggio = "Oggi hai già segnato ${abitudine.p}" +
-                    (if (abitudine.p == 1) " volta" else " volte"),
+                messaggio = if (k == abitudine.finestraDi(oggi))
+                    "Oggi hai già segnato ${abitudine.p}" + (if (abitudine.p == 1) " volta" else " volte")
+                else "Tutti i giorni di questa finestra sono già al massimo",
             )
             return
         }
         if (!inVolo.add(abitudine.id)) return
-        val prossimo = stato.ultimoProgressivo(abitudine, oggi.toString()) + 1
+        val prossimo = stato.ultimoProgressivo(abitudine, giorno.toString()) + 1
         viewModelScope.launch {
             try {
-                AbituatiRepository.aggiungiSpunta(abitudine.id, oggi, prossimo)
+                AbituatiRepository.aggiungiSpunta(abitudine.id, giorno, prossimo)
                 carica(oggi)
             } catch (e: Exception) {
                 Log.w(TAG, "spunta non riuscita", e)
@@ -321,14 +347,13 @@ class AbituatiViewModel : ViewModel() {
     }
 
     /**
-     * Il **−**: toglie l'ULTIMA spunta della finestra **in corso**.
-     *
-     * ⚠️ Le finestre chiuse non si toccano: i loro pallini rossi hanno già
-     * consumato i jolly, e rimetterci mano riscriverebbe un conto già fatto.
+     * Il **−**: toglie l'ULTIMA spunta della finestra `finestra` (di partenza
+     * quella in corso). ✏️ Anche di una già chiusa: i suoi pallini rossi li
+     * riallinea `hb_reconcile` (`20261201100000_hb_cw_finestre_passate.sql`).
      */
-    fun togli(abitudine: HbAbitudine, oggi: LocalDate = LocalDate.now()) {
+    fun togli(abitudine: HbAbitudine, oggi: LocalDate = LocalDate.now(), finestra: Int? = null) {
         val stato = _state.value
-        val k = abitudine.finestraDi(oggi)
+        val k = finestra ?: abitudine.finestraDi(oggi)
         if (k < 0) return
         val inizio = abitudine.inizioFinestra(k) ?: return
         val fine = inizio.plusDays((abitudine.m - 1).toLong())

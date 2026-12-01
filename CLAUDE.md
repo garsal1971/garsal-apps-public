@@ -6246,11 +6246,15 @@ I punti dove la regola *è* la funzionalità, e non un dettaglio:
   «✏️ Correggi i giorni» (`GiorniDelCiclo`, chiuso di partenza). ⚠️ Passa da
   `hb_set_completion`, che non ha limiti di data: togliere un ✓ vecchio ricalcola i jolly e può
   far scattare il game over, e un giorno passato lasciato vuoto torna `missed` al giro di
-  `hb_reconcile`. ⚠️ **`count_window` resta com'era** (− e ＋ sulla sola finestra in corso): i
-  pallini rossi di una finestra chiusa li scrive la riconciliazione e non li toglierebbe.
+  `hb_reconcile`. ✏️ **Anche `count_window`** (web v9.11.0, APK 1.0.173): ＋ e − valgono su
+  ogni finestra già cominciata. In una chiusa il ＋ va sull'ultimo suo giorno con posto sotto il
+  tetto P (`cwGiornoPerPiu` / `AbituatiState.giornoPerPiu`, gemelle); nel nativo i pulsanti stanno
+  sulle schede di `StoricoFinestre` in 📋 Tutte. I pallini rossi li riallinea `hb_reconcile`, che
+  da `20261201100000_hb_cw_finestre_passate.sql` **toglie** le righe `missed` di troppo
+  (progressivo oltre N − fatte) prima di aggiungere quelle che mancano.
   ⚠️ **Togliere ✕ o ✓ da un giorno passato lo lascia `missed` (giallo) e il jolly resta consumato;
-  la ✕ su un giorno già `missed` non fa niente** (web v9.10.1: la scheda si ridisegna dopo la
-  riconciliazione; APK 1.0.173: ✕ arancio e senza effetto sul mancato).
+  la ✕ su un giorno già `missed` non fa niente** (web v9.11.1: la scheda si ridisegna dopo la
+  riconciliazione; APK 1.0.174: ✕ arancio e senza effetto sul mancato).
 - **Interrompi ↔ Riprendi** sono le due direzioni di `hb_habits.status` fra `active` e `stopped`, e
   non passano dall'archivio: un'abitudine interrotta resta in `hb_habits` con tutte le sue spunte,
   ma esce dalla dashboard e dalla riconciliazione, quindi da lì in poi non genera `missed`, non
@@ -6361,8 +6365,9 @@ I punti dove la regola *è* la funzionalità, e non un dettaglio:
 - ⚠️ **Il ＋ NON passa da `setDayState`** (`cwAggiungi`/`cwTogli`): quella cerca la riga per
   `period_key = data` e con più spunte nello stesso giorno **aggiornerebbe la prima** invece di
   aggiungerne una. La chiave porta quindi il progressivo del giorno (`2026-09-16#2`), così due
-  spunte sono due righe. Il **−** toglie l'ultima spunta della **sola finestra in corso**: quelle
-  chiuse hanno già consumato i jolly, e rimetterci mano riscriverebbe un conto già fatto.
+  spunte sono due righe. Il **−** toglie l'ultima spunta della finestra su cui si preme
+  (dalla v9.11.0 anche una già chiusa: i rossi li riallinea `hb_reconcile`, vedi *I giorni
+  passati si correggono*).
 - ⚠️ **Il progressivo si legge dalla CHIAVE (`cwProgressivo`/`cwUltimoProgressivo`) e non si
   conta**, e «l'ultima» che il − toglie è quella col **(giorno, progressivo) più alto**: dentro un
   giorno il `completed_at` è lo stesso per tutte, quindi ordinarle per lui è un sorteggio — tolta

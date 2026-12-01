@@ -263,6 +263,8 @@ fun AbituatiScreen(
                                             },
                                             onPiu = { vm.aggiungi(abitudine, oggi) },
                                             onMeno = { vm.togli(abitudine, oggi) },
+                                            onPiuFinestra = { k -> vm.aggiungi(abitudine, oggi, k) },
+                                            onMenoFinestra = { k -> vm.togli(abitudine, oggi, k) },
                                             onModifica = {
                                                 inCompilazione = BozzaAbitudine.da(abitudine, stato.regole) to abitudine.id
                                             },
@@ -435,6 +437,8 @@ private fun SchedaAbitudine(
     onSegna: (LocalDate, String, String?) -> Unit,
     onPiu: () -> Unit,
     onMeno: () -> Unit,
+    onPiuFinestra: (Int) -> Unit,
+    onMenoFinestra: (Int) -> Unit,
     onModifica: () -> Unit,
     onInterrompi: () -> Unit,
     onRiprendi: () -> Unit,
@@ -533,7 +537,12 @@ private fun SchedaAbitudine(
             } else {
                 // 📜 In 📋 Tutte si sfogliano TUTTE le finestre e le settimane,
                 // coi rossi delle chiuse; in 🎯 Oggi resta la sola corrente.
-                if (abitudine.aFinestre) StoricoFinestre(abitudine, stato, oggi)
+                if (abitudine.aFinestre) StoricoFinestre(
+                    abitudine, stato, oggi,
+                    modificabile = abitudine.stato == "active",
+                    onPiu = { k -> onPiuFinestra(k) },
+                    onMeno = { k -> onMenoFinestra(k) },
+                )
                 else if (abitudine.settimanale) StoricoSettimane(abitudine, stato, oggi)
                 // ✏️ I giorni del ciclo si correggono da qui, anche già passati
                 // (gemello del web v9.10.0). Non sulle finestre: i loro pallini
@@ -805,7 +814,7 @@ private fun bordoDiStato(statoOggi: String?): Color = when (statoOggi) {
  * e lo scorrimento non serve.
  */
 @Composable
-private fun RigaSimboli(contenuto: @Composable RowScope.() -> Unit) {
+internal fun RigaSimboli(contenuto: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -851,7 +860,7 @@ private val TOCCABILE: Dp = 64.dp
  * misura, a caratteri di sistema molto grandi il glifo uscirebbe dal pulsante.
  */
 @Composable
-private fun PulsanteSimbolo(
+internal fun PulsanteSimbolo(
     simbolo: String,
     descrizione: String,
     sfondo: Color,
@@ -916,7 +925,7 @@ private fun Spunte(statoOggi: String?, onSegna: (String) -> Unit) {
     RigaSimboli {
         val fatto = statoOggi == "completed"
         val fallito = statoOggi == "failed"
-        // ⚠️ Un giorno passato già mancato resta mancato (web v9.10.1): la ✕
+        // ⚠️ Un giorno passato già mancato resta mancato (web v9.11.1): la ✕
         // si accende in arancio e non lo toglie né lo fa diventare jolly.
         val mancato = statoOggi == "missed"
         PulsanteSimbolo(
