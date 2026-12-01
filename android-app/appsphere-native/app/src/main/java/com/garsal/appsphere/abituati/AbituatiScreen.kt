@@ -514,7 +514,7 @@ private fun SchedaAbitudine(
                     // leggerebbero come quattro pulsanti di una cosa sola.
                     abitudine.orari.sorted().forEach { orario ->
                         val statoOra = stato.statoDi(abitudine.id, oggi, orario)
-                        RiquadroSpunte(bordoDiStato(statoOra), scelto = statoOra != null) {
+                        RiquadroSpunte(bordoDiStato(statoOra), fondoDiStato(statoOra)) {
                             Text(
                                 text = "🕑 $orario",
                                 color = Palette.muted,
@@ -529,7 +529,7 @@ private fun SchedaAbitudine(
                     // 🟡 Giallo solo sulle giornaliere: la settimanale porta i sette pallini.
                     RiquadroSpunte(
                         bordoDiStato(statoOggi),
-                        scelto = statoOggi != null && !abitudine.settimanale,
+                        if (abitudine.settimanale) Palette.inputBg else fondoDiStato(statoOggi),
                     ) {
                         Spunte(statoOggi) { nuovo -> onSegna(oggi, nuovo, null) }
                         // I pulsanti prima e il riepilogo dopo, come nella
@@ -720,7 +720,7 @@ private fun Finestra(
 @Composable
 private fun RiquadroSpunte(
     bordo: Color,
-    scelto: Boolean = false,
+    fondo: Color = Palette.inputBg,
     contenuto: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -728,9 +728,9 @@ private fun RiquadroSpunte(
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .border(2.dp, bordo, RoundedCornerShape(10.dp))
-            // 🟡 Un orario già scelto (✓, ✕ o mancato) ha il fondo giallo,
-            // gemello di `.slot-scelto` in habit-tracker.html (v9.11.3).
-            .background(if (scelto) GialloScelto else Palette.inputBg)
+            // 🎨 Il fondo dice la scelta (fondoDiStato), gemello di
+            // `.slot-riquadro` in habit-tracker.html (v9.11.6).
+            .background(fondo)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         content = contenuto,
@@ -778,7 +778,7 @@ private fun GiorniDelCiclo(
         if (abitudine.aPiuOrari) {
             abitudine.orari.sorted().forEach { orario ->
                 val s = stato.statoDi(abitudine.id, giorno, orario)
-                RiquadroSpunte(bordoDiStato(s), scelto = s != null) {
+                RiquadroSpunte(bordoDiStato(s), fondoDiStato(s)) {
                     Text(
                         text = "$etichetta · 🕑 $orario",
                         color = Palette.muted,
@@ -790,7 +790,7 @@ private fun GiorniDelCiclo(
             }
         } else {
             val s = stato.statoDi(abitudine.id, giorno)
-            RiquadroSpunte(bordoDiStato(s), scelto = s != null && !abitudine.settimanale) {
+            RiquadroSpunte(bordoDiStato(s), if (abitudine.settimanale) Palette.inputBg else fondoDiStato(s)) {
                 Text(
                     text = etichetta,
                     color = Palette.muted,
@@ -803,8 +803,17 @@ private fun GiorniDelCiclo(
     }
 }
 
-/** Il fondo di un orario già scelto, `#FEF3C7` come nel web. */
-private val GialloScelto = Color(0xFFFEF3C7)
+/**
+ * Il fondo del riquadro dei bottoni, dalla scelta: verde fatto, blu jolly,
+ * arancio mancato, bianco da fare — gli stessi di `.slot-fatto` /
+ * `.slot-jolly` / `.slot-mancato` nel web.
+ */
+private fun fondoDiStato(stato: String?): Color = when (stato) {
+    "completed" -> Color(0xFFDCFCE7)
+    "failed" -> Color(0xFFBBDEFB)
+    "missed" -> Color(0xFFFFE0B2)
+    else -> Palette.light
+}
 
 /** I giorni alla JavaScript (0 = domenica), come le schede del web. */
 private val NOMI_GIORNO = listOf("Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab")
@@ -812,7 +821,8 @@ private val NOMI_GIORNO = listOf("Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"
 /** Il colore del bordo di un riquadro, dallo stato del periodo che contiene. */
 private fun bordoDiStato(statoOggi: String?): Color = when (statoOggi) {
     "completed" -> Palette.success
-    "failed", "missed" -> Palette.danger
+    "failed" -> BluJolly
+    "missed" -> ArancioMancato
     else -> NeroAbituati
 }
 
