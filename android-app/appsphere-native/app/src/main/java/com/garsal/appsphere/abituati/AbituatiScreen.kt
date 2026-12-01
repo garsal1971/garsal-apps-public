@@ -727,7 +727,8 @@ private fun RiquadroSpunte(bordo: Color, contenuto: @Composable ColumnScope.() -
  * ⚠️ Passa da `hb_set_completion` come le spunte di oggi: è la RPC a
  * ricalcolare i jolly, quindi togliere un ✓ vecchio può consumarne uno e far
  * scattare il game over. Un giorno passato lasciato vuoto torna «mancato» al
- * giro di riconciliazione.
+ * giro di riconciliazione (che `carica` rifà subito), e il jolly resta
+ * consumato; la ✕ su un giorno mancato non fa niente.
  */
 @Composable
 private fun GiorniDelCiclo(
@@ -915,6 +916,9 @@ private fun Spunte(statoOggi: String?, onSegna: (String) -> Unit) {
     RigaSimboli {
         val fatto = statoOggi == "completed"
         val fallito = statoOggi == "failed"
+        // ⚠️ Un giorno passato già mancato resta mancato (web v9.10.1): la ✕
+        // si accende in arancio e non lo toglie né lo fa diventare jolly.
+        val mancato = statoOggi == "missed"
         PulsanteSimbolo(
             simbolo = "✓",
             descrizione = "Fatto",
@@ -925,9 +929,9 @@ private fun Spunte(statoOggi: String?, onSegna: (String) -> Unit) {
         PulsanteSimbolo(
             simbolo = "✕",
             descrizione = "Fallito",
-            sfondo = if (fallito) Palette.danger else Palette.light,
-            testo = if (fallito) Palette.light else Palette.dark,
-            onClick = { onSegna(if (fallito) "none" else "failed") },
+            sfondo = when { fallito -> Palette.danger; mancato -> ArancioMancato; else -> Palette.light },
+            testo = if (fallito || mancato) Palette.light else Palette.dark,
+            onClick = { if (!mancato) onSegna(if (fallito) "none" else "failed") },
         )
     }
     if (statoOggi == "missed") {
@@ -938,6 +942,9 @@ private fun Spunte(statoOggi: String?, onSegna: (String) -> Unit) {
         )
     }
 }
+
+/** L'arancio di un giorno mancato: lo stesso `#FF9800` di `.btn-missed` nel web. */
+internal val ArancioMancato = Color(0xFFFF9800)
 
 /** Il blu del jolly: lo stesso `#2196F3` dei pallini della settimana nel web. */
 internal val BluJolly = Color(0xFF2196F3)
