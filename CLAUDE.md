@@ -3033,7 +3033,7 @@ disegno dalle posizioni di **tutti** i portafogli. Apri → porta alla vista
 - **La liquidità entra nel valore** come riga «💶 Liquidità».
 - Niente tasse; P&L come in `portfolioStats` (portafogli a saldi: investito = versato nel fondo;
   senza fondo collegato le loro monete restano fuori dal P&L).
-- Per ogni titolo un **grafichino del prezzo a 3 mesi** (`sparklineHtml`), da `S.priceHistory`
+- Per ogni titolo un **grafichino del prezzo**, periodo scelto con la tendina nel titolo del riquadro (1 settimana … 2 anni, di partenza 3 mesi; `S.cumulSpark` in memoria, v1.38.1) (`sparklineHtml`), da `S.priceHistory`
   già caricato: nessuna lettura in più.
 - **Colonna Tipo con filtro** (v1.33.1): il badge di `fnz_products.asset_type` e una tendina
   nell'intestazione (`S.cumulTipo`, in memoria). ⚠️ Filtra le **sole righe**: i KPI restano sul
@@ -3048,7 +3048,7 @@ disegno dalle posizioni di **tutti** i portafogli. Apri → porta alla vista
   una richiesta sola e PostgREST ne restituisce al massimo 1000 righe, cioè circa un mese per
   tutti i titoli — con lei 3M, 6M, 1A e «Da inizio» mostravano lo stesso mese. Il dettaglio
   legge lo storico del solo titolo aperto (`caricaStoricoTitolo`, cache `S.storicoTit`), i
-  grafichini i soli ultimi 3 mesi (`caricaStorico3m`), tutt'e due a pagine con `sbQTutto`. Il
+  grafichini il solo periodo scelto (`caricaStoricoSpark`, cache per periodo in `S.storicoSpark`), tutt'e due a pagine con `sbQTutto`. Il
   grafico si disegna dopo la pagina sulla larghezza vera del riquadro, senza stirarsi.
 - **💳 Conto Spese Personali** (v1.35.0): riga sotto la liquidità, compresa nel valore intero e
   nel «di cui liquidità», fuori dal P&L. È il saldo che `spese-personali.html` (v1.2.0) legge
