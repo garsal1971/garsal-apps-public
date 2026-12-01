@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -242,18 +243,35 @@ internal fun Impostazioni(stato: AbituatiState, onAggiorna: () -> Unit, onSvuota
  * sono mancate, sono cose che si possono ancora fare).
  */
 @Composable
-internal fun StoricoFinestre(abitudine: HbAbitudine, stato: AbituatiState, oggi: LocalDate) {
+internal fun StoricoFinestre(
+    abitudine: HbAbitudine,
+    stato: AbituatiState,
+    oggi: LocalDate,
+    modificabile: Boolean = false,
+    onPiu: (Int) -> Unit = {},
+    onMeno: (Int) -> Unit = {},
+) {
     val quante = abitudine.obiettivo.coerceAtLeast(1)
     val corrente = abitudine.finestraDi(oggi).coerceIn(0, quante - 1)
     val lista = rememberLazyListState(initialFirstVisibleItemIndex = corrente)
     LazyRow(state = lista, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items((0 until quante).toList()) { k -> SchedaFinestra(abitudine, stato, oggi, k) }
+        items((0 until quante).toList()) { k ->
+            SchedaFinestra(abitudine, stato, oggi, k, modificabile, { onPiu(k) }, { onMeno(k) })
+        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SchedaFinestra(abitudine: HbAbitudine, stato: AbituatiState, oggi: LocalDate, k: Int) {
+private fun SchedaFinestra(
+    abitudine: HbAbitudine,
+    stato: AbituatiState,
+    oggi: LocalDate,
+    k: Int,
+    modificabile: Boolean,
+    onPiu: () -> Unit,
+    onMeno: () -> Unit,
+) {
     val inizio = abitudine.inizioFinestra(k) ?: return
     val fine = inizio.plusDays((abitudine.m - 1).toLong())
     val passata = fine.isBefore(oggi)
@@ -268,7 +286,7 @@ private fun SchedaFinestra(abitudine: HbAbitudine, stato: AbituatiState, oggi: L
     }
     Column(
         Modifier
-            .width(170.dp)
+            .widthIn(min = 170.dp)
             .clip(RoundedCornerShape(10.dp))
             .border(2.dp, bordo, RoundedCornerShape(10.dp))
             .background(Palette.inputBg)
@@ -292,6 +310,28 @@ private fun SchedaFinestra(abitudine: HbAbitudine, stato: AbituatiState, oggi: L
         if (mancanti > 0) {
             Text("$mancanti non fatt${if (mancanti == 1) "a" else "e"}", color = Palette.danger,
                 style = MaterialTheme.typography.bodySmall)
+        }
+        // ✏️ Anche una finestra già chiusa si corregge (web v9.11.0): il rosso
+        // in più o in meno lo rimette a posto `hb_reconcile`.
+        if (modificabile && !inizio.isAfter(oggi)) {
+            val puoPiu = fatte < abitudine.caselle && stato.giornoPerPiu(abitudine, k, oggi) != null
+            val puoMeno = fatte > 0
+            RigaSimboli {
+                PulsanteSimbolo(
+                    simbolo = "−",
+                    descrizione = "Togli una spunta",
+                    sfondo = if (puoMeno) Palette.warning else Palette.border,
+                    testo = if (puoMeno) Palette.light else Palette.muted,
+                    onClick = if (puoMeno) onMeno else null,
+                )
+                PulsanteSimbolo(
+                    simbolo = "＋",
+                    descrizione = "Segna una volta",
+                    sfondo = if (puoPiu) Palette.success else Palette.border,
+                    testo = if (puoPiu) Palette.light else Palette.muted,
+                    onClick = if (puoPiu) onPiu else null,
+                )
+            }
         }
     }
 }
