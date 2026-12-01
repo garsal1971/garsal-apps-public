@@ -6248,6 +6248,9 @@ I punti dove la regola *è* la funzionalità, e non un dettaglio:
   far scattare il game over, e un giorno passato lasciato vuoto torna `missed` al giro di
   `hb_reconcile`. ⚠️ **`count_window` resta com'era** (− e ＋ sulla sola finestra in corso): i
   pallini rossi di una finestra chiusa li scrive la riconciliazione e non li toglierebbe.
+  ⚠️ **Togliere ✕ o ✓ da un giorno passato lo lascia `missed` (giallo) e il jolly resta consumato;
+  la ✕ su un giorno già `missed` non fa niente** (web v9.10.1: la scheda si ridisegna dopo la
+  riconciliazione; APK 1.0.173: ✕ arancio e senza effetto sul mancato).
 - **Interrompi ↔ Riprendi** sono le due direzioni di `hb_habits.status` fra `active` e `stopped`, e
   non passano dall'archivio: un'abitudine interrotta resta in `hb_habits` con tutte le sue spunte,
   ma esce dalla dashboard e dalla riconciliazione, quindi da lì in poi non genera `missed`, non
