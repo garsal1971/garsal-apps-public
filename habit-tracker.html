@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Habit Stack Tracker v9.11.5</title>
+    <title>Habit Stack Tracker v9.11.6</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
@@ -762,32 +762,26 @@
             border-color: var(--accent);
         }
 
+        /* ⚪ La scheda del giorno è sempre bianca (v9.11.6): lo stato lo dice
+           il riquadro attorno ai bottoni (.slot-riquadro). */
+        .day-card.completed,
+        .day-card.failed,
+        .day-card.missed {
+            background: white;
+            border-color: var(--border);
+        }
+
         .day-card.today {
             border-color: var(--primary);
             border-width: 3px;
-            background: linear-gradient(135deg, #fff 0%, #fff5f7 100%);
-        }
-
-        .day-card.completed {
-            background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-            border-color: var(--success);
-        }
-
-        .day-card.failed {
-            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
-            border-color: #2196F3;
-        }
-
-        .day-card.missed {
-            background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%);
-            border-color: #FF9800;
+            background: white;
         }
 
         .day-card.future {
             opacity: 0.6;
         }
         
-        .day-card.past:not(.completed):not(.failed) {
+        .day-card.past:not(.completed):not(.failed):not(.missed) {
             opacity: 0.5;
             filter: grayscale(50%);
         }
@@ -878,11 +872,12 @@
             color: var(--muted);
         }
 
-        /* 🟡 Orario o giorno già scelto (✓, ✕ o mancato): riquadro giallo (v9.11.3, giornaliere v9.11.4) */
-        .slot-scelto {
-            background: #FEF3C7 !important;
-            box-shadow: inset 0 0 0 2px #F59E0B;
-        }
+        /* 🎨 Il riquadro attorno ai bottoni dice la scelta (v9.11.6): verde fatto,
+           blu jolly, arancio mancato, bianco da fare. La scheda resta bianca. */
+        .slot-riquadro { background: white !important; box-shadow: inset 0 0 0 2px var(--border); }
+        .slot-riquadro.slot-fatto   { background: #DCFCE7 !important; box-shadow: inset 0 0 0 2px var(--success); }
+        .slot-riquadro.slot-jolly   { background: #BBDEFB !important; box-shadow: inset 0 0 0 2px #2196F3; }
+        .slot-riquadro.slot-mancato { background: #FFE0B2 !important; box-shadow: inset 0 0 0 2px #FF9800; }
 
         .time-slot {
             display: flex;
@@ -1861,8 +1856,8 @@
         // ==========================================
         // VERSION
         // ==========================================
-        const APP_VERSION = 'v9.11.5';
-        const BUILD_TIME  = '2026-12-01T22:30:00Z';
+        const APP_VERSION = 'v9.11.6';
+        const BUILD_TIME  = '2026-12-01T23:00:00Z';
         console.log('%c Habit Stack ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
             'background:#FF3366;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
             'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -2465,7 +2460,8 @@
 
             const btnComplete = timeSlot.querySelector('[data-action="complete"]');
             const btnSkip = timeSlot.querySelector('[data-action="fail"]');
-            timeSlot.classList.toggle('slot-scelto', !!completion);
+            timeSlot.classList.remove('slot-fatto', 'slot-jolly', 'slot-mancato');
+            if (classeSlot(completion)) timeSlot.classList.add(classeSlot(completion));
             
             if (btnComplete) {
                 btnComplete.classList.remove('btn-completed');
@@ -3155,6 +3151,16 @@
         // ⚠️ L'unica strada per segnare un periodo: `hb_set_completion`, che
         // scrive la riga e ricalcola i jolly dalle spunte invece di contarli a
         // +1/−1. Il ＋/− di count_window resta fuori: vedi `cwAggiungi`.
+        // 🎨 La classe del riquadro attorno ai bottoni, dalla scelta (v9.11.6).
+        function classeSlot(completion) {
+            switch (completion?.status) {
+                case 'completed': return 'slot-fatto';
+                case 'failed':    return 'slot-jolly';
+                case 'missed':    return 'slot-mancato';
+                default:          return '';
+            }
+        }
+
         async function hbSegna(habitId, dateStr, stato, orario = null) {
             const { data, error } = await supabaseClient.rpc('hb_set_completion', {
                 p_habit_id: habitId,
@@ -3683,7 +3689,7 @@
                     const hideFailBtn = false;
 
                     return `
-                        <div class="${completion ? 'slot-scelto' : ''}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.6rem 0.4rem; background: var(--input-bg); margin-bottom: 0.3rem; min-width: 80px;"
+                        <div class="slot-riquadro ${classeSlot(completion)}" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.6rem 0.4rem; background: white; margin-bottom: 0.3rem; min-width: 80px;"
                              data-time="${time}">
                             <div class="time-text" style="margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9rem;">${time}</div>
                             <div class="state-buttons" style="gap: 0.3rem;">
@@ -3742,7 +3748,7 @@
                             <div class="day-card-number">${date.getDate()}</div>
                             <div class="day-card-month">${monthNames[date.getMonth()]}</div>
                         </div>
-                        <div class="single-completion ${completion ? 'slot-scelto' : ''}">
+                        <div class="single-completion slot-riquadro ${classeSlot(completion)}">
                             <div class="state-buttons">
                                 <button class="simple-btn ${isCompleted ? 'btn-completed' : ''}"
                                         data-action="complete"
@@ -4253,7 +4259,11 @@
             card.classList.remove('completed', 'failed', 'missed');
             if (isCompleted) card.classList.add('completed');
             if (cardStatusClass) card.classList.add(cardStatusClass);
-            card.querySelector('.single-completion')?.classList.toggle('slot-scelto', !!completion);
+            const _riq = card.querySelector('.single-completion');
+            if (_riq) {
+                _riq.classList.remove('slot-fatto', 'slot-jolly', 'slot-mancato');
+                if (classeSlot(completion)) _riq.classList.add(classeSlot(completion));
+            }
 
             // Aggiorna bottoni
             const btnComplete = card.querySelector('[data-action="complete"]');
