@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.38.3</title>
+  <title>GarsalFinanza v1.39.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -499,6 +499,7 @@
       <div class="nav-group">
         <button class="nav-item"        data-action="nav" data-view="portafogli">💼 Portafogli</button>
         <button class="nav-item"        data-action="nav" data-view="transazioni">💳 Transazioni</button>
+        <button class="nav-item"        data-action="nav" data-view="da-confermare">📥 Da Confermare <span id="nav-pending-count" class="mono"></span></button>
         <button class="nav-item"        data-action="nav" data-view="dossiers">📁 Dossier</button>
         <button class="nav-item"        data-action="nav" data-view="fondi">🤝 Fondi</button>
         <button class="nav-item"        data-action="nav" data-view="prodotti">📋 Prodotti</button>
@@ -570,6 +571,7 @@
       <div id="view-portafoglio-cumulativo" class="view"></div>
       <div id="view-titolo-cumulativo" class="view"></div>
       <div id="view-transazioni"        class="view"></div>
+      <div id="view-da-confermare"      class="view"></div>
       <div id="view-dossiers"           class="view"></div>
       <div id="view-dossier-detail"     class="view"></div>
       <div id="view-fondi"              class="view"></div>
@@ -627,7 +629,7 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.38.3';
+const APP_VERSION = 'v1.39.0';
 const APP_BUILD   = '2026-12-01T09:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
@@ -864,6 +866,7 @@ async function loadAll() {
   S.bankConnections   = bankConnections;
   S.institutions      = institutions;
   await Promise.all([loadPosizioni(), loadQuoteFondi(), loadSaldi()]);
+  await loadPending();
   if (tagCats.length === 0) {
     await Promise.all(DEFAULT_TAG_CATS.map(tc => sbIns('fnz_tag_categories', { ...tc, user_id: S.session.user.id })));
     S.tagCats = await sbQ('fnz_tag_categories', 'select=*&order=name.asc');
@@ -915,6 +918,7 @@ async function reload() {
   S.bankConnections   = bankConnections;
   S.institutions      = institutions;
   await Promise.all([loadPosizioni(), loadQuoteFondi(), loadSaldi()]);
+  await loadPending();
   await loadPricesFromCache();
   await caricaPriceHistory();
   computePricesFromHistory();
@@ -3010,6 +3014,103 @@ function renderPortafoglioDetail() {
         setHtml('ptf-andamento', ptfAndamentoHtml(portfolio));
     });
   }
+}
+/* ══════════════ 📥 DA CONFERMARE ═══════════════════════════════
+   Le operazioni lette dalle note informative di Directa (attività programmata
+   della domenica) stanno in fnz_pending_transactions finché non le si guarda qui.
+   ✅ Conferma scrive la transazione vera — creando il prodotto se l'ISIN non è in
+   anagrafica — e 🗑 Scarta la mette da parte. Le righe non si cancellano: il numero
+   d'ordine (`source_ref`) è quello che impedisce di riproporle. Se la tabella non
+   c'è (deploy non ancora passato) la voce resta vuota invece di rompere l'avvio. */
+async function loadPending() {
+  try { S.pending = await sbQ('fnz_pending_transactions', 'select=*&status=eq.pending&order=date.asc,created_at.asc'); }
+  catch (e) { console.warn('Da confermare non letto:', e); S.pending = []; }
+  const n = S.pending.length;
+  const el = $('nav-pending-count');
+  if (el) el.textContent = n ? '(' + n + ')' : '';
+}
+function prodottoPerPending(r) {
+  if (r.product_id) { const p = S.products.find(x => x.id === r.product_id); if (p) return p; }
+  if (r.isin) return S.products.find(x => (x.isin || '').toUpperCase() === r.isin.toUpperCase()) || null;
+  return null;
+}
+function renderDaConfermare() {
+  const rows = S.pending || [];
+  const nomePtf = id => S.portfolios.find(p => p.id === id)?.name || '— nessuno —';
+  const nomeDos = id => { const d = S.dossiers.find(x => x.id === id); return d ? d.title + ' (' + d.number + ')' : '—'; };
+  const card = r => {
+    const p = prodottoPerPending(r);
+    const prodotto = p
+      ? `${esc(p.symbol)} · ${esc(p.name)}`
+      : `<span style="color:var(--warning,#b45309)">nuovo prodotto: ${esc(r.product_name || r.isin)}</span>`;
+    const tot = r.total != null ? r.total : r.quantity * r.price + (r.type === 'BUY' ? 1 : -1) * (r.commission || 0);
+    return `<div class="card" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <strong>${r.type === 'BUY' ? '🟢 Acquisto' : '🔴 Vendita'} · ${fmtDate(r.date)}</strong>
+        <span class="text-sm mono">ordine ${esc(r.source_ref)}</span>
+      </div>
+      <div style="margin-top:8px">${prodotto}</div>
+      <div class="text-sm" style="margin-top:4px">ISIN <span class="mono">${esc(r.isin || '—')}</span>${r.market ? ' · ' + esc(r.market) : ''}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:8px;margin-top:10px">
+        <div><div class="text-sm">Quantità</div><div class="mono">${fmtQty(r.quantity)}</div></div>
+        <div><div class="text-sm">Prezzo</div><div class="mono">${fmtNum(r.price)} €</div></div>
+        <div><div class="text-sm">Commissioni</div><div class="mono">${fmtEURc(r.commission || 0)}</div></div>
+        <div><div class="text-sm">Totale</div><div class="mono">${fmtEURc(tot)}</div></div>
+      </div>
+      <div class="text-sm" style="margin-top:8px">Portafoglio <strong>${esc(nomePtf(r.portfolio_id))}</strong> · Dossier ${esc(nomeDos(r.dossier_id))}${r.account ? ' · conto ' + esc(r.account) : ''}</div>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn btn-primary" data-action="pending-confirm" data-id="${r.id}">✅ Conferma</button>
+        <button class="btn btn-outline" data-action="pending-discard" data-id="${r.id}">🗑 Scarta</button>
+      </div>
+    </div>`;
+  };
+  $('view-da-confermare').innerHTML = `
+    <div class="page-header">
+      <div><h2 class="page-title">📥 Da confermare</h2>
+      <p class="page-sub">Operazioni lette dalle note informative di Directa. Confermandole diventano transazioni.</p></div>
+    </div>
+    ${rows.length ? rows.map(card).join('') : '<div class="card">Nessuna operazione in attesa.</div>'}`;
+}
+async function confermaPending(id, btn) {
+  const r = (S.pending || []).find(x => x.id === id);
+  if (!r) return;
+  if (!r.portfolio_id) { alert('Manca il portafoglio: non posso registrarla.'); return; }
+  if (btn) btn.disabled = true;
+  try {
+    let p = prodottoPerPending(r);
+    if (!p) {
+      p = await sbIns('fnz_products', {
+        user_id: S.session.user.id,
+        symbol: r.symbol || r.isin || r.product_name,
+        name: r.product_name || r.isin,
+        asset_type: r.asset_type || 'etf',
+        currency: 'EUR',
+        isin: r.isin || null,
+      });
+    }
+    const tx = await sbIns('fnz_transactions', {
+      user_id: S.session.user.id, portfolio_id: r.portfolio_id, product_id: p.id,
+      dossier_id: r.dossier_id || null, type: r.type,
+      quantity: Number(r.quantity), price: Number(r.price),
+      commission: Number(r.commission || 0), date: r.date,
+      notes: 'Directa ordine ' + r.source_ref,
+    });
+    await sbUpd('fnz_pending_transactions', `id=eq.${id}`, {
+      status: 'confirmed', product_id: p.id, transaction_id: tx?.id || null, decided_at: new Date().toISOString(),
+    });
+    await reload();
+  } catch (e) {
+    alert('Errore: ' + e.message);
+    if (btn) btn.disabled = false;
+  }
+}
+async function scartaPending(id, btn) {
+  if (!confirm('Scartare questa operazione? Non verrà registrata né riproposta.')) return;
+  if (btn) btn.disabled = true;
+  try {
+    await sbUpd('fnz_pending_transactions', `id=eq.${id}`, { status: 'discarded', decided_at: new Date().toISOString() });
+    await reload();
+  } catch (e) { alert('Errore: ' + e.message); if (btn) btn.disabled = false; }
 }
 function renderTransazioni() {
   const f = S.txFilters;
@@ -9161,6 +9262,7 @@ function render() {
     case 'portafoglio-cumulativo': renderPortafoglioCumulativo(); break;
     case 'titolo-cumulativo': renderTitoloCumulativo(); break;
     case 'transazioni':        renderTransazioni();        break;
+    case 'da-confermare':      renderDaConfermare();       break;
     case 'dossiers':          renderDossiers();           break;
     case 'dossier-detail':    renderDossierDetail();      break;
     case 'fondi':             renderFunds();              break;
@@ -9203,6 +9305,8 @@ document.addEventListener('click', async e => {
     case 'tit-periodo':     S.titPeriodo = t.dataset.tf; renderTitoloCumulativo(); break;
     case 'new-portfolio':   openNewPortfolioModal(); break;
     case 'edit-portfolio':  openNewPortfolioModal(t.dataset.id); break;
+    case 'pending-confirm': confermaPending(t.dataset.id, t); break;
+    case 'pending-discard': scartaPending(t.dataset.id, t); break;
     case 'new-transaction': console.log('🔴 CHIAMO openNewTransactionModal'); openNewTransactionModal(t.dataset.portfolioId || null, t.dataset.productId || null, t.dataset.dossierId || null); break;
     case 'edit-transaction': console.log('🔴 CHIAMO openEditTransactionModal'); openEditTransactionModal(t.dataset.id); break;
     case 'open-position-transactions': openPositionTransactionsModal(t.dataset.productId); break;
@@ -9673,6 +9777,9 @@ async function startApp(session) {
   renderUserUI(session.user);
   $('btn-logout').addEventListener('click', logout);
   await loadAll();
+  // ?view=da-confermare: ci arriva il tocco sull'avviso del recap di AppSphere.
+  { const v = new URLSearchParams(location.search).get('view');
+    if (v === 'da-confermare') S.view = v; }
   handleBankConnectResult();
   render();
   history.replaceState({ view: S.view, portfolioId: S.portfolioId }, '');

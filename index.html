@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AppSphere v1.20.1</title>
+<title>AppSphere v1.21.0</title>
 <meta name="theme-color" content="#0081C8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2313,7 +2313,7 @@ const OLYMPIC = ['#0081C8','#FCB131','#1A1A1A','#00A651','#EE334E'];
 const PAD = 12;
 const GAP = 8; // minimum gap between circles
 
-const APP_VERSION = 'v1.20.1';
+const APP_VERSION = 'v1.21.0';
 const BUILD_TIME  = '2026-11-22T10:00:00Z';
 
 // ── COOKIE helpers (per refresh_token persistente su mobile) ──────────────────
@@ -3853,6 +3853,21 @@ async function recapTasks(headers) {
   } catch (e) { console.warn('[recap] tasks:', e); return []; }
 }
 
+// 📥 Operazioni Directa lette dall'attività programmata della domenica e non
+// ancora confermate: un box solo, il tocco apre finanza.html → 📥 Da confermare.
+async function recapDaConfermare(headers) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/fnz_pending_transactions?select=id&status=eq.pending`, { headers });
+    if (!res.ok) return [];
+    const n = (await res.json()).length;
+    if (!n) return [];
+    return [{
+      app: '💰 Finanza', hidden: false, url: 'finanza.html?view=da-confermare', day: localDayStr(),
+      title: n === 1 ? '1 operazione Directa da confermare' : n + ' operazioni Directa da confermare'
+    }];
+  } catch (e) { console.warn('[recap] da confermare:', e); return []; }
+}
+
 async function recapObiettivi(headers) {
   try {
     const res = await fetch(
@@ -4212,7 +4227,7 @@ async function caricaRecap() {
     return { ospite: true, scuola: await recapScuola(headers), scadenze: [], promemoria: [], letto: localDayStr() };
   }
   // I task riservati servono anche per nascondere i loro promemoria.
-  const [finanza, decisioni, tasks, obiettivi, piante, tafiri, spunt, abitudini, peso, amazon] = await Promise.all([
+  const [finanza, decisioni, tasks, obiettivi, piante, tafiri, spunt, abitudini, peso, amazon, daConfermare] = await Promise.all([
     loadHomeAlertPortfolioTotal(headers),
     recapDecisioni(uid, headers),
     recapTasks(headers),
@@ -4222,7 +4237,8 @@ async function caricaRecap() {
     loadHomeAlertSpuntiamola(headers),
     loadHomeAlertHabits(headers),
     recapPeso(headers),
-    recapAmazon(headers)
+    recapAmazon(headers),
+    recapDaConfermare(headers)
   ]);
   const riservati = new Set();
   try {
@@ -4232,7 +4248,7 @@ async function caricaRecap() {
   const promemoria = await recapPromemoria(headers, riservati);
   const oggi = localDayStr();
   const scadenze = [
-    ...decisioni, ...tasks, ...obiettivi, ...piante, ...tafiri,
+    ...daConfermare, ...decisioni, ...tasks, ...obiettivi, ...piante, ...tafiri,
     ...spunt.map(i => ({ ...i, app: '✅ Spuntiamola', day: oggi })),
     ...abitudini.map(i => ({ ...i, app: '🔁 Abituati', day: oggi })),
     ...peso.compito
