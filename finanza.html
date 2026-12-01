@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.38.2</title>
+  <title>GarsalFinanza v1.38.3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -627,7 +627,7 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.38.2';
+const APP_VERSION = 'v1.38.3';
 const APP_BUILD   = '2026-12-01T09:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
@@ -2576,6 +2576,14 @@ function renderPortafoglioCumulativo() {
     storico.get(h.symbol).push({ d: h.price_date, v });
   }
   for (const arr of storico.values()) arr.sort((a, b) => a.d.localeCompare(b.d));
+  // «Dall'acquisto»: il grafichino parte dal prezzo medio di carico (costo intero / quantità),
+  // così la percentuale accanto è il guadagno sul carico e non la variazione dalla data in app.
+  if (acq) for (const r of c.titoli) {
+    const avg = !r.senzaCosto && r.qty > 0 ? r.costIntero / r.qty : null;
+    if (!(avg > 0)) continue;
+    const sym = r.product.symbol;
+    storico.set(sym, [{ d: acq.get(sym) || da, v: avg }, ...(storico.get(sym) || [])]);
+  }
   const peso = v => c.totale > 0 ? fmtPct(v / c.totale * 100).replace(/^\+/, '') : '—';
   // Filtro per tipo prodotto: cambia solo le righe mostrate, i KPI restano sul totale.
   // Vive in memoria (S.cumulTipo): è il taglio di una lettura, non un'impostazione.
