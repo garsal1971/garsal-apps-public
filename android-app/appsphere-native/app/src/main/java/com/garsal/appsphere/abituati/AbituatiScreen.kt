@@ -938,8 +938,8 @@ private fun Spunte(statoOggi: String?, onSegna: (String) -> Unit) {
     RigaSimboli {
         val fatto = statoOggi == "completed"
         val fallito = statoOggi == "failed"
-        // ⚠️ Un giorno passato già mancato resta mancato (web v9.11.1): la ✕
-        // si accende in arancio e non lo toglie né lo fa diventare jolly.
+        // 🟠→🔵 La ✕ su un giorno mancato (arancio) lo segna «saltato col
+        // jolly» (blu), come il web v9.11.5: il jolly era già consumato.
         val mancato = statoOggi == "missed"
         PulsanteSimbolo(
             simbolo = "✓",
@@ -951,9 +951,9 @@ private fun Spunte(statoOggi: String?, onSegna: (String) -> Unit) {
         PulsanteSimbolo(
             simbolo = "✕",
             descrizione = "Fallito",
-            sfondo = when { fallito -> Palette.danger; mancato -> ArancioMancato; else -> Palette.light },
+            sfondo = when { fallito -> BluJolly; mancato -> ArancioMancato; else -> Palette.light },
             testo = if (fallito || mancato) Palette.light else Palette.dark,
-            onClick = { if (!mancato) onSegna(if (fallito) "none" else "failed") },
+            onClick = { onSegna(if (fallito) "none" else "failed") },
         )
     }
     if (statoOggi == "missed") {
