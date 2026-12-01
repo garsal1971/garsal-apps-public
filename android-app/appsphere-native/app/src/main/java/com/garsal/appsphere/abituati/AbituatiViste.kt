@@ -284,9 +284,14 @@ private fun SchedaFinestra(
         inCorso -> NeroAbituati
         else -> Palette.border
     }
+    // 📅 Scheda esterna dal tempo, riquadro interno dallo stato (web v9.11.9).
+    SchedaDelTempo(tempoDi(inizio, fine, oggi), Modifier.widthIn(min = 170.dp)) {
+        Text("FINESTRA ${k + 1}" + if (inCorso) " · ora" else "", color = Palette.muted,
+            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+        Text("${giornoMese(inizio)} → ${giornoMese(fine)} · $fatte/${abitudine.n}",
+            color = Palette.dark, style = MaterialTheme.typography.bodySmall)
     Column(
         Modifier
-            .widthIn(min = 170.dp)
             .clip(RoundedCornerShape(10.dp))
             .border(2.dp, bordo, RoundedCornerShape(10.dp))
             // 🎨 Verde piena, arancio persa, bianco altrimenti (web v9.11.8).
@@ -298,10 +303,6 @@ private fun SchedaFinestra(
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("FINESTRA ${k + 1}" + if (inCorso) " · ora" else "", color = Palette.muted,
-            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-        Text("${giornoMese(inizio)} → ${giornoMese(fine)} · $fatte/${abitudine.n}",
-            color = Palette.dark, style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(abitudine.caselle) { i ->
                 val colore = when {
@@ -339,6 +340,7 @@ private fun SchedaFinestra(
             }
         }
     }
+    }
 }
 
 /**
@@ -361,14 +363,8 @@ internal fun StoricoSettimane(abitudine: HbAbitudine, stato: AbituatiState, oggi
         itemsIndexed((0 until quante).toList()) { _, i ->
             val lunedi = primoLunedi.plusWeeks(i.toLong())
             val questa = lunedi == lunediOggi
-            Column(
-                Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(2.dp, if (questa) NeroAbituati else Palette.border, RoundedCornerShape(10.dp))
-                    .background(Palette.inputBg)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            // 📅 Grigia passata, azzurra in corso, bianca futura (web v9.11.9).
+            SchedaDelTempo(tempoDi(lunedi, lunedi.plusDays(6), oggi), Modifier) {
                 Text("SETTIMANA ${i + 1}" + if (questa) " · ora" else "", color = Palette.muted,
                     fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
                 Text("dal ${giornoMese(lunedi)}", color = Palette.dark, style = MaterialTheme.typography.bodySmall)

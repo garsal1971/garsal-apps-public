@@ -504,7 +504,8 @@ private fun SchedaAbitudine(
                 style = MaterialTheme.typography.bodyMedium,
             )
 
-            if (conSpunte) {
+            // 📅 La scheda di oggi è azzurra (web v9.11.9, `.day-card.today`).
+            if (conSpunte) SchedaDelTempo(Tempo.OGGI) {
                 if (abitudine.aFinestre) {
                     Finestre(abitudine, stato, oggi, onPiu, onMeno)
                 } else if (abitudine.aPiuOrari) {
@@ -779,6 +780,7 @@ private fun GiorniDelCiclo(
     giorni.forEach { giorno ->
         val etichetta = (if (giorno == oggi) "Oggi · " else "") +
             NOMI_GIORNO[giorno.dayOfWeek.value % 7] + " " + giornoMese(giorno)
+        SchedaDelTempo(if (giorno == oggi) Tempo.OGGI else Tempo.PASSATO) {
         if (abitudine.aPiuOrari) {
             abitudine.orari.sorted().forEach { orario ->
                 val s = stato.statoDi(abitudine.id, giorno, orario)
@@ -804,6 +806,7 @@ private fun GiorniDelCiclo(
                 Spunte(s) { nuovo -> onSegna(giorno, nuovo, null) }
             }
         }
+        }
     }
 }
 
@@ -817,6 +820,43 @@ internal fun fondoDiStato(stato: String?): Color = when (stato) {
     "failed" -> Color(0xFFBBDEFB)
     "missed" -> Color(0xFFFFE0B2)
     else -> Palette.light
+}
+
+/** Dove cade una scheda rispetto a oggi. */
+internal enum class Tempo { PASSATO, OGGI, FUTURO }
+
+internal fun tempoDi(da: LocalDate, a: LocalDate, oggi: LocalDate): Tempo = when {
+    a.isBefore(oggi) -> Tempo.PASSATO
+    da.isAfter(oggi) -> Tempo.FUTURO
+    else -> Tempo.OGGI
+}
+
+/**
+ * 📅 La scheda grande di un giorno (o di una settimana, di una finestra), col
+ * colore fisso dal tempo — passato grigio, oggi azzurro col bordo blu, futuro
+ * bianco — gemella di `.day-card` / `.cw-card` nel web (v9.11.9). Lo stato
+ * della scelta lo dice il riquadro dentro (`fondoDiStato`).
+ */
+@Composable
+internal fun SchedaDelTempo(
+    tempo: Tempo,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    contenuto: @Composable ColumnScope.() -> Unit,
+) {
+    val (fondo, bordo, spessore) = when (tempo) {
+        Tempo.PASSATO -> Triple(Color(0xFFF3F4F6), Palette.border, 2.dp)
+        Tempo.OGGI -> Triple(Color(0xFFE0F2FE), Color(0xFF0284C7), 3.dp)
+        Tempo.FUTURO -> Triple(Palette.light, Palette.border, 2.dp)
+    }
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .border(spessore, bordo, RoundedCornerShape(12.dp))
+            .background(fondo)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        content = contenuto,
+    )
 }
 
 /** I giorni alla JavaScript (0 = domenica), come le schede del web. */
