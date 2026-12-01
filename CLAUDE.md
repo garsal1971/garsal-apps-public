@@ -3033,7 +3033,7 @@ disegno dalle posizioni di **tutti** i portafogli. Apri → porta alla vista
 - **La liquidità entra nel valore** come riga «💶 Liquidità».
 - Niente tasse; P&L come in `portfolioStats` (portafogli a saldi: investito = versato nel fondo;
   senza fondo collegato le loro monete restano fuori dal P&L).
-- Per ogni titolo un **grafichino del prezzo**, periodo scelto con la tendina nel titolo del riquadro (1 settimana … 2 anni, di partenza 3 mesi; `S.cumulSpark` in memoria, v1.38.1) (`sparklineHtml`), da `S.priceHistory`
+- Per ogni titolo un **grafichino del prezzo**, periodo scelto con la tendina nel titolo del riquadro (1 settimana … 2 anni, o «dall'acquisto» = dal primo BUY di quel simbolo in qualunque portafoglio, `primiAcquisti`; di partenza 3 mesi; `S.cumulSpark` in memoria, v1.38.1) (`sparklineHtml`), da `S.priceHistory`
   già caricato: nessuna lettura in più.
 - **Colonna Tipo con filtro** (v1.33.1): il badge di `fnz_products.asset_type` e una tendina
   nell'intestazione (`S.cumulTipo`, in memoria). ⚠️ Filtra le **sole righe**: i KPI restano sul
