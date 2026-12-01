@@ -514,7 +514,7 @@ private fun SchedaAbitudine(
                     // leggerebbero come quattro pulsanti di una cosa sola.
                     abitudine.orari.sorted().forEach { orario ->
                         val statoOra = stato.statoDi(abitudine.id, oggi, orario)
-                        RiquadroSpunte(bordoDiStato(statoOra)) {
+                        RiquadroSpunte(bordoDiStato(statoOra), scelto = statoOra != null) {
                             Text(
                                 text = "🕑 $orario",
                                 color = Palette.muted,
@@ -714,13 +714,19 @@ private fun Finestra(
  * diverse: là un riquadro, qui due pulsanti appoggiati sul fondo bianco.
  */
 @Composable
-private fun RiquadroSpunte(bordo: Color, contenuto: @Composable ColumnScope.() -> Unit) {
+private fun RiquadroSpunte(
+    bordo: Color,
+    scelto: Boolean = false,
+    contenuto: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
             .border(2.dp, bordo, RoundedCornerShape(10.dp))
-            .background(Palette.inputBg)
+            // 🟡 Un orario già scelto (✓, ✕ o mancato) ha il fondo giallo,
+            // gemello di `.slot-scelto` in habit-tracker.html (v9.11.3).
+            .background(if (scelto) GialloScelto else Palette.inputBg)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         content = contenuto,
@@ -768,7 +774,7 @@ private fun GiorniDelCiclo(
         if (abitudine.aPiuOrari) {
             abitudine.orari.sorted().forEach { orario ->
                 val s = stato.statoDi(abitudine.id, giorno, orario)
-                RiquadroSpunte(bordoDiStato(s)) {
+                RiquadroSpunte(bordoDiStato(s), scelto = s != null) {
                     Text(
                         text = "$etichetta · 🕑 $orario",
                         color = Palette.muted,
@@ -792,6 +798,9 @@ private fun GiorniDelCiclo(
         }
     }
 }
+
+/** Il fondo di un orario già scelto, `#FEF3C7` come nel web. */
+private val GialloScelto = Color(0xFFFEF3C7)
 
 /** I giorni alla JavaScript (0 = domenica), come le schede del web. */
 private val NOMI_GIORNO = listOf("Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab")
