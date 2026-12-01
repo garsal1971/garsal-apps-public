@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.37.4</title>
+  <title>GarsalFinanza v1.38.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -627,7 +627,7 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.37.4';
+const APP_VERSION = 'v1.38.0';
 const APP_BUILD   = '2026-12-01T09:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
@@ -2349,7 +2349,7 @@ function registroSaldiHtml(portfolio, txs) {
           <tbody>${txs.map(t => {
             const pr = S.products.find(p => p.id === t.product_id);
             return `<tr><td class="mono text-sm">${fmtDate(t.date)}</td><td>${t.type === 'BUY' ? 'CARICO' : 'SCARICO'}</td>
-              <td class="mono">${esc(pr?.symbol ?? '—')}</td><td class="mono">${fmtQty(Number(t.quantity))}</td><td class="mono">${fmtEURc(t.price)}</td></tr>`;
+              <td class="mono">${esc(pr?.symbol ?? '—')}</td><td class="mono">${fmtQty(Number(t.quantity))}</td><td class="mono">${prezzoTxHtml(t)}</td></tr>`;
           }).join('')}</tbody></table></div></details>` : ''}
     </div>`;
 }
@@ -2947,7 +2947,7 @@ function renderPortafoglioDetail() {
               <td><span class="badge ${t.type === 'BUY' ? 'badge-buy' : 'badge-sell'}">${t.type === 'BUY' ? 'CARICO' : 'SCARICO'}</span></td>
               <td class="mono fw-600">${pr?.symbol ?? '—'}</td>
               <td class="mono">${fmtNum(t.quantity)}</td>
-              <td class="mono">${fmtEURc(t.price)}</td>
+              <td class="mono">${prezzoTxHtml(t)}</td>
               <td class="mono">${fmtEUR(t.quantity * t.price)}</td>
               <td class="mono text-muted">${parseFloat(t.commission) > 0 ? fmtEURc(t.commission) : '—'}</td>
               <td><div class="truncate" style="max-width:120px">${t.notes || '—'}</div></td>
@@ -3076,7 +3076,7 @@ function renderTransazioni() {
             <td class="mono fw-600">${pr?.symbol ?? '—'}</td>
             <td><div class="truncate" style="max-width:130px">${pr?.name ?? '—'}${pr ? infoProdotto(pr) : ''}</div></td>
             <td class="mono">${fmtNum(t.quantity)}</td>
-            <td class="mono">${fmtEURc(t.price)}</td>
+            <td class="mono">${prezzoTxHtml(t)}</td>
             <td class="mono fw-600">${fmtEUR(t.quantity * t.price)}</td>
             <td class="mono text-muted">${parseFloat(t.commission) > 0 ? fmtEURc(t.commission) : '—'}</td>
             <td><div class="truncate" style="max-width:100px">${t.notes || '—'}</div></td>
@@ -3250,7 +3250,7 @@ function renderDossierDetail() {
               <td><span class="badge ${t.type === 'BUY' ? 'badge-buy' : 'badge-sell'}">${t.type === 'BUY' ? 'CARICO' : 'SCARICO'}</span></td>
               <td class="mono fw-600">${pr?.symbol ?? '—'}</td>
               <td class="mono">${fmtNum(t.quantity)}</td>
-              <td class="mono">${fmtEURc(t.price)}</td>
+              <td class="mono">${prezzoTxHtml(t)}</td>
               <td class="mono">${fmtEUR(t.quantity * t.price)}</td>
               <td class="mono text-muted">${parseFloat(t.commission) > 0 ? fmtEURc(t.commission) : '—'}</td>
               <td><div class="truncate" style="max-width:120px">${t.notes || '—'}</div></td>
@@ -7370,6 +7370,114 @@ function openNewProductModal(productId = null) {
     await reload(); closeModal();
   });
 }
+/* ── Transazioni in valuta ───────────────────────────────────────
+   `price` e `commission` in fnz_transactions restano in EURO, e così le leggono
+   fnz_posizioni, fnz_liquidita e save-snapshot. Una transazione in valuta porta accanto
+   la valuta, il prezzo scritto in quella valuta e il cambio (€ per 1 unità) con cui è
+   stato convertito: price = prezzo_valuta × cambio. Il cambio si propone dalla BCE
+   (Frankfurter) per la data della transazione, e si può correggere con quello del broker. */
+const VALUTE_TX = ['EUR', 'USD', 'GBP', 'CHF', 'JPY'];
+const _cambiBce = {};
+async function cambioBce(valuta, data) {
+  const k = valuta + '|' + data;
+  if (_cambiBce[k]) return _cambiBce[k];
+  try {
+    const r = await fetch(`https://api.frankfurter.dev/v1/${data}?from=${valuta}&to=EUR`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const v = Number(j?.rates?.EUR);
+    if (!(v > 0)) throw new Error('nessun cambio');
+    return (_cambiBce[k] = { cambio: v, data: j.date });
+  } catch (e) { console.warn('cambio BCE', valuta, data, e); return null; }
+}
+function campiValutaHtml(t) {
+  const v = t?.valuta || 'EUR';
+  return `
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Valuta del prezzo</label>
+          <select name="valuta" class="form-input form-select">
+            ${VALUTE_TX.map(c => `<option value="${c}" ${c === v ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group" data-tx-cambio ${v === 'EUR' ? 'style="display:none"' : ''}>
+          <label class="form-label">Cambio (€ per 1 <span data-tx-valcod>${v}</span>)</label>
+          <input name="cambio" type="number" step="any" min="0" class="form-input mono" value="${t?.cambio ?? ''}" />
+        </div>
+      </div>
+      <div class="text-muted text-sm" data-tx-eur style="margin:-6px 0 12px"></div>`;
+}
+// Il prezzo della transazione in euro più i tre campi della valuta. null = manca il cambio.
+function leggiPrezzoValuta(data) {
+  const prezzo = parseFloat(data.price);
+  const valuta = data.valuta || 'EUR';
+  if (valuta === 'EUR') return { price: prezzo, valuta: null, prezzo_valuta: null, cambio: null };
+  const cambio = parseFloat(String(data.cambio ?? '').replace(',', '.'));
+  if (!(cambio > 0)) { alert(`Manca il cambio: scrivi quanti euro vale 1 ${valuta}.`); return null; }
+  return { price: Math.round(prezzo * cambio * 1e6) / 1e6, valuta, prezzo_valuta: prezzo, cambio };
+}
+// Il prezzo a schermo: in euro, e sotto quello scritto in valuta col suo cambio.
+function prezzoTxHtml(t) {
+  const eur = fmtEURc(t.price);
+  if (!t.valuta) return eur;
+  return `${eur}<div class="text-muted text-sm">${fmtNum(Number(t.prezzo_valuta))} ${esc(t.valuta)} × ${fmtNum(Number(t.cambio))}</div>`;
+}
+// Collega valuta, cambio, data e prezzo del form aperto. `cambioFisso` = il cambio viene
+// da una transazione già salvata e non si riscrive finché non si cambia valuta o data.
+function cablaValuta({ cambioFisso = false } = {}) {
+  const box = $('modal-body');
+  const selV = box.querySelector('select[name="valuta"]');
+  const inC  = box.querySelector('input[name="cambio"]');
+  const inP  = box.querySelector('input[name="price"]');
+  const inD  = box.querySelector('input[name="date"]');
+  const gC   = box.querySelector('[data-tx-cambio]');
+  const nota = box.querySelector('[data-tx-eur]');
+  const cod  = box.querySelector('[data-tx-valcod]');
+  if (!selV || !inC || !inP) return {};
+  let aMano = cambioFisso, fonte = cambioFisso ? 'salvato' : '', richiesta = 0, eurInAttesa = null;
+  const aggiornaNota = () => {
+    const v = selV.value;
+    if (v === 'EUR') { nota.textContent = ''; return; }
+    const p = parseFloat(inP.value), c = parseFloat(inC.value);
+    const eur = p > 0 && c > 0 ? fmtEURc(p * c) + ' a quota' : '— €';
+    nota.textContent = `= ${eur}` + (fonte && fonte !== 'salvato' && fonte !== 'mano' ? ` · cambio BCE del ${fmtDate(fonte)}` : fonte === 'mano' ? ' · cambio scritto a mano' : '');
+  };
+  const proponi = () => {
+    if (eurInAttesa == null) return;
+    const c = parseFloat(inC.value);
+    if (selV.value === 'EUR') inP.value = eurInAttesa;
+    else if (c > 0) inP.value = Math.round(eurInAttesa / c * 10000) / 10000;
+    else return;
+    eurInAttesa = null; aggiornaNota();
+  };
+  const leggiCambio = async () => {
+    const v = selV.value;
+    gC.style.display = v === 'EUR' ? 'none' : '';
+    cod.textContent = v;
+    if (v === 'EUR' || aMano) { aggiornaNota(); proponi(); return; }
+    const mio = ++richiesta;
+    nota.textContent = 'Leggo il cambio BCE…';
+    const r = await cambioBce(v, inD?.value || new Date().toISOString().slice(0, 10));
+    if (mio !== richiesta || selV.value !== v || aMano) return;
+    if (r) { inC.value = r.cambio; fonte = r.data; }
+    else { inC.value = ''; fonte = ''; nota.textContent = 'Cambio BCE non disponibile: scrivilo a mano.'; proponi(); return; }
+    aggiornaNota(); proponi();
+  };
+  selV.addEventListener('change', () => { aMano = false; leggiCambio(); });
+  inD?.addEventListener('change', () => { if (fonte !== 'mano') { aMano = false; leggiCambio(); } });
+  inC.addEventListener('input', () => { aMano = true; fonte = 'mano'; aggiornaNota(); });
+  inP.addEventListener('input', aggiornaNota);
+  leggiCambio();
+  return {
+    // La valuta del prodotto scelto, nel form di una transazione nuova.
+    perProdotto(prod) {
+      const v = VALUTE_TX.includes(prod?.currency) ? prod.currency : 'EUR';
+      if (selV.value !== v) { selV.value = v; aMano = false; leggiCambio(); }
+    },
+    // Un prezzo proposto in euro (dallo storico): in valuta si divide per il cambio.
+    proponiEur(eur) { eurInAttesa = eur; proponi(); },
+  };
+}
 function openNewTransactionModal(prePortfolioId = null, preProductId = null, preDossierId = null) {
   console.log('🔵 openNewTransactionModal CHIAMATA', { prePortfolioId, preProductId });
   console.log('🔵 S.portfolios:', S.portfolios.length, 'S.products:', S.products.length);
@@ -7444,10 +7552,10 @@ function openNewTransactionModal(prePortfolioId = null, preProductId = null, pre
           <input name="price" type="number" step="any" min="0" class="form-input mono" required placeholder="14.56" />
         </div>
         <div class="form-group">
-          <label class="form-label">Commissioni</label>
+          <label class="form-label">Commissioni (€)</label>
           <input name="commission" type="number" step="any" min="0" class="form-input mono" placeholder="1.95" value="0" />
         </div>
-      </div>
+      </div>${campiValutaHtml(null)}
       <div class="form-group">
         <label class="form-label">Data *</label>
         <input name="date" type="date" class="form-input" required value="${today}" />
@@ -7465,10 +7573,12 @@ function openNewTransactionModal(prePortfolioId = null, preProductId = null, pre
     const selectedProduct = S.products.find(p => p.id === data.product_id);
     const selectedAssetType = selectedProduct?.asset_type || 'stock';
 
+    const pv = leggiPrezzoValuta(data);
+    if (!pv) return;
     await sbIns('fnz_transactions', {
       user_id: S.session.user.id, portfolio_id: data.portfolio_id,
       product_id: data.product_id, type: data.type,
-      quantity: parseFloat(data.quantity), price: parseFloat(data.price),
+      quantity: parseFloat(data.quantity), ...pv,
       commission: parseFloat(data.commission || 0), date: data.date,
       notes: data.notes || '',
       dossier_id: data.dossier_id || null,
@@ -7482,6 +7592,7 @@ function openNewTransactionModal(prePortfolioId = null, preProductId = null, pre
   const productSelect   = document.querySelector('#modal-body select[name="product_id"]');
   const dateInput       = document.querySelector('#modal-body input[name="date"]');
   const priceInput      = document.querySelector('#modal-body input[name="price"]');
+  const valutaTx        = cablaValuta();
 
   function getClosestHistoricalPrice(symbol, dateStr) {
     if (!symbol || !dateStr) return null;
@@ -7504,8 +7615,9 @@ function openNewTransactionModal(prePortfolioId = null, preProductId = null, pre
     if (!productId || !dateStr || !priceInput) return;
     const product = S.products.find(p => p.id === productId);
     if (!product) return;
+    valutaTx.perProdotto?.(product);
     const entry = getClosestHistoricalPrice(product.symbol, dateStr);
-    if (entry) priceInput.value = parseFloat(entry.price);
+    if (entry) valutaTx.proponiEur?.(parseFloat(entry.price));
     // Senza lo storico intero una data vecchia prenderebbe il prezzo di un mese fa: lo si
     // legge e si ripropone, ma solo se nel frattempo niente è cambiato (prezzo compreso).
     S.storicoTit = S.storicoTit || {};
@@ -7616,13 +7728,13 @@ function openEditTransactionModal(transactionId) {
         </div>
         <div class="form-group">
           <label class="form-label">Prezzo unitario *</label>
-          <input name="price" type="number" step="any" min="0" class="form-input mono" required placeholder="14.56" value="${t.price}" />
+          <input name="price" type="number" step="any" min="0" class="form-input mono" required placeholder="14.56" value="${t.valuta ? t.prezzo_valuta : t.price}" />
         </div>
         <div class="form-group">
-          <label class="form-label">Commissioni</label>
+          <label class="form-label">Commissioni (€)</label>
           <input name="commission" type="number" step="any" min="0" class="form-input mono" placeholder="1.95" value="${t.commission}" />
         </div>
-      </div>
+      </div>${campiValutaHtml(t)}
       <div class="form-group">
         <label class="form-label">Data *</label>
         <input name="date" type="date" class="form-input" required value="${t.date}" />
@@ -7637,10 +7749,12 @@ function openEditTransactionModal(transactionId) {
       </div>
     </form>
   `, async data => {
+    const pv = leggiPrezzoValuta(data);
+    if (!pv) return;
     await sbUpd('fnz_transactions', `id=eq.${transactionId}`, {
       user_id: S.session.user.id, portfolio_id: data.portfolio_id,
       product_id: data.product_id, type: data.type,
-      quantity: parseFloat(data.quantity), price: parseFloat(data.price),
+      quantity: parseFloat(data.quantity), ...pv,
       commission: parseFloat(data.commission || 0), date: data.date,
       notes: data.notes || '',
       dossier_id: data.dossier_id || null,
@@ -7673,6 +7787,7 @@ function openEditTransactionModal(transactionId) {
     assetTypeSelect.addEventListener('change', updateProducts);
     updateProducts();
   }
+  cablaValuta({ cambioFisso: !!t.valuta });
 }
 function openPositionTransactionsModal(productId) {
   const product = S.products.find(p => p.id === productId);
@@ -7701,7 +7816,7 @@ function openPositionTransactionsModal(productId) {
               <td class="mono text-sm">${fmtDate(t.date)}</td>
               <td><span class="badge ${t.type === 'BUY' ? 'badge-buy' : 'badge-sell'}">${t.type === 'BUY' ? 'CARICO' : 'SCARICO'}</span></td>
               <td class="mono">${fmtNum(t.quantity)}</td>
-              <td class="mono">${fmtEURc(t.price)}</td>
+              <td class="mono">${prezzoTxHtml(t)}</td>
               <td class="mono">${fmtEUR(t.quantity * t.price)}</td>
               <td class="mono text-muted">${parseFloat(t.commission) > 0 ? fmtEURc(t.commission) : '—'}</td>
               <td><div class="truncate" style="max-width:100px">${t.notes || '—'}</div></td>
@@ -7737,7 +7852,7 @@ function openDossierPositionTransactionsModal(productId) {
               <td class="mono text-sm">${fmtDate(t.date)}</td>
               <td><span class="badge ${t.type === 'BUY' ? 'badge-buy' : 'badge-sell'}">${t.type === 'BUY' ? 'CARICO' : 'SCARICO'}</span></td>
               <td class="mono">${fmtNum(t.quantity)}</td>
-              <td class="mono">${fmtEURc(t.price)}</td>
+              <td class="mono">${prezzoTxHtml(t)}</td>
               <td class="mono">${fmtEUR(t.quantity * t.price)}</td>
               <td class="mono text-muted">${parseFloat(t.commission) > 0 ? fmtEURc(t.commission) : '—'}</td>
               <td><div class="truncate" style="max-width:100px">${t.notes || '—'}</div></td>

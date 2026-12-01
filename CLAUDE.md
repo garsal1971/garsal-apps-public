@@ -3131,6 +3131,18 @@ nel registro le quantità che risultavano dalle transazioni e ha passato il port
   scrittura** di Finanza nativa, che dopo il salvataggio rifà lo snapshot e rilegge. Il form delle
   transazioni non offre i portafogli a saldi.
 
+### 💱 Transazioni in valuta (`fnz_transactions.valuta / prezzo_valuta / cambio`)
+
+(1 dicembre 2026, `20261201120000_fnz_transazioni_valuta.sql`, Finanza v1.38.0.) Nel form di una
+transazione si sceglie la **valuta del prezzo** (di partenza quella del prodotto) e il **cambio**
+(€ per 1 unità), proposto dal cambio BCE del giorno via Frankfurter (`cambioBce`) e correggibile
+con quello del broker. ⚠️ **`price` resta in EURO** = `prezzo_valuta × cambio`: così
+`fnz_posizioni`, `fnz_liquidita`, `save-snapshot` e le pagine ospiti non cambiano. Le tre colonne
+sono NULL su una transazione in euro (CHECK `fnz_transactions_valuta_ok`). Le commissioni restano
+in euro. A schermo il prezzo in euro porta sotto «100 USD × 0,9» (`prezzoTxHtml`). Il prezzo
+proposto dallo storico (in euro) si divide per il cambio. Prima un prezzo scritto in dollari si
+leggeva come euro, e un titolo in guadagno sembrava in perdita.
+
 ### 📑 Report (Configurazione → Report)
 
 (12 ottobre 2026, Finanza v1.31.0.) Elenchi **fissi, scritti in `REPORTS`** dentro `finanza.html`
