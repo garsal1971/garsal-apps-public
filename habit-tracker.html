@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Habit Stack Tracker v9.11.8</title>
+    <title>Habit Stack Tracker v9.11.9</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
@@ -771,10 +771,18 @@
             border-color: var(--border);
         }
 
-        .day-card.today {
-            border-color: var(--primary);
+        /* 📅 Colore fisso dal tempo (v9.11.9): passato grigio, oggi azzurro,
+           futuro bianco. Vale anche per settimane e finestre. */
+        .day-card:not(.today):not(.future),
+        .cw-card.passata {
+            background: #F3F4F6;
+        }
+
+        .day-card.today,
+        .cw-card.corrente {
+            border-color: #0284C7;
             border-width: 3px;
-            background: white;
+            background: #E0F2FE;
         }
 
         .day-card.future {
@@ -950,10 +958,9 @@
              transition: all 0.3s ease;
              scroll-snap-align: start;
          }
-        .cw-card.corrente { border-color: var(--secondary); box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.15); }
         /* ⚪ La scheda della finestra resta bianca (v9.11.8): lo stato lo dice
            il riquadro attorno a pallini e bottoni (.slot-riquadro). */
-        .cw-card.piena, .cw-card.persa { border-color: var(--border); background: white; }
+        .cw-card.piena:not(.corrente), .cw-card.persa { border-color: var(--border); }
         .cw-riquadro { padding: 0.6rem 0.4rem; border-radius: 8px; }
         .cw-card.futura   { opacity: 0.55; }
         .cw-head { text-align: center; margin-bottom: 0.6rem; }
@@ -1858,8 +1865,8 @@
         // ==========================================
         // VERSION
         // ==========================================
-        const APP_VERSION = 'v9.11.8';
-        const BUILD_TIME  = '2026-12-01T23:40:00Z';
+        const APP_VERSION = 'v9.11.9';
+        const BUILD_TIME  = '2026-12-02T00:00:00Z';
         console.log('%c Habit Stack ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
             'background:#FF3366;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
             'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -3348,7 +3355,7 @@
             else if (passata && mancanti > 0) nota = `${mancanti} non fatt${mancanti === 1 ? 'a' : 'e'}`;
 
             return `
-                <div class="cw-card ${stato}" data-habit="${habit.id}" data-window="${k}">
+                <div class="cw-card ${stato} ${passata ? 'passata' : ''} ${corrente ? 'corrente' : ''}" data-habit="${habit.id}" data-window="${k}">
                     <div class="cw-head">
                         <div class="cw-num">FINESTRA ${k + 1}</div>
                         <div class="cw-date">${gg(ws)} → ${gg(we)}</div>
