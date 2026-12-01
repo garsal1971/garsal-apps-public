@@ -534,7 +534,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.portafogli(s: Finanza
                 Text("Σ CUMULATIVO", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text("→", color = Palette.muted)
             }
-            Text("Virtuale · tutti i portafogli · valore intero (non per quota)", color = Palette.muted, fontSize = 13.sp)
+            Text("Virtuale · tutti i portafogli · valore in quota", color = Palette.muted, fontSize = 13.sp)
             Riga("Valore", eur(c.totale), grande = true)
             Riga("P&L", "${eur(c.pnl)}  ${pct(c.pnlPct)}", coloreSegno(c.pnl))
             Riga("di cui liquidità", eur(c.liquidita))
@@ -644,7 +644,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.cumulativo(s: Finanza
     val c = s.cumulativo
     item {
         Scheda(bordoColore = Color(0xFF0F172A)) {
-            Text("Per intero, non per quota · tutti i portafogli", color = Palette.muted, fontSize = 13.sp)
+            Text("In quota (possesso % di ogni portafoglio) · tutti i portafogli", color = Palette.muted, fontSize = 13.sp)
             Riga("Valore", eur(c.totale), grande = true)
             Riga("Titoli", eur(c.totTitoli))
             Riga("di cui liquidità", eur(c.liquidita))
@@ -673,7 +673,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.cumulativo(s: Finanza
             }
             Riga("Valore", eur(r.valore), grande = true, sotto = "peso ${pesoTesto(r.valore, c.totale)}")
             Riga("P&L", eur(r.pnl), coloreSegno(r.pnl), sotto = pct(r.pnlPct), sottoColore = coloreSegno(r.pnl))
-            Text(r.dettaglio.map { it.first }.distinct().joinToString(" · "), color = Palette.muted, fontSize = 12.sp)
+            Text(r.dettaglio.map { it.nome }.distinct().joinToString(" · "), color = Palette.muted, fontSize = 12.sp)
         }
     }
     // Liquidità: fuori dal filtro per tipo, che non è un tipo di prodotto.
@@ -702,7 +702,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.titoloCumulativo(s: F
     item {
         Scheda {
             Text(r.nome, fontWeight = FontWeight.Bold, color = Palette.dark)
-            Text("${tipoTesto(r.tipo)} · per intero, non per quota", color = Palette.muted, fontSize = 13.sp)
+            Text("${tipoTesto(r.tipo)} · valori in quota, quantità intere", color = Palette.muted, fontSize = 13.sp)
             Riga("Azioni / quote", QTA.format(r.quantita))
             Riga("Prezzo attuale", eur(r.prezzo))
             Riga("Valore", eur(r.valore), grande = true, sotto = "peso ${pesoTesto(r.valore, c.totale)}")
@@ -711,9 +711,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.titoloCumulativo(s: F
         }
     }
     item { Titolo("Nei portafogli") }
-    items(r.dettaglio, key = { "det-" + it.first }) { (nome, q, v) ->
+    items(r.dettaglio, key = { "det-" + it.nome }) { (nome, q, v, quota) ->
         Scheda {
-            Text(nome, fontWeight = FontWeight.SemiBold)
+            Text("$nome (${NUM.format(quota)} %)", fontWeight = FontWeight.SemiBold)
             Riga("Quantità", QTA.format(q))
             Riga("Valore", eur(v))
         }

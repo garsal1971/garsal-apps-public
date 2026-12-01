@@ -3027,7 +3027,7 @@ disegno dalle posizioni di **tutti** i portafogli. Apri → porta alla vista
   var. 1d, liquidità dei fondi, versato dei portafogli a saldi) moltiplicati per il possesso % di
   ciascun portafoglio; **quantità e prezzi restano interi**, come in `renderPortafoglioDetail`, e il
   costo medio del dettaglio si calcola sul costo intero (`costIntero`). Il Conto Spese Personali
-  entra intero. ⚠️ Il gemello nativo (`Cumulativo.da`) è ancora **per intero**.
+  entra intero. Lo stesso nel nativo dall'APK 1.0.172 (`Cumulativo.da`, `DettCumul`, `costoIntero`).
 - **Lo stesso titolo in più portafogli è una riga sola** (quantità, valore e costo sommati),
   con l'elenco dei portafogli in cui sta e il peso % sul totale.
 - **La liquidità entra nel valore** come riga «💶 Liquidità».
@@ -5307,9 +5307,9 @@ cambiate insieme a `renderProgressione` in `finanza.html`.
 
 💶 **Liquidità e Σ Cumulativo** (APK 1.0.168): la Dashboard ha la scheda 💶 Liquidità (liquidità
 dei portafogli in quota + `cm_settings.sal_saldo`) e la scheda Portafogli mostra i soli titoli,
-come il web v1.36.0. In 💼 Portafogli c'è la scheda Σ CUMULATIVO (per intero, filtro Tipo, riga
+come il web v1.36.0. In 💼 Portafogli c'è la scheda Σ CUMULATIVO (in quota dall'APK 1.0.172, filtro Tipo, riga
 Totale, dettaglio del titolo coi portafogli in cui sta): `Cumulativo.da` **riaggrega le posizioni
-dello snapshot** (`current_value`, `cost_basis`, `cash / possesso`), non ricalcola prezzi. ⚠️ Il
+dello snapshot** (`current_value` e `cost_basis` × possesso, `cash` già in quota), non ricalcola prezzi. ⚠️ Il
 versato di un portafoglio a saldi si ricava da `total_cost / possesso − Σ cost_basis`. Niente
 grafici dei prezzi né variazione giornaliera: il nativo non legge `fnz_price_history`. Gemelle di
 `cumulativoStats()` / `renderDashboard` in finanza.html.
@@ -6239,6 +6239,15 @@ I punti dove la regola *è* la funzionalità, e non un dettaglio:
   modifica, scritti in `points_reward` / `points_penalty` dell'insert e dell'update. Fino alla
   v9.7.0 l'insert non li nominava e la riga prendeva il default del database (100), qualunque
   cosa si scrivesse. Casella vuota o negativa vale 0. L'APK nativa li salvava già.
+- ✏️ **I giorni passati si correggono** (web v9.10.0, APK 1.0.172): su giornaliere, a più orari e
+  settimanali ✓ e ✕ sono attivi su **ogni giorno del ciclo** dall'inizio a oggi, in tutt'e due le
+  direzioni (prima un giorno passato si poteva solo recuperare da fallito a fatto, e su uno fatto
+  la ✕ spariva). Futuro e giorni prima dell'inizio restano spenti. Nel nativo sta in 📋 Tutte,
+  «✏️ Correggi i giorni» (`GiorniDelCiclo`, chiuso di partenza). ⚠️ Passa da
+  `hb_set_completion`, che non ha limiti di data: togliere un ✓ vecchio ricalcola i jolly e può
+  far scattare il game over, e un giorno passato lasciato vuoto torna `missed` al giro di
+  `hb_reconcile`. ⚠️ **`count_window` resta com'era** (− e ＋ sulla sola finestra in corso): i
+  pallini rossi di una finestra chiusa li scrive la riconciliazione e non li toglierebbe.
 - **Interrompi ↔ Riprendi** sono le due direzioni di `hb_habits.status` fra `active` e `stopped`, e
   non passano dall'archivio: un'abitudine interrotta resta in `hb_habits` con tutte le sue spunte,
   ma esce dalla dashboard e dalla riconciliazione, quindi da lì in poi non genera `missed`, non

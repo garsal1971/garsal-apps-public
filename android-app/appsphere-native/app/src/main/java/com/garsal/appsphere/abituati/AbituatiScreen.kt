@@ -535,6 +535,12 @@ private fun SchedaAbitudine(
                 // coi rossi delle chiuse; in 🎯 Oggi resta la sola corrente.
                 if (abitudine.aFinestre) StoricoFinestre(abitudine, stato, oggi)
                 else if (abitudine.settimanale) StoricoSettimane(abitudine, stato, oggi)
+                // ✏️ I giorni del ciclo si correggono da qui, anche già passati
+                // (gemello del web v9.10.0). Non sulle finestre: i loro pallini
+                // rossi li scrive la riconciliazione a finestra chiusa.
+                if (abitudine.stato == "active" && !abitudine.aFinestre) {
+                    GiorniDelCiclo(abitudine, stato, oggi, onSegna)
+                }
                 // Una riga sola che scorre col dito, con le larghezze misurate
                 // su **tutte** le etichette possibili — anche quelle che questa
                 // scheda non mostra — o un pulsante condizionale farebbe
@@ -711,6 +717,74 @@ private fun RiquadroSpunte(bordo: Color, contenuto: @Composable ColumnScope.() -
         content = contenuto,
     )
 }
+
+/**
+ * ✏️ Tutti i giorni del ciclo, dall'inizio a oggi (il più recente in cima),
+ * ciascuno con le sue spunte: un giorno passato si corregge in tutt'e due le
+ * direzioni, come nel web (v9.10.0). Chiuso di partenza, o la scheda in
+ * 📋 Tutte sarebbe lunga quanto il ciclo.
+ *
+ * ⚠️ Passa da `hb_set_completion` come le spunte di oggi: è la RPC a
+ * ricalcolare i jolly, quindi togliere un ✓ vecchio può consumarne uno e far
+ * scattare il game over. Un giorno passato lasciato vuoto torna «mancato» al
+ * giro di riconciliazione.
+ */
+@Composable
+private fun GiorniDelCiclo(
+    abitudine: HbAbitudine,
+    stato: AbituatiState,
+    oggi: LocalDate,
+    onSegna: (LocalDate, String, String?) -> Unit,
+) {
+    val inizio = abitudine.giornoInizio ?: return
+    if (inizio > oggi) return
+    var aperto by remember(abitudine.id) { mutableStateOf(false) }
+    val giorni = generateSequence(oggi) { it.minusDays(1) }
+        .takeWhile { it >= inizio }
+        .filter { abitudine.cadeIl(it) }
+        .toList()
+
+    TextButton(onClick = { aperto = !aperto }) {
+        Text(
+            text = (if (aperto) "▾ " else "▸ ") + "✏️ Correggi i giorni (${giorni.size})",
+            color = NeroAbituati,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+    if (!aperto) return
+    giorni.forEach { giorno ->
+        val etichetta = (if (giorno == oggi) "Oggi · " else "") +
+            NOMI_GIORNO[giorno.dayOfWeek.value % 7] + " " + giornoMese(giorno)
+        if (abitudine.aPiuOrari) {
+            abitudine.orari.sorted().forEach { orario ->
+                val s = stato.statoDi(abitudine.id, giorno, orario)
+                RiquadroSpunte(bordoDiStato(s)) {
+                    Text(
+                        text = "$etichetta · 🕑 $orario",
+                        color = Palette.muted,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spunte(s) { nuovo -> onSegna(giorno, nuovo, orario) }
+                }
+            }
+        } else {
+            val s = stato.statoDi(abitudine.id, giorno)
+            RiquadroSpunte(bordoDiStato(s)) {
+                Text(
+                    text = etichetta,
+                    color = Palette.muted,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spunte(s) { nuovo -> onSegna(giorno, nuovo, null) }
+            }
+        }
+    }
+}
+
+/** I giorni alla JavaScript (0 = domenica), come le schede del web. */
+private val NOMI_GIORNO = listOf("Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab")
 
 /** Il colore del bordo di un riquadro, dallo stato del periodo che contiene. */
 private fun bordoDiStato(statoOggi: String?): Color = when (statoOggi) {
