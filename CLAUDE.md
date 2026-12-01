@@ -3164,6 +3164,30 @@ portafogli**, dal più grande. ⚠️ I numeri vengono da `computeHoldings` × `
 come nel dettaglio portafoglio (senza prezzo si ripiega sul costo); **fuori dossier, liquidità e
 portafogli a saldi** (crypto). Aggiungere un report = una voce in `REPORTS` più la sua funzione.
 
+### 📥 Da confermare — le note informative di Directa (`fnz_pending_transactions`)
+
+(1 dicembre 2026, `20261201230000_fnz_pending_transactions.sql`, finanza.html v1.39.0,
+AppSphere v1.21.0.) Ogni ordine eseguito su Directa manda una mail da `automatica@directa.it`
+(«Nota informativa <numero ordine>») con un PDF: conto, data, acquisto/vendita, ISIN,
+quantità, prezzo, controvalore, commissioni. Un'**attività programmata di Claude, la domenica
+sera**, legge le mail nuove, estrae i dati dal PDF e scrive **una riga per ordine** in
+`fnz_pending_transactions` con `status = 'pending'` — **mai** in `fnz_transactions`.
+
+- **Portafoglio sempre DIRECTA ACCUMULO** (scelta di Salvatore), qualunque sia il conto; il
+  **dossier** invece segue il numero di conto del PDF (`fnz_dossiers.number`).
+- ⚠️ **`source_ref` è il numero dell'ordine e la chiave è `UNIQUE (user_id, source,
+  source_ref)`**: le righe confermate e scartate **restano**, ed è quello che impedisce di
+  riproporle la domenica dopo. Non si cancellano.
+- In home il recap mostra **«N operazioni Directa da confermare»** (`recapDaConfermare` in
+  `index.html`), e il tocco apre `finanza.html?view=da-confermare`. ⚠️ Solo web/APK WebView:
+  il recap nativo (`home/Recap.kt`) non ce l'ha ancora.
+- `finanza.html` → Investimenti → **📥 Da Confermare** (`renderDaConfermare`): una scheda per
+  operazione. **✅ Conferma** cerca il prodotto per `product_id` o per **ISIN**; se non c'è lo
+  **crea** (`symbol` dalla riga o l'ISIN, `asset_type` di ripiego `etf`), scrive la transazione
+  con `notes = 'Directa ordine <numero>'` e segna la riga `confirmed` con `transaction_id`.
+  **🗑 Scarta** la segna `discarded`.
+- Una tabella mancante non rompe l'avvio: `loadPending` ripiega su un elenco vuoto.
+
 ### La descrizione di un prodotto (`fnz_products.description`)
 
 Che cos'è quello strumento e, se è un fondo o un ETF, che cosa contiene. Si scrive dal form del
