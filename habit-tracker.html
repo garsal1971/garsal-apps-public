@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Habit Stack Tracker v9.9.0</title>
+    <title>Habit Stack Tracker v9.10.0</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
@@ -1855,8 +1855,8 @@
         // ==========================================
         // VERSION
         // ==========================================
-        const APP_VERSION = 'v9.9.0';
-        const BUILD_TIME  = '2026-11-22T12:00:00Z';
+        const APP_VERSION = 'v9.10.0';
+        const BUILD_TIME  = '2026-12-01T10:00:00Z';
         console.log('%c Habit Stack ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
             'background:#FF3366;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
             'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -2474,16 +2474,12 @@
             const _habitM = habits.find(h => h.id === habitId);
             const _startDateM = parseDateLocal(_habitM?.started_at) || new Date(_habitM?.created_at);
             _startDateM.setHours(12, 0, 0, 0);
-            const _canComplete = (_isToday || isFailed) && _cardDate >= _startDateM;
+            const _canComplete = _cardDate >= _startDateM && (_isToday || _cardDate < _today);
 
             if (btnComplete) btnComplete.disabled = !_canComplete;
             if (btnSkip) {
-                if (_isPast && isCompleted) {
-                    btnSkip.style.display = 'none';
-                } else {
-                    btnSkip.style.display = '';
-                    btnSkip.disabled = !_canComplete;
-                }
+                btnSkip.style.display = '';
+                btnSkip.disabled = !_canComplete;
             }
 
             // Aggiorna lo stato della card
@@ -3474,7 +3470,7 @@
                 const isBeforeStart = date < startDate; // Prima della data inizio stack
                 
                 // Può completare se è oggi, oppure se il giorno è passato ma fallito (X giallo)
-                const canComplete = (isToday || isFailed) && !isBeforeStart;
+                const canComplete = !isBeforeStart && !dayIsFuture; // ✏️ v9.10.0: anche i giorni passati
                 
                 // Debug
                 if (dateStr === '2026-02-13' || dateStr === '2026-02-14' || dateStr === '2026-02-15') {
@@ -3499,8 +3495,8 @@
             const totalDays = weekDays.length;
             const allCompleted = completedCount === totalDays;
 
-            // Riga d'azione: solo i giorni che si possono segnare adesso (oggi, o un
-            // giorno passato ancora recuperabile perché fallito). Di norma è uno solo.
+            // Riga d'azione: i giorni della settimana già arrivati (dall'inizio
+            // del ciclo a oggi), che si correggono in tutt'e due le direzioni.
             const actionDays = weekDays.filter(d => d.canComplete);
             const actionHtml = actionDays.map(day => `
                 <div class="week-action-row" data-week-day="${day.dateStr}" data-habit-week="${habit.id}">
@@ -3630,8 +3626,10 @@
                     const isCompleted = completion && completion.status === 'completed';
                     const isFailed = completion && (completion.status === 'failed' || completion.status === 'missed');
                     const btnFailClass = completion?.status === 'missed' ? 'btn-missed' : isFailed ? 'btn-failed' : '';
-                    const canComplete = (isToday || isFailed) && !isBeforeStart; // Oggi o passato fallito
-                    const hideFailBtn = isPast && isCompleted; // giorni passati completati: nascondi ✗
+                    // ✏️ Ogni giorno del ciclo fino a oggi si corregge, in tutt'e due le
+                    // direzioni (v9.10.0): il futuro e i giorni prima dell'inizio no.
+                    const canComplete = !isBeforeStart && !isFuture;
+                    const hideFailBtn = false;
 
                     return `
                         <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0.6rem 0.4rem; background: var(--input-bg); margin-bottom: 0.3rem; min-width: 80px;"
@@ -3678,8 +3676,10 @@
                 const isFailed = completion && (completion.status === 'failed' || completion.status === 'missed');
                 const cardStatusClass = completion?.status === 'missed' ? 'missed' : isFailed ? 'failed' : '';
                 const btnFailClass = completion?.status === 'missed' ? 'btn-missed' : isFailed ? 'btn-failed' : '';
-                const canComplete = (isToday || isFailed) && !isBeforeStart; // Oggi o passato fallito
-                const hideFailBtn = isPast && isCompleted; // giorni passati completati: nascondi ✗
+                // ✏️ Ogni giorno del ciclo fino a oggi si corregge, in tutt'e due le
+                    // direzioni (v9.10.0): il futuro e i giorni prima dell'inizio no.
+                    const canComplete = !isBeforeStart && !isFuture;
+                const hideFailBtn = false;
 
                 return `
                     <div class="day-card ${isToday ? 'today' : ''} ${isCompleted ? 'completed' : ''} ${cardStatusClass} ${isFuture ? 'future' : ''}"
@@ -4223,16 +4223,12 @@
             const _habit = habits.find(h => h.id === habitId);
             const _startDate = parseDateLocal(_habit?.started_at) || new Date(_habit?.created_at);
             _startDate.setHours(12, 0, 0, 0);
-            const _canComplete = (_isToday || isFailed) && _cardDate >= _startDate;
+            const _canComplete = _cardDate >= _startDate && (_isToday || _cardDate < _today);
 
             if (btnComplete) btnComplete.disabled = !_canComplete;
             if (btnSkip) {
-                if (_isPast && isCompleted) {
-                    btnSkip.style.display = 'none';
-                } else {
-                    btnSkip.style.display = '';
-                    btnSkip.disabled = !_canComplete;
-                }
+                btnSkip.style.display = '';
+                btnSkip.disabled = !_canComplete;
             }
 
             updateHabitHeader(habitId);
@@ -4291,7 +4287,7 @@
             const _habitW = habits.find(h => h.id === habitId);
             const _startDateW = parseDateLocal(_habitW?.started_at) || new Date(_habitW?.created_at);
             _startDateW.setHours(12, 0, 0, 0);
-            const _canComplete = (_isToday || isFailed) && _cardDate >= _startDateW;
+            const _canComplete = _cardDate >= _startDateW && (_isToday || _cardDate < _today);
 
             if (btnComplete) btnComplete.disabled = !_canComplete;
             if (btnSkip) btnSkip.disabled = !_canComplete;

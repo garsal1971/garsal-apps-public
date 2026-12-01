@@ -187,7 +187,13 @@ data class SaldoRiga(
  */
 data class SalSaldo(val importo: Double, val data: String?)
 
-/** Un titolo del Σ cumulativo: lo stesso prodotto sommato fra tutti i portafogli, per intero. */
+/** La parte di un titolo che sta in un portafoglio: quantità intera, valore in quota. */
+data class DettCumul(val nome: String, val quantita: Double, val valore: Double, val quotaPct: Double)
+
+/**
+ * Un titolo del Σ cumulativo: lo stesso prodotto sommato fra tutti i portafogli, IN QUOTA
+ * (valore e costo per il possesso %), con quantità e prezzo interi.
+ */
 data class TitoloCumul(
     val simbolo: String,
     val nome: String,
@@ -195,20 +201,23 @@ data class TitoloCumul(
     val quantita: Double,
     val prezzo: Double?,
     val valore: Double,
-    /** Costo per intero; senza senso se `senzaCosto`. */
+    /** Costo in quota; senza senso se `senzaCosto`. */
     val costo: Double,
+    /** Costo per intero: serve al costo medio, che va diviso per la quantità intera. */
+    val costoIntero: Double,
     /** Almeno una parte viene da un portafoglio a saldi: niente P&L per titolo. */
     val senzaCosto: Boolean,
-    val dettaglio: List<Triple<String, Double, Double>>, // (portafoglio, quantità, valore)
+    val dettaglio: List<DettCumul>,
 ) {
     val pnl: Double? get() = if (senzaCosto) null else valore - costo
     val pnlPct: Double? get() = if (senzaCosto || costo <= 0) null else (valore - costo) / costo * 100
-    val costoMedio: Double? get() = if (senzaCosto || quantita <= 0) null else costo / quantita
+    val costoMedio: Double? get() = if (senzaCosto || quantita <= 0) null else costoIntero / quantita
 }
 
 /**
- * Σ CUMULATIVO, gemello di `cumulativoStats()` in finanza.html: tutti i portafogli per
- * intero (il possesso % non si applica), dai numeri dell'ultimo snapshot. ⚠️ Non si rifà
+ * Σ CUMULATIVO, gemello di `cumulativoStats()` in finanza.html (v1.37.4): tutti i portafogli
+ * IN QUOTA — importi per il possesso %, quantità e prezzi interi, Conto Spese Personali intero —
+ * dai numeri dell'ultimo snapshot. ⚠️ Non si rifà
  * nessun prezzo: si riaggregano le posizioni che lo snapshot ha già valorizzato.
  */
 data class Cumulativo(
@@ -226,31 +235,33 @@ data class Cumulativo(
     companion object {
         fun da(portafogli: List<PortafoglioSnap>, salSaldo: SalSaldo?): Cumulativo {
             data class Acc(val h: Posizione, var qta: Double = 0.0, var valore: Double = 0.0, var costo: Double = 0.0,
-                           var senzaCosto: Boolean = false, val det: MutableList<Triple<String, Double, Double>> = mutableListOf())
+                           var costoIntero: Double = 0.0, var senzaCosto: Boolean = false,
+                           val det: MutableList<DettCumul> = mutableListOf())
             val righe = LinkedHashMap<String, Acc>()
             var cash = 0.0; var versato = 0.0; var escluso = 0.0
             for (pf in portafogli) {
                 val own = pf.possessoPct / 100.0
                 if (own <= 0) continue
-                cash += (pf.liquidita ?: 0.0) / own
+                cash += pf.liquidita ?: 0.0 // già in quota nello snapshot
                 // Un portafoglio a saldi ha l'investito = versato nel fondo: lo snapshot lo
                 // mette in total_cost (in quota) insieme al costo dei titoli, qui zero.
                 val costoTitoli = pf.posizioni.sumOf { it.costoBase }
                 val haVersato = pf.posizioni.any { it.costoMedio == null } &&
                     (pf.costo ?: 0.0) / own - costoTitoli > 0.5
-                if (haVersato) versato += (pf.costo ?: 0.0) / own - costoTitoli
+                if (haVersato) versato += ((pf.costo ?: 0.0) / own - costoTitoli) * own
                 for (h in pf.posizioni) {
                     val a = righe.getOrPut(h.simbolo) { Acc(h) }
                     val senza = h.costoMedio == null
-                    val v = h.valorePieno ?: h.costoBase
+                    val v = (h.valorePieno ?: h.costoBase) * own
                     a.qta += h.quantita ?: 0.0
                     a.valore += v
-                    if (senza) { a.senzaCosto = true; if (!haVersato) escluso += v } else a.costo += h.costoBase
-                    a.det += Triple(pf.nome, h.quantita ?: 0.0, v)
+                    if (senza) { a.senzaCosto = true; if (!haVersato) escluso += v }
+                    else { a.costo += h.costoBase * own; a.costoIntero += h.costoBase }
+                    a.det += DettCumul(pf.nome, h.quantita ?: 0.0, v, pf.possessoPct)
                 }
             }
             val titoli = righe.values.map {
-                TitoloCumul(it.h.simbolo, it.h.nome, it.h.tipo, it.qta, it.h.prezzo, it.valore, it.costo, it.senzaCosto, it.det)
+                TitoloCumul(it.h.simbolo, it.h.nome, it.h.tipo, it.qta, it.h.prezzo, it.valore, it.costo, it.costoIntero, it.senzaCosto, it.det)
             }.sortedByDescending { it.valore }
             val totCosto = titoli.sumOf { it.costo }
             val investito = totCosto + versato
