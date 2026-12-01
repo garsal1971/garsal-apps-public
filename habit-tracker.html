@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Habit Stack Tracker v9.11.7</title>
+    <title>Habit Stack Tracker v9.11.8</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
@@ -951,8 +951,10 @@
              scroll-snap-align: start;
          }
         .cw-card.corrente { border-color: var(--secondary); box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.15); }
-        .cw-card.piena    { border-color: var(--success); background: #f2fbf8; }
-        .cw-card.persa    { border-color: var(--danger); background: #fdf3f2; }
+        /* ⚪ La scheda della finestra resta bianca (v9.11.8): lo stato lo dice
+           il riquadro attorno a pallini e bottoni (.slot-riquadro). */
+        .cw-card.piena, .cw-card.persa { border-color: var(--border); background: white; }
+        .cw-riquadro { padding: 0.6rem 0.4rem; border-radius: 8px; }
         .cw-card.futura   { opacity: 0.55; }
         .cw-head { text-align: center; margin-bottom: 0.6rem; }
         .cw-num  { font-size: 0.75rem; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
@@ -1856,8 +1858,8 @@
         // ==========================================
         // VERSION
         // ==========================================
-        const APP_VERSION = 'v9.11.7';
-        const BUILD_TIME  = '2026-12-01T23:20:00Z';
+        const APP_VERSION = 'v9.11.8';
+        const BUILD_TIME  = '2026-12-01T23:40:00Z';
         console.log('%c Habit Stack ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
             'background:#FF3366;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
             'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -3352,10 +3354,12 @@
                         <div class="cw-date">${gg(ws)} → ${gg(we)}</div>
                         <div class="cw-conta">${fatte}/${N}</div>
                     </div>
+                    <div class="cw-riquadro slot-riquadro ${stato === 'piena' ? 'slot-fatto' : stato === 'persa' ? 'slot-mancato' : ''}">
                     <div class="cw-dots">${dots}</div>
                     <div class="state-buttons">
                         <button class="simple-btn" data-action="cw-sub" ${puoMeno ? '' : 'disabled'} title="Togli">−</button>
                         <button class="simple-btn ${fatte >= N ? 'btn-completed' : ''}" data-action="cw-add" ${puoPiu ? '' : 'disabled'} title="Fatto">＋</button>
+                    </div>
                     </div>
                     ${nota ? `<div class="cw-nota">${nota}</div>` : ''}
                 </div>

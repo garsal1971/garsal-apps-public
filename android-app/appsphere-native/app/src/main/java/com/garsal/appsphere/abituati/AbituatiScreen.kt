@@ -649,7 +649,11 @@ private fun Finestra(
     val puoPiu = fatte < abitudine.caselle && fatteOggi < abitudine.p
     val puoMeno = fatte > 0
 
-    RiquadroSpunte(if (piena) Palette.success else NeroAbituati) {
+    // 🎨 Verde a finestra piena, bianco finché manca qualcosa (web v9.11.8).
+    RiquadroSpunte(
+        if (piena) Palette.success else NeroAbituati,
+        fondoDiStato(if (piena) "completed" else null),
+    ) {
         Text(
             text = "FINESTRA ${k + 1}",
             color = Palette.muted,
@@ -808,7 +812,7 @@ private fun GiorniDelCiclo(
  * arancio mancato, bianco da fare — gli stessi di `.slot-fatto` /
  * `.slot-jolly` / `.slot-mancato` nel web.
  */
-private fun fondoDiStato(stato: String?): Color = when (stato) {
+internal fun fondoDiStato(stato: String?): Color = when (stato) {
     "completed" -> Color(0xFFDCFCE7)
     "failed" -> Color(0xFFBBDEFB)
     "missed" -> Color(0xFFFFE0B2)

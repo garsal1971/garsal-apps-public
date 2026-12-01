@@ -280,7 +280,7 @@ private fun SchedaFinestra(
     val mancanti = if (passata) (abitudine.n - fatte).coerceAtLeast(0) else 0
     val bordo = when {
         fatte >= abitudine.n -> Palette.success
-        passata -> Palette.danger
+        passata -> ArancioMancato
         inCorso -> NeroAbituati
         else -> Palette.border
     }
@@ -289,7 +289,12 @@ private fun SchedaFinestra(
             .widthIn(min = 170.dp)
             .clip(RoundedCornerShape(10.dp))
             .border(2.dp, bordo, RoundedCornerShape(10.dp))
-            .background(Palette.inputBg)
+            // 🎨 Verde piena, arancio persa, bianco altrimenti (web v9.11.8).
+            .background(fondoDiStato(when {
+                fatte >= abitudine.n -> "completed"
+                passata -> "missed"
+                else -> null
+            }))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
