@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.38.1</title>
+  <title>GarsalFinanza v1.38.2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -627,7 +627,7 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.38.1';
+const APP_VERSION = 'v1.38.2';
 const APP_BUILD   = '2026-12-01T09:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
@@ -2508,8 +2508,25 @@ function cumulativoCardHtml() {
 /* Il grafichino del prezzo di un titolo nel periodo scelto con la tendina (S.cumulSpark,
    in memoria, di partenza 3 mesi). Verde se sale, rosso se scende. */
 const SPARK_PERIODI = [['1w', '1 settimana', 7], ['1m', '1 mese', 31], ['3m', '3 mesi', 92],
-                       ['6m', '6 mesi', 183], ['1y', '1 anno', 366], ['2y', '2 anni', 731]];
+                       ['6m', '6 mesi', 183], ['1y', '1 anno', 366], ['2y', '2 anni', 731],
+                       ['acq', "dall'acquisto", null]];
 function sparkPeriodo() { return SPARK_PERIODI.find(x => x[0] === S.cumulSpark) || SPARK_PERIODI[2]; }
+// «Dall'acquisto»: per ogni simbolo il primo carico (BUY) in qualunque portafoglio.
+function primiAcquisti() {
+  const m = new Map();
+  for (const t of S.transactions) {
+    if (t.type !== 'BUY') continue;
+    const sym = S.products.find(p => p.id === t.product_id)?.symbol;
+    if (sym && (!m.has(sym) || t.date < m.get(sym))) m.set(sym, t.date);
+  }
+  return m;
+}
+// Il primo giorno di storico da leggere per il periodo scelto.
+function sparkDa(per) {
+  if (per[2] != null) return new Date(Date.now() - per[2] * 864e5).toISOString().slice(0, 10);
+  const date = [...primiAcquisti().values()];
+  return date.length ? date.reduce((a, b) => a < b ? a : b) : new Date().toISOString().slice(0, 10);
+}
 function sparklineHtml(symbol, storico) {
   const punti = (storico.get(symbol) || []);
   if (punti.length < 2) return '<span class="text-muted text-sm">—</span>';
@@ -2528,13 +2545,13 @@ function sparklineHtml(symbol, storico) {
    restituisce al massimo 1000 righe, cioè circa un mese per tutti i titoli. Lo storico dei
    grafichini si legge quindi a parte, a pagine, una volta per periodo (S.storicoSpark). */
 async function caricaStoricoSpark() {
-  const [k, , giorni] = sparkPeriodo();
+  const per = sparkPeriodo(), k = per[0];
   S.storicoSpark = S.storicoSpark || {};
   S.storicoSparkCarico = S.storicoSparkCarico || {};
   if (S.storicoSparkCarico[k]) return;
   S.storicoSparkCarico[k] = true;
   try {
-    const da = new Date(Date.now() - giorni * 864e5).toISOString().slice(0, 10);
+    const da = sparkDa(per);
     S.storicoSpark[k] = await sbQTutto('fnz_price_history',
       `price_date=gte.${da}&select=symbol,price_date,price&order=price_date.asc`);
     if (S.view === 'portafoglio-cumulativo' && sparkPeriodo()[0] === k) renderPortafoglioCumulativo();
@@ -2544,14 +2561,15 @@ function renderPortafoglioCumulativo() {
   const c = cumulativoStats();
   caricaStoricoSpark();
   const sp = sparkPeriodo();
-  const da = new Date(Date.now() - sp[2] * 864e5).toISOString().slice(0, 10);
+  const da = sparkDa(sp);
+  const acq = sp[2] == null ? primiAcquisti() : null;
   const simboli = new Set(c.titoli.map(r => r.product.symbol));
   const storico = new Map();
   const visto = new Set();
   for (const h of (S.storicoSpark?.[sp[0]] || S.priceHistory)) {
     const kk = h.symbol + '|' + h.price_date;
     if (visto.has(kk)) continue; visto.add(kk);
-    if (!simboli.has(h.symbol) || h.price_date < da) continue;
+    if (!simboli.has(h.symbol) || h.price_date < (acq ? (acq.get(h.symbol) || da) : da)) continue;
     const v = parseFloat(h.price);
     if (!Number.isFinite(v)) continue;
     if (!storico.has(h.symbol)) storico.set(h.symbol, []);
@@ -2591,7 +2609,7 @@ function renderPortafoglioCumulativo() {
       ${c.titoli.length === 0 && c.cash === 0 ? `<div class="empty-sm">Nessuna posizione nei portafogli.</div>` : `
       <div class="table-wrap"><table class="table table-cumul">
         <thead><tr>
-          <th>Simbolo</th><th>Andamento ${sp[0].toUpperCase()}</th><th>Nome</th>
+          <th>Simbolo</th><th>Andamento ${sp[2] == null ? "dall'acq." : sp[0].toUpperCase()}</th><th>Nome</th>
           <th class="${tipo ? 'th-has-filter' : ''}">Tipo
             <select class="col-filter-sel${tipo ? ' has-filter' : ''}" data-action="cumul-filter">
               <option value="">Tutti</option>
