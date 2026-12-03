@@ -473,6 +473,21 @@ I dati storici 2017-2025 ricavati dai 730 e dalle CU sono in
 e intestato all'utente cercato per email, e salta senza fallire se quell'utente non esiste
 (progetto dev).
 
+### ⚖️ Pensione anticipata — regole vigenti (Finanza v1.40.0)
+
+In 🏛️ Simulazione INPS, accanto alle due schede della simulazione (che restano com'erano), una
+terza scheda calcola la decorrenza dell'anticipata coi soli requisiti di legge (L. 199/2025),
+senza adeguamenti futuri alla speranza di vita: 42a10m fino al 2026, 42a11m nel 2027, 43a1m dal
+2028 (`REQUISITI_ANTICIPATA`), finestra di 3 mesi, decorrenza il 1° del mese successivo
+(`anticipataVigente`). Le settimane si convertono in mesi con 52 settimane = 12 mesi, e il
+requisito si sceglie per l'anno in cui la maturazione cade.
+- ⚠️ **I contributi sono dati personali e stanno in `cm_settings`**, chiave `fnz_pensione_regole`
+  (JSON `{settimane, al, settimane_anno}`), dal ✎ della scheda. Senza, la scheda lo dice.
+- Ogni scheda (anche quelle INPS) porta la **data minima di uscita in esodo** (Fondo di
+  solidarietà del credito): decorrenza − 60 e − 84 mesi (`ESODO_DURATE_MESI`, `renderEsodoRighe`).
+- ⚠️ Le 🛡️ Possibili soluzioni continuano a leggere le date della **simulazione INPS**
+  (`fnz_pension_forecast`), non queste.
+
 ### Possibili soluzioni (`fnz_coverage_items`)
 | Table | Purpose |
 |---|---|
