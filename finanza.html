@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.40.0</title>
+  <title>GarsalFinanza v1.41.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -629,8 +629,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.40.0';
-const APP_BUILD   = '2026-12-03T10:00:00Z';
+const APP_VERSION = 'v1.41.0';
+const APP_BUILD   = '2026-12-03T12:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -5016,7 +5016,7 @@ const SCENARI_NOTE_CHIAVE = 'fnz_scenari_note';
    ed è quello che dicono di partenza le due colonne della pensione e la 🌿 uscita naturale, dove
    non si è trattato niente con nessuno. Resta modificabile dal ✎ anche lì. */
 const ACCORDO_CHIAVE  = 'fnz_accordo_azienda_anni';
-const ACCORDO_DEFAULT = { naturale: 0, accompagnamento: 3, anticipata: 0, vecchiaia: 0 };
+const ACCORDO_DEFAULT = { naturale: 0, accompagnamento: 3, anticipata: 0, vigente: 0, vecchiaia: 0 };
 function accordoAnni() {
   const v = S.accordoAnni || {};
   const n = k => { const x = parseFloat(v[k]); return Number.isFinite(x) && x >= 0 ? x : ACCORDO_DEFAULT[k]; };
@@ -5195,6 +5195,9 @@ function coverageDateScenari() {
   return { naturale:        ant ? spostaAnni(ant, -USCITA_NATURALE_ANNI) : null,
            accompagnamento: ant ? spostaAnni(ant, -uscita().anni) : null,
            anticipata:      ant,
+           // ⚖️ La stessa anticipata coi soli requisiti di legge (vedi anticipataVigente in
+           // Previdenza). Naturale e concordata restano contate dalla data INPS.
+           vigente:         anticipataVigente()?.decorrenza || null,
            vecchiaia:       f.vecchiaia?.pension_date || null };
 }
 /* Il cursore arriva fino alla PIÙ LONTANA delle quattro date, non oltre: dopo la vecchiaia non
@@ -5275,7 +5278,7 @@ function coverageScenarios() {
   // quello che guarda il cursore della macchina del tempo per sapere fin dove arrivare.
   const u   = uscita();
   const d   = coverageDateScenari();
-  const acc = d.accompagnamento, nat = d.naturale, ant = d.anticipata, vec = d.vecchiaia;
+  const acc = d.accompagnamento, nat = d.naturale, ant = d.anticipata, vec = d.vecchiaia, vig = d.vigente;
   return [
     { key: 'naturale',        icon: '🌿', label: 'Uscita naturale', breve: 'Naturale',
       sub: `Anticipata − ${anniTxt(USCITA_NATURALE_ANNI)}`, date: nat, cls: 'cov-rif',
@@ -5283,6 +5286,7 @@ function coverageScenarios() {
     { key: 'accompagnamento', icon: '🧭', label: 'Uscita concordata', breve: 'Uscita',
       sub: `Anticipata − ${anniTxt(u.anni)}`, date: acc, scivolo: USCITA_NATURALE_ANNI },
     { key: 'anticipata',      icon: '🚪',  label: 'Pensione anticipata',   breve: 'Anticipata', sub: 'Simulazione INPS', date: ant, scivolo: 0 },
+    { key: 'vigente',         icon: '⚖️',  label: 'Anticipata — regole vigenti', breve: 'Vigenti', sub: 'Requisiti di legge', date: vig, scivolo: 0 },
     { key: 'vecchiaia',       icon: '🏛️', label: 'Pensione di vecchiaia', breve: 'Vecchiaia',  sub: 'Simulazione INPS', date: vec, scivolo: 0 },
   // ⚠️ Una colonna la cui data è già passata resta nell'elenco, marcata: i suoi flussi valgono
   // zero (zero anni davanti) e i capitali restano scritti, così si vede cosa si è lasciato
@@ -5867,6 +5871,11 @@ function renderCoperture() {
     loadPensionForecast().then(() => { if (S.view === 'coperture') renderCoperture(); })
                          .catch(e => console.error('Coperture (previsione INPS):', e));
   }
+  if (S.pensioneRegole === null) {
+    S.pensioneRegole = {};
+    loadPensioneRegole().then(() => { if (S.view === 'coperture') renderCoperture(); })
+                        .catch(e => console.error('Coperture (regole vigenti):', e));
+  }
   if (S.uscita === null) {
     S.uscita = {};
     loadUscita().then(() => { if (S.view === 'coperture') renderCoperture(); })
@@ -5890,7 +5899,7 @@ function renderCoperture() {
     <div class="view-header">
       <div>
         <h2 class="page-title">Possibili soluzioni</h2>
-        <p class="page-sub">Quello che servirà fino a ciascuna delle quattro date, e quello con cui ci si arriva</p>
+        <p class="page-sub">Quello che servirà fino a ciascuna delle cinque date, e quello con cui ci si arriva</p>
       </div>
     </div>
     ${renderCoverageBarra()}
@@ -5946,8 +5955,8 @@ function renderCoverageBarra() {
                  style="width:5.5rem;display:inline-block" value="${rivalutaPct()}"> %
         </label>
       </div>
-      <p class="text-muted text-sm" style="margin-top:10px">Le quattro date <strong>non si
-      spostano</strong> — sono la pensione dell'INPS e le durate della trattativa. A spostarsi è
+      <p class="text-muted text-sm" style="margin-top:10px">Le cinque date <strong>non si
+      spostano</strong> — sono la pensione dell'INPS, i requisiti di legge e le durate della trattativa. A spostarsi è
       da quando si contano gli anni: i flussi si accorciano, il <strong>mutuo</strong> si
       ricalcola col suo piano di ammortamento a quella data, e ogni altro importo si rivaluta del
       ${rivalutaPct().toFixed(1).replace('.', ',')} % all'anno. Una colonna la cui data è già
@@ -5981,7 +5990,7 @@ function renderCoverageRiepilogo(scen) {
           ? `Tutto al ${coverageMeseTesto(coverageMesi())}` : 'Le dotazioni sono quelle di oggi'}</span>
       </div>
       ${nota ? `<p class="cov-zero-nota${nota.zero ? '' : ' cov-zero-nota-no'} mb-12">${nota.testo}</p>` : ''}
-      ${senzaData.length ? `<p class="text-muted text-sm mb-12">⚠️ ${senzaData.map(s => s.label).join(' e ')}: manca la data. Compila la simulazione in 🏛️ Simulazione INPS — un fabbisogno contato su un orizzonte inventato non direbbe niente.</p>` : ''}
+      ${senzaData.length ? `<p class="text-muted text-sm mb-12">⚠️ ${senzaData.map(s => s.label).join(' e ')}: manca la data. Compila la simulazione (o i parametri delle regole vigenti) in 🏛️ Simulazione INPS — un fabbisogno contato su un orizzonte inventato non direbbe niente.</p>` : ''}
       <div class="table-wrap"><table class="table">
         <thead><tr>
           <th></th>
