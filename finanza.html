@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.39.0</title>
+  <title>GarsalFinanza v1.40.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -629,8 +629,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.39.0';
-const APP_BUILD   = '2026-12-01T09:00:00Z';
+const APP_VERSION = 'v1.40.0';
+const APP_BUILD   = '2026-12-03T10:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -661,6 +661,7 @@ const S = {
   // Previdenza: stessa scelta di rosaTx/income (null = mai letta). Previsione INPS e storico
   // contributivo si aggiornano di rado e non entrano in nessun calcolo del patrimonio.
   pensionForecast: null, pensionContrib: null,
+  pensioneRegole: null,   // parametri delle regole vigenti, da cm_settings `fnz_pensione_regole`
   // Coperture per esigenze future: stessa scelta di pensionForecast (null = mai lette).
   coverage: null,
   // Le durate dell'uscita concordata (accompagnamento + garden leave + aspettativa) e gli anni
@@ -4564,6 +4565,122 @@ async function loadPensionForecast() {
 async function loadPensionContributions() {
   S.pensionContrib = await sbQ('fnz_pension_contributions', 'select=*&order=period_start.desc');
 }
+/* ── Pensione anticipata con le REGOLE VIGENTI ──────────────────────────────────────────
+   Un'opzione in più accanto alla simulazione INPS, che resta com'è: qui niente stime sulla
+   speranza di vita, solo i requisiti già fissati per legge (L. 199/2025). L'ultima riga vale
+   anche per gli anni dopo. ⚠️ Sono legge e stanno nel codice; i contributi invece sono dati
+   personali e stanno in cm_settings, chiave `fnz_pensione_regole`
+   (JSON `{settimane, al, settimane_anno}`), modificabili dal ✎. */
+const REQUISITI_ANTICIPATA = [
+  { fino: 2026, mesi: 42 * 12 + 10 },
+  { fino: 2027, mesi: 42 * 12 + 11 },
+  { fino: null, mesi: 43 * 12 + 1 },   // dal 2028, e per gli anni successivi
+];
+const FINESTRA_MOBILE_MESI = 3;
+const ESODO_DURATE_MESI    = [60, 84];   // Fondo di solidarietà del credito: 5 e 7 anni
+const PENSIONE_REGOLE_CHIAVE = 'fnz_pensione_regole';
+
+async function loadPensioneRegole() {
+  const rows = await sbQ('cm_settings', `key=eq.${PENSIONE_REGOLE_CHIAVE}&select=key,value`);
+  S.pensioneRegole = leggiJson(rows, PENSIONE_REGOLE_CHIAVE);
+}
+// Date in locale e in ISO coi campi locali: toISOString() passerebbe da UTC.
+const isoLoc = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Somma mesi (anche frazionari) tenendo il giorno dentro il mese d'arrivo.
+function piuMesi(d, mesi) {
+  const interi = Math.floor(mesi);
+  const r = new Date(d.getFullYear(), d.getMonth() + interi, 1);
+  r.setDate(Math.min(d.getDate(), new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate()));
+  const fraz = mesi - interi;
+  if (fraz > 0) r.setDate(r.getDate() + Math.round(fraz * new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate()));
+  return r;
+}
+/* Settimane in mesi come l'INPS (52 settimane = 12 mesi); il requisito si sceglie per l'anno in
+   cui la maturazione cade davvero; finestra di 3 mesi; decorrenza il 1° del mese successivo.
+   Torna null — non una data inventata — se mancano i parametri. */
+function anticipataVigente() {
+  const p = S.pensioneRegole || {};
+  const sett = parseFloat(p.settimane), sa = parseFloat(p.settimane_anno) || 52;
+  if (!(sett >= 0) || !p.al || !(sa > 0)) return null;
+  const base = new Date(p.al + 'T00:00:00');
+  const maturati = sett * 12 / 52;
+  for (const req of REQUISITI_ANTICIPATA) {
+    const mancanti = Math.max(0, req.mesi - maturati);
+    const maturazione = piuMesi(base, mancanti / (sa / 52));
+    if (req.fino != null && maturazione.getFullYear() > req.fino) continue;
+    const fine = piuMesi(maturazione, FINESTRA_MOBILE_MESI);
+    fine.setDate(fine.getDate() + 1);
+    const decorrenza = fine.getDate() === 1 ? fine : new Date(fine.getFullYear(), fine.getMonth() + 1, 1);
+    return { requisito: req.mesi, maturazione: isoLoc(maturazione), decorrenza: isoLoc(decorrenza) };
+  }
+  return null;
+}
+const mesiTesto = m => `${Math.floor(m / 12)} anni${m % 12 ? ` e ${m % 12} mes${m % 12 === 1 ? 'e' : 'i'}` : ''}`;
+// Data minima di uscita in esodo: decorrenza meno la durata massima del Fondo.
+function renderEsodoRighe(decorrenzaIso) {
+  if (!decorrenzaIso) return '';
+  const d = new Date(decorrenzaIso + 'T00:00:00');
+  return ESODO_DURATE_MESI.map(m => `
+      <div class="settings-row text-sm mt-2">
+        Esodo (max ${m / 12} anni): uscita da <strong>${fmtDate(isoLoc(piuMesi(d, -m)))}</strong>
+      </div>`).join('');
+}
+function renderPensioneVigenteCard() {
+  const p = S.pensioneRegole || {};
+  const r = anticipataVigente();
+  return `
+    <div class="card">
+      <div class="card-header-row">
+        <div class="card-title">⚖️ Pensione anticipata — regole vigenti</div>
+        <button class="btn-icon" data-action="edit-pensione-regole" title="Parametri">✎</button>
+      </div>
+      ${!r ? `<p class="text-muted text-sm">Imposta dal ✎ le settimane di contributi e la data a cui si riferiscono.</p>` : `
+      <div class="portfolio-card-stats">
+        <div>
+          <div class="kpi-label">Decorrenza</div>
+          <div class="mono portfolio-card-value">${fmtDate(r.decorrenza)}</div>
+        </div>
+      </div>
+      <div class="settings-row text-sm mt-12">
+        Requisito: ${mesiTesto(r.requisito)} di contributi, maturato il ${fmtDate(r.maturazione)} · finestra ${FINESTRA_MOBILE_MESI} mesi
+      </div>
+      ${renderEsodoRighe(r.decorrenza)}
+      <div class="settings-row text-muted text-sm mt-4">
+        Da ${String(p.settimane).replace('.', ',')} settimane al ${fmtDate(p.al)}, ${p.settimane_anno || 52} settimane/anno
+      </div>`}
+    </div>`;
+}
+function openPensioneRegoleModal() {
+  const p = S.pensioneRegole || {};
+  openModal('⚖️ Regole vigenti — parametri', `
+    <form id="modal-form">
+      <div class="form-group">
+        <label class="form-label">Settimane di contributi utili</label>
+        <input name="settimane" type="number" step="any" min="0" class="form-input mono" value="${p.settimane ?? ''}" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Alla data</label>
+        <input name="al" type="date" class="form-input" value="${p.al || ''}" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Settimane accreditate ogni anno</label>
+        <input name="settimane_anno" type="number" step="any" min="1" max="52" class="form-input mono" value="${p.settimane_anno ?? 52}" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-action="close-modal">Annulla</button>
+        <button type="submit" class="btn btn-primary">Salva</button>
+      </div>
+    </form>
+  `, async data => {
+    const v = { settimane: parseFloat(data.settimane), al: data.al,
+                settimane_anno: data.settimane_anno === '' ? 52 : parseFloat(data.settimane_anno) };
+    await sbUpsert('cm_settings', { key: PENSIONE_REGOLE_CHIAVE, value: JSON.stringify(v) }, 'key');
+    await loadPensioneRegole();
+    closeModal();
+    render();
+  });
+}
+
 function pensionForecastByScenario() {
   const map = {};
   for (const r of (S.pensionForecast || [])) map[r.scenario] = r;
@@ -4583,6 +4700,11 @@ function renderPrevidenza() {
     loadPensionContributions().then(() => { if (S.view === 'previdenza') renderPrevidenza(); })
                                .catch(e => console.error('Previdenza (contributi):', e));
   }
+  if (S.pensioneRegole === null) {
+    S.pensioneRegole = {};
+    loadPensioneRegole().then(() => { if (S.view === 'previdenza') renderPrevidenza(); })
+                        .catch(e => console.error('Previdenza (regole vigenti):', e));
+  }
   const byScenario = pensionForecastByScenario();
   const totSettimane = (S.pensionContrib || []).reduce((s, r) => s + (parseFloat(r.weeks_valid) || 0), 0);
 
@@ -4595,7 +4717,9 @@ function renderPrevidenza() {
     </div>
     <div class="grid-auto">
       ${PENSION_SCENARIOS.map(sc => renderPensionScenarioCard(sc, byScenario[sc.key])).join('')}
+      ${renderPensioneVigenteCard()}
     </div>
+    <p class="text-muted text-sm mb-12">Regole vigenti = requisiti di legge attuali, esclusi gli adeguamenti futuri alla speranza di vita.</p>
     <div class="card">
       <div class="card-header-row">
         <div class="card-title">📋 Estratto conto contributivo</div>
@@ -4636,6 +4760,7 @@ function renderPensionScenarioCard(sc, row) {
       <div class="settings-row text-sm mt-2">
         Tasso di sostituzione lordo: ${row.replacement_rate != null ? parseFloat(row.replacement_rate).toFixed(2).replace('.', ',') + ' %' : '—'}
       </div>
+      ${renderEsodoRighe(row.pension_date)}
       ${row.issued_at ? `<div class="settings-row text-muted text-sm mt-4">Simulazione INPS del ${fmtDate(row.issued_at)}</div>` : ''}
       `}
     </div>`;
@@ -9517,6 +9642,7 @@ document.addEventListener('click', async e => {
     case 'edit-income':      openIncomeModal(t.dataset.year, t.dataset.section); break;
     case 'del-income':       await deleteIncomeYear(t.dataset.year, t.dataset.section); break;
     case 'edit-pension-forecast':     openPensionForecastModal(t.dataset.scenario); break;
+    case 'edit-pensione-regole':      openPensioneRegoleModal(); break;
     case 'new-pension-contribution':  openPensionContributionModal(null); break;
     case 'edit-pension-contribution': openPensionContributionModal(t.dataset.id); break;
     case 'del-pension-contribution':  await deletePensionContribution(t.dataset.id); break;
