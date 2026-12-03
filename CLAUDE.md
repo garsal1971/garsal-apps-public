@@ -485,8 +485,10 @@ requisito si sceglie per l'anno in cui la maturazione cade.
   (JSON `{settimane, al, settimane_anno}`), dal ✎ della scheda. Senza, la scheda lo dice.
 - Ogni scheda (anche quelle INPS) porta la **data minima di uscita in esodo** (Fondo di
   solidarietà del credito): decorrenza − 60 e − 84 mesi (`ESODO_DURATE_MESI`, `renderEsodoRighe`).
-- ⚠️ Le 🛡️ Possibili soluzioni continuano a leggere le date della **simulazione INPS**
-  (`fnz_pension_forecast`), non queste.
+- ⚖️ **In 🛡️ Possibili soluzioni è una quinta colonna** (v1.41.0, chiave `vigente`, fra Anticipata
+  e Vecchiaia): `coverageDateScenari().vigente` = `anticipataVigente().decorrenza`. Naturale e
+  concordata restano contate dalla data **INPS**. Accordo di partenza 0 anni
+  (`ACCORDO_DEFAULT.vigente`); note, esodo e contribuzione per colonna valgono anche per lei.
 
 ### Possibili soluzioni (`fnz_coverage_items`)
 | Table | Purpose |
