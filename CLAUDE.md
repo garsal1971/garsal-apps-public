@@ -8476,6 +8476,11 @@ Netlify» di un passo in tre workflow di build.
   - `chore:` — tooling, config, or non-functional change
 
 ### Deploy automatico
+✅ **Il push in produzione si fa senza chiedere** (scelta di Salvatore, 4 dicembre 2026): finita e
+provata una modifica, Claude committa e fa il push sul ramo `claude/**` da sé, senza domandare
+«faccio il push?». Resta da chiedere conferma **prima di modificare** il codice, e prima di ogni
+cambio di tabelle o campi JSON (vedi la regola più sotto).
+
 Pushing to a `claude/**` branch triggers `.github/workflows/deploy.yml` which:
 1. Merges the branch into `master` automatically (no PR needed)
 2. Cloudflare Pages picks up the master push and deploys
