@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.42.0</title>
+  <title>GarsalFinanza v1.43.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -629,8 +629,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.42.0';
-const APP_BUILD   = '2026-12-04T09:00:00Z';
+const APP_VERSION = 'v1.43.0';
+const APP_BUILD   = '2026-12-04T15:56:57Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -5280,14 +5280,14 @@ function coverageScenarios() {
   const d   = coverageDateScenari();
   const acc = d.accompagnamento, nat = d.naturale, ant = d.anticipata, vec = d.vecchiaia, vig = d.vigente;
   return [
-    { key: 'naturale',        icon: '🌿', label: 'Uscita naturale', breve: 'Naturale',
+    { key: 'naturale',        icon: '🌿', label: 'Scivolo con simulazione anticipata', breve: 'Scivolo con simulazione anticipata',
       sub: `Anticipata − ${anniTxt(USCITA_NATURALE_ANNI)}`, date: nat, cls: 'cov-rif',
       scivolo: USCITA_NATURALE_ANNI },
-    { key: 'accompagnamento', icon: '🧭', label: 'Uscita concordata', breve: 'Uscita',
+    { key: 'accompagnamento', icon: '🧭', label: 'Accordo con scivolo', breve: 'Accordo con scivolo',
       sub: `Anticipata − ${anniTxt(u.anni)}`, date: acc, scivolo: USCITA_NATURALE_ANNI },
-    { key: 'anticipata',      icon: '🚪',  label: 'Pensione anticipata',   breve: 'Anticipata', sub: 'Simulazione INPS', date: ant, scivolo: 0 },
-    { key: 'vigente',         icon: '⚖️',  label: 'Anticipata — regole vigenti', breve: 'Vigenti', sub: 'Requisiti di legge', date: vig, scivolo: 0 },
-    { key: 'vecchiaia',       icon: '🏛️', label: 'Pensione di vecchiaia', breve: 'Vecchiaia',  sub: 'Simulazione INPS', date: vec, scivolo: 0 },
+    { key: 'anticipata',      icon: '🚪',  label: 'Accordo senza scivolo anticipata', breve: 'Accordo senza scivolo anticipata', sub: 'Simulazione INPS', date: ant, scivolo: 0 },
+    { key: 'vigente',         icon: '⚖️',  label: 'Scivolo con regole vigenti', breve: 'Scivolo con regole vigenti', sub: 'Requisiti di legge', date: vig, scivolo: 0 },
+    { key: 'vecchiaia',       icon: '🏛️', label: 'Accordo senza scivolo vecchiaia', breve: 'Accordo senza scivolo vecchiaia', sub: 'Simulazione INPS', date: vec, scivolo: 0 },
   // ⚠️ Una colonna la cui data è già passata resta nell'elenco, marcata: i suoi flussi valgono
   // zero (zero anni davanti) e i capitali restano scritti, così si vede cosa si è lasciato
   // indietro invece di veder sparire una colonna senza spiegazione.
