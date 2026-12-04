@@ -497,6 +497,12 @@ requisito si sceglie per l'anno in cui la maturazione cade.
   **nascoste** (un'ipotesi nuova compare da sé), e l'ultima accesa non si spegne. Modali di
   accordo, esodo e importo, ricerca della scopertura a zero e prompt dell'assicurazione restano
   su tutte le ipotesi.
+- 🧭 **Accordo con scivolo sdoppiato** (v1.46.0): «Accordo con scivolo INPS» (chiave
+  `accompagnamento`, data INPS − durate di `uscita()`) e «Accordo con scivolo vigenti» (chiave
+  `accompagnamento_vigente`, decorrenza vigente − le stesse durate). Stesse durate e stesso ✎
+  «setta parametri», accordo di partenza 3 anni, redditi da lavoro perso come la concordata
+  (`coverageConcordata`). Le impostazioni per colonna in `cm_settings` (accordo, note, esodo,
+  contribuzione) prendono la chiave `accompagnamento_vigente` solo quando la si scrive.
 - 📅 **Colonne in ordine di data** (v1.45.0, `.sort` in fondo a `coverageScenarios`): dalla più
   vicina alla più lontana, senza data in fondo — anche la naturale, che fino alla v1.44.0 stava per
   prima come metro. Vale per riepilogo, fabbisogno, redditi e pulsanti del selettore.
