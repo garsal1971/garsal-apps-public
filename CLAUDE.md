@@ -497,6 +497,9 @@ requisito si sceglie per l'anno in cui la maturazione cade.
   **nascoste** (un'ipotesi nuova compare da sé), e l'ultima accesa non si spegne. Modali di
   accordo, esodo e importo, ricerca della scopertura a zero e prompt dell'assicurazione restano
   su tutte le ipotesi.
+- 📅 **Colonne in ordine di data** (v1.45.0, `.sort` in fondo a `coverageScenarios`): dalla più
+  vicina alla più lontana, senza data in fondo — anche la naturale, che fino alla v1.44.0 stava per
+  prima come metro. Vale per riepilogo, fabbisogno, redditi e pulsanti del selettore.
 - 🏷️ **Nomi delle ipotesi** (v1.43.0, `label` e `breve` in `coverageScenarios`): Naturale →
   «Scivolo con simulazione anticipata», Uscita → «Accordo con scivolo», Anticipata → «Accordo
   senza scivolo anticipata», Vigenti → «Scivolo con regole vigenti», Vecchiaia → «Accordo senza
