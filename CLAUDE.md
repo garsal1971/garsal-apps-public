@@ -3230,7 +3230,7 @@ sera**, legge le mail nuove, estrae i dati dal PDF e scrive **una riga per ordin
 
 ### 🧾 Pagamenti da Gmail (`fnz_pagamenti`)
 
-(4 dicembre 2026, `20261204100000_fnz_pagamenti.sql`.) Un'**attività programmata del sabato
+(4 dicembre 2026, `20261204220020_fnz_pagamenti.sql`.) Un'**attività programmata del sabato
 alle 5:43** (ora di Roma; connettori Gmail e Supabase) legge Gmail e scrive **una riga per mail**:
 oggetto, beneficiario, importo, valuta, data pagamento, data scadenza, metodo, `tipo`
 (`ricevuta`|`bolletta`), `stato` (`pagato`|`da_pagare`). Ricevute, conferme di pagamento,
