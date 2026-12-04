@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.45.0</title>
+  <title>GarsalFinanza v1.46.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -629,8 +629,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.45.0';
-const APP_BUILD   = '2026-12-04T16:04:59Z';
+const APP_VERSION = 'v1.46.0';
+const APP_BUILD   = '2026-12-04T16:24:23Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -5016,7 +5016,7 @@ const SCENARI_NOTE_CHIAVE = 'fnz_scenari_note';
    ed è quello che dicono di partenza le due colonne della pensione e la 🌿 uscita naturale, dove
    non si è trattato niente con nessuno. Resta modificabile dal ✎ anche lì. */
 const ACCORDO_CHIAVE  = 'fnz_accordo_azienda_anni';
-const ACCORDO_DEFAULT = { naturale: 0, accompagnamento: 3, anticipata: 0, vigente: 0, vecchiaia: 0 };
+const ACCORDO_DEFAULT = { naturale: 0, accompagnamento: 3, accompagnamento_vigente: 3, anticipata: 0, vigente: 0, vecchiaia: 0 };
 function accordoAnni() {
   const v = S.accordoAnni || {};
   const n = k => { const x = parseFloat(v[k]); return Number.isFinite(x) && x >= 0 ? x : ACCORDO_DEFAULT[k]; };
@@ -5200,6 +5200,8 @@ function coverageDateScenari() {
            // legge (vedi anticipataVigente in Previdenza). Naturale e concordata restano contate
            // dalla data INPS.
            vigente:         vig ? spostaAnni(vig, -USCITA_NATURALE_ANNI) : null,
+           // 🧭 La stessa uscita concordata, contata dalla decorrenza con le regole vigenti.
+           accompagnamento_vigente: vig ? spostaAnni(vig, -uscita().anni) : null,
            vecchiaia:       f.vecchiaia?.pension_date || null };
 }
 /* Il cursore arriva fino alla PIÙ LONTANA delle quattro date, non oltre: dopo la vecchiaia non
@@ -5280,13 +5282,16 @@ function coverageScenarios() {
   // quello che guarda il cursore della macchina del tempo per sapere fin dove arrivare.
   const u   = uscita();
   const d   = coverageDateScenari();
-  const acc = d.accompagnamento, nat = d.naturale, ant = d.anticipata, vec = d.vecchiaia, vig = d.vigente;
+  const acc = d.accompagnamento, nat = d.naturale, ant = d.anticipata, vec = d.vecchiaia, vig = d.vigente,
+        accVig = d.accompagnamento_vigente;
   return [
     { key: 'naturale',        icon: '🌿', label: 'Scivolo con simulazione anticipata', breve: 'Scivolo con simulazione anticipata',
       sub: `Anticipata − ${anniTxt(USCITA_NATURALE_ANNI)}`, date: nat, cls: 'cov-rif',
       scivolo: USCITA_NATURALE_ANNI },
-    { key: 'accompagnamento', icon: '🧭', label: 'Accordo con scivolo', breve: 'Accordo con scivolo',
+    { key: 'accompagnamento', icon: '🧭', label: 'Accordo con scivolo INPS', breve: 'Accordo con scivolo INPS',
       sub: `Anticipata − ${anniTxt(u.anni)}`, date: acc, scivolo: USCITA_NATURALE_ANNI },
+    { key: 'accompagnamento_vigente', icon: '🧭', label: 'Accordo con scivolo vigenti', breve: 'Accordo con scivolo vigenti',
+      sub: `Vigenti − ${anniTxt(u.anni)}`, date: accVig, scivolo: USCITA_NATURALE_ANNI },
     { key: 'anticipata',      icon: '🚪',  label: 'Accordo senza scivolo anticipata', breve: 'Accordo senza scivolo anticipata', sub: 'Simulazione INPS', date: ant, scivolo: 0 },
     { key: 'vigente',         icon: '⚖️',  label: 'Scivolo con regole vigenti', breve: 'Scivolo con regole vigenti',
       sub: `Vigenti − ${anniTxt(USCITA_NATURALE_ANNI)}`, date: vig, scivolo: USCITA_NATURALE_ANNI },
@@ -5850,12 +5855,14 @@ function coverageNettoLavoro() {
    ⚠️ Le due uscite **non dipendono dalla data** ma dalle durate: il conto si può fare anche
    senza la simulazione INPS. Le due colonne della pensione sì, e senza `sc.anni` tornano `null`
    — non zero — come i flussi del fabbisogno. */
+/* Le due uscite concordate (dalla data INPS e dalle regole vigenti) hanno le stesse durate. */
+function coverageConcordata(sc) { return sc.key === 'accompagnamento' || sc.key === 'accompagnamento_vigente'; }
 function coverageRedditoLavoro(sc, netto) {
   if (!netto) return null;
   const perso = SCIVOLO_PERSO_PCT / 100;
-  if (sc.key === 'naturale' || sc.key === 'accompagnamento' || sc.key === 'vigente') {
+  if (sc.key === 'naturale' || coverageConcordata(sc) || sc.key === 'vigente') {
     const scivolo = sc.scivolo || 0;
-    const pieni   = sc.key === 'accompagnamento' ? uscita().aspettativa : 0;
+    const pieni   = coverageConcordata(sc) ? uscita().aspettativa : 0;
     return { value: netto.value * (scivolo * perso + pieni), scivolo, pieni };
   }
   if (sc.anni == null) return null;
@@ -6234,7 +6241,7 @@ function openScenarioNotaModal(key) {
    colonna stretta gli addendi scritti a lungo andavano a capo tre volte e spingevano giù i nomi
    delle altre colonne. Gli addendi restano dentro la finestra, che è il posto dove si cambiano. */
 function renderUscitaNota(sc) {
-  if (sc.key !== 'accompagnamento') return '';
+  if (!coverageConcordata(sc)) return '';
   return `<div class="cov-desc text-sm">
       <button class="btn-icon" data-action="edit-uscita" title="Cambia le durate dell'uscita">✎</button>
       <span>setta parametri</span>
@@ -6442,7 +6449,7 @@ function renderCoverageSide(side, scen) {
 /* La riga piccola sotto l'importo: dice da quali anni viene, perché un numero che non si può
    rifare a mente è un numero di cui non ci si fida. */
 function notaRedditoLavoro(sc, c, num) {
-  if (sc.key === 'naturale' || sc.key === 'accompagnamento' || sc.key === 'vigente') {
+  if (sc.key === 'naturale' || coverageConcordata(sc) || sc.key === 'vigente') {
     const parti = [`${num(c.scivolo)} anni di scivolo al ${SCIVOLO_PERSO_PCT} %`];
     if (c.pieni > 0) parti.push(`${num(c.pieni)} di aspettativa al 100 %`);
     return parti.join(' + ');
