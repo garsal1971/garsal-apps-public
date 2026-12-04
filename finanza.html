@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.48.0</title>
+  <title>GarsalFinanza v1.48.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -631,8 +631,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.48.0';
-const APP_BUILD   = '2026-12-04T22:30:00Z';
+const APP_VERSION = 'v1.48.1';
+const APP_BUILD   = '2026-12-04T21:44:58Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -3221,22 +3221,69 @@ function renderPagLista() {
     <p class="text-sm text-muted" style="margin:0 0 8px">${righe.length} di ${tot} pagamenti · ${fmtEURc(somma)} in euro</p>
     ${righe.length ? righe.map(card).join('') : `<div class="card">${tot ? 'Nessun pagamento con questi filtri.' : 'Ancora nessun pagamento: li scrive l\'attività del sabato mattina.'}</div>`}`;
 }
+// La ricevuta si apre DENTRO la pagina (v1.48.1): nell'APK WebView window.open non apre niente
+// e fa abortire la pagina, e la WebView non sa mostrare un PDF. Il file si scarica col login
+// dell'utente, resta un blob in memoria (revocato in closeModal) e il PDF si disegna con pdf.js.
+const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+function caricaPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise((ok, ko) => {
+    const sc = document.createElement('script');
+    sc.src = PDFJS_URL + 'pdf.min.js';
+    sc.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_URL + 'pdf.worker.min.js'; ok(window.pdfjsLib); };
+    sc.onerror = () => ko(new Error('pdf.js non caricato'));
+    document.head.appendChild(sc);
+  });
+}
 async function apriRicevutaPagamento(id) {
   const p = (S.pagamenti || []).find(x => x.id === id);
   if (!p?.ricevuta_path) return;
-  // La finestra si apre subito, dentro il clic: aperta dopo l'await la bloccherebbe il browser.
-  const w = window.open('', '_blank');
+  const nome = p.ricevuta_path.split('/').pop();
+  openModal('📄 ' + (p.oggetto || 'Ricevuta'), '<div id="pag-vis" class="text-sm text-muted">Carico la ricevuta…</div>', null);
+  $('modal-card').style.maxWidth = '900px';
   try {
-    const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${PAG_BUCKET}/${p.ricevuta_path.split('/').map(encodeURIComponent).join('/')}`, {
-      method: 'POST', headers: sbH(), body: JSON.stringify({ expiresIn: 600 }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.signedURL) throw new Error(j.message || j.error || r.statusText);
-    const url = `${SUPABASE_URL}/storage/v1${j.signedURL}`;
-    if (w) w.location = url; else location.href = url;
+    const r = await fetch(`${SUPABASE_URL}/storage/v1/object/authenticated/${PAG_BUCKET}/${p.ricevuta_path.split('/').map(encodeURIComponent).join('/')}`, { headers: sbH() });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob();
+    const tipo = (r.headers.get('content-type') || blob.type || '').split(';')[0].toLowerCase();
+    const isPdf = tipo === 'application/pdf' || /\.pdf$/i.test(nome);
+    const isImg = tipo.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(nome);
+    if (S.pagBlobUrl) URL.revokeObjectURL(S.pagBlobUrl);
+    S.pagBlobUrl = URL.createObjectURL(blob);
+    const box = $('pag-vis'); if (!box) return;
+    const scarica = window.AndroidBridge ? '' :
+      `<p style="margin:0 0 10px"><a class="btn btn-sm" href="${S.pagBlobUrl}" download="${esc(nome)}">⬇️ Scarica</a></p>`;
+    if (isImg) {
+      box.innerHTML = scarica + `<img src="${S.pagBlobUrl}" alt="Ricevuta" style="max-width:100%;height:auto;border:1px solid var(--c-border, #ddd)">`;
+    } else if (isPdf) {
+      box.innerHTML = scarica + '<div id="pag-pdf">Disegno il PDF…</div>';
+      const pdfjs = await caricaPdfJs();
+      const doc = await pdfjs.getDocument({ data: await blob.arrayBuffer() }).promise;
+      const dove = $('pag-pdf'); if (!dove) return;
+      dove.innerHTML = '';
+      const largo = Math.max(280, (dove.clientWidth || 600));
+      for (let n = 1; n <= doc.numPages; n++) {
+        const pag = await doc.getPage(n);
+        const base = pag.getViewport({ scale: 1 });
+        const vp = pag.getViewport({ scale: (largo / base.width) * (window.devicePixelRatio || 1) });
+        const cv = document.createElement('canvas');
+        cv.width = vp.width; cv.height = vp.height;
+        cv.style.cssText = 'width:100%;height:auto;display:block;margin:0 0 8px;border:1px solid var(--c-border, #ddd)';
+        if (!$('pag-pdf')) return;   // finestra chiusa nel frattempo
+        dove.appendChild(cv);
+        await pag.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      }
+    } else {
+      let testo = await blob.text();
+      if (tipo === 'text/html' || /\.html?$/i.test(nome)) {
+        // Mai l'HTML com'è: lo si riduce a testo, che poi si scrive escapato.
+        testo = new DOMParser().parseFromString(testo, 'text/html').body?.innerText || testo;
+      }
+      box.innerHTML = scarica + `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:0">${esc(testo)}</pre>`;
+    }
   } catch (e) {
-    if (w) w.close();
-    alert('Ricevuta non disponibile: ' + e.message);
+    const box = $('pag-vis');
+    if (box) box.innerHTML = `<p>Ricevuta non disponibile: ${esc(e.message)}</p>`;
   }
 }
 function openPagamentoModal(id) {
@@ -7701,6 +7748,8 @@ function closeModal() {
   if (S.charts['price-detail']) { S.charts['price-detail'].destroy(); delete S.charts['price-detail']; }
   $('modal-overlay').classList.add('hidden');
   $('modal-body').innerHTML = '';
+  $('modal-card').style.maxWidth = '';
+  if (S.pagBlobUrl) { URL.revokeObjectURL(S.pagBlobUrl); S.pagBlobUrl = null; }
   S.modalAction = null;
 }
 /* ── Modal storico dashboard ─────────────────────────────────── */
