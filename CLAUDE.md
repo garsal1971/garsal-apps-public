@@ -3242,7 +3242,12 @@ conferma. `mail_id` unico per utente: `ON CONFLICT DO NOTHING`.
 - **Storico di tutta la casella a blocchi**: lo stato sta in `cm_settings`, chiave
   `pag_gmail` (JSON `{ultimo_giro, arretrato_fino, arretrato_finito}`): ogni sabato le mail
   nuove più un pezzo di arretrato andando all'indietro, finché non è finito.
-- L'interfaccia in Finanza non c'è ancora.
+- **🧾 Pagamenti** in `finanza.html` (v1.48.0, sezione Altro, solo web): ricerca su oggetto,
+  beneficiario e mittente, filtri per anno/tipo/stato/metodo, 📄 ricevuta (URL firmato 10 min),
+  ✏️ modifica e 🗑 cancella (prima il file, poi la riga). Su un «da pagare» **📌 Crea task** crea
+  in Tasks un task singolo «Pagare: …» alla scadenza alle 9:00, nella categoria condivisa
+  **Pagamenti** (nata da `20261204230000_fnz_pagamenti_task.sql`), e scrive `fnz_pagamenti.task_id`
+  (senza FK: `ts_tasks` non sta in nessuna migration). Un task cancellato fa tornare il pulsante.
 
 ### La descrizione di un prodotto (`fnz_products.description`)
 

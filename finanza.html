@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.47.0</title>
+  <title>GarsalFinanza v1.48.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -545,6 +545,7 @@
       <div class="nav-label">Altro</div>
       <div class="nav-group">
         <button class="nav-item"        data-action="nav" data-view="danaro-rosa">🌹 Danaro Di Rosa</button>
+        <button class="nav-item"        data-action="nav" data-view="pagamenti">🧾 Pagamenti</button>
       </div>
 
       <div class="nav-sep"></div>
@@ -584,6 +585,7 @@
       <div id="view-previdenza"         class="view"></div>
       <div id="view-coperture"          class="view"></div>
       <div id="view-danaro-rosa"        class="view"></div>
+      <div id="view-pagamenti"          class="view"></div>
       <div id="view-conto-risparmio"    class="view"></div>
       <div id="view-prodotti"           class="view"></div>
       <div id="view-prezzi"             class="view"></div>
@@ -629,8 +631,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.47.0';
-const APP_BUILD   = '2026-12-04T16:40:37Z';
+const APP_VERSION = 'v1.48.0';
+const APP_BUILD   = '2026-12-04T22:30:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -655,6 +657,8 @@ const S = {
   // Movimenti del conto di Rosa: caricati solo quando si apre la sua pagina (null = mai letti),
   // non a ogni reload — è una vista che si guarda di rado e non entra in nessun totale.
   rosaTx: null,
+  // 🧾 Pagamenti da Gmail: letti solo aprendo la pagina (null = mai letti).
+  pagamenti: null, pagTask: new Map(), pagFiltri: { q: '', anno: '', tipo: '', stato: '', metodo: '' },
   // Reddito anno per anno: stessa scelta di rosaTx (null = mai letto). Si compila una volta
   // l'anno e non entra in nessun calcolo del patrimonio, quindi non pesa su ogni avvio.
   income: null,
@@ -3111,6 +3115,232 @@ async function scartaPending(id, btn) {
   try {
     await sbUpd('fnz_pending_transactions', `id=eq.${id}`, { status: 'discarded', decided_at: new Date().toISOString() });
     await reload();
+  } catch (e) { alert('Errore: ' + e.message); if (btn) btn.disabled = false; }
+}
+/* ══════════════ 🧾 PAGAMENTI (fnz_pagamenti) ══════════════════════
+   I pagamenti che l'attività programmata del sabato legge da Gmail: una riga per
+   mail, con la copia della ricevuta nel bucket privato `pagamenti-ricevute`.
+   Qui si cercano, si filtrano, si correggono e si cancellano; su un «da pagare»
+   «📌 Crea task» mette in Tasks un task singolo alla scadenza, nella categoria
+   condivisa «Pagamenti», e ne scrive l'id in `task_id` — così non se ne creano
+   due. Letti solo aprendo la pagina (null = mai letti), come rosaTx. */
+const PAG_BUCKET = 'pagamenti-ricevute';
+async function loadPagamenti() {
+  S.pagamenti = await sbQTutto('fnz_pagamenti', 'select=*&order=mail_data.desc.nullslast,created_at.desc');
+  // Un task cancellato lascia un task_id che non punta a niente: lo si scopre qui.
+  const ids = [...new Set(S.pagamenti.map(p => p.task_id).filter(Boolean))];
+  S.pagTask = new Map();
+  for (let i = 0; i < ids.length; i += 100) {
+    try {
+      const righe = await sbQ('ts_tasks', `select=id,status&id=in.(${ids.slice(i, i + 100).join(',')})`);
+      righe.forEach(t => S.pagTask.set(t.id, t.status));
+    } catch (e) { console.warn('Task dei pagamenti non letti:', e); ids.forEach(id => S.pagTask.set(id, '?')); }
+  }
+}
+function pagData(p) { return p.data_pagamento || p.data_scadenza || p.mail_data || ''; }
+function pagFiltrati() {
+  const f = S.pagFiltri;
+  const q = (f.q || '').trim().toLowerCase();
+  return (S.pagamenti || []).filter(p => {
+    if (f.anno && pagData(p).slice(0, 4) !== f.anno) return false;
+    if (f.tipo && p.tipo !== f.tipo) return false;
+    if (f.stato && p.stato !== f.stato) return false;
+    if (f.metodo && (p.metodo || '') !== f.metodo) return false;
+    if (q) {
+      const testo = [p.oggetto, p.beneficiario, p.mail_mittente, p.mail_oggetto, p.note].join(' ').toLowerCase();
+      if (!testo.includes(q)) return false;
+    }
+    return true;
+  });
+}
+function renderPagamenti() {
+  if (S.pagamenti == null) {
+    setHtml('view-pagamenti', '<div class="card">Carico i pagamenti…</div>');
+    loadPagamenti().then(() => { if (S.view === 'pagamenti') renderPagamenti(); })
+      .catch(e => setHtml('view-pagamenti', `<div class="card">Errore: ${esc(e.message)}</div>`));
+    return;
+  }
+  const tutti = S.pagamenti;
+  const anni = [...new Set(tutti.map(p => pagData(p).slice(0, 4)).filter(Boolean))].sort().reverse();
+  const metodi = [...new Set(tutti.map(p => p.metodo).filter(Boolean))].sort();
+  const f = S.pagFiltri;
+  const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
+  setHtml('view-pagamenti', `
+    <div class="view-header">
+      <div><h2 class="page-title">🧾 Pagamenti</h2>
+      <p class="page-sub">Letti da Gmail ogni sabato mattina: ricevute, bollette, F24, PagoPA.</p></div>
+      <button class="btn btn-outline btn-sm" data-action="pag-reload">🔄 Aggiorna</button>
+    </div>
+    <div class="card" style="margin-bottom:12px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:8px">
+        <input id="pag-q" class="form-input" placeholder="🔍 Cerca oggetto, beneficiario…" value="${esc(f.q)}" style="grid-column:1/-1" />
+        <select class="form-input form-select pag-filtro" data-col="anno">${opt('', 'Tutti gli anni', f.anno)}${anni.map(a => opt(a, a, f.anno)).join('')}</select>
+        <select class="form-input form-select pag-filtro" data-col="tipo">${opt('', 'Tutti i tipi', f.tipo)}${opt('ricevuta', 'Ricevute', f.tipo)}${opt('bolletta', 'Bollette', f.tipo)}</select>
+        <select class="form-input form-select pag-filtro" data-col="stato">${opt('', 'Tutti gli stati', f.stato)}${opt('pagato', 'Pagati', f.stato)}${opt('da_pagare', 'Da pagare', f.stato)}</select>
+        <select class="form-input form-select pag-filtro" data-col="metodo">${opt('', 'Tutti i metodi', f.metodo)}${metodi.map(m => opt(m, m, f.metodo)).join('')}</select>
+      </div>
+    </div>
+    <div id="pag-lista"></div>`);
+  renderPagLista();
+  $('pag-q').addEventListener('input', e => { S.pagFiltri.q = e.target.value; renderPagLista(); });
+  document.querySelectorAll('#view-pagamenti .pag-filtro').forEach(el =>
+    el.addEventListener('change', e => { S.pagFiltri[e.target.dataset.col] = e.target.value; renderPagLista(); }));
+}
+function renderPagLista() {
+  const righe = pagFiltrati();
+  const tot = (S.pagamenti || []).length;
+  const card = p => {
+    const daPagare = p.stato === 'da_pagare';
+    const taskVivo = p.task_id && S.pagTask?.has(p.task_id);
+    const importo = p.importo != null
+      ? new Intl.NumberFormat('it-IT', { style: 'currency', currency: p.valuta || 'EUR' }).format(p.importo) : '—';
+    const date = [
+      p.data_pagamento ? 'pagato il ' + fmtDate(p.data_pagamento) : '',
+      p.data_scadenza ? 'scadenza ' + fmtDate(p.data_scadenza) : '',
+    ].filter(Boolean).join(' · ') || (p.mail_data ? 'mail del ' + fmtDate(p.mail_data) : '');
+    return `<div class="card" style="margin-bottom:10px${daPagare ? ';border-left:4px solid var(--warning,#d97706)' : ''}">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        ${p.ricevuta_path ? `<button class="btn btn-outline btn-sm" data-action="pag-ricevuta" data-id="${p.id}">📄 Ricevuta</button>` : ''}
+        <button class="btn btn-outline btn-sm" data-action="pag-edit" data-id="${p.id}">✏️</button>
+        <button class="btn btn-outline btn-sm" data-action="pag-del" data-id="${p.id}">🗑</button>
+        ${daPagare ? (taskVivo
+          ? `<span class="text-sm text-muted" style="align-self:center">📌 task creato</span>`
+          : `<button class="btn btn-primary btn-sm" data-action="pag-task" data-id="${p.id}">📌 Crea task</button>`) : ''}
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <strong>${p.tipo === 'bolletta' ? '🧾' : '✅'} ${esc(p.oggetto)}</strong>
+        <span class="mono fw-600">${importo}</span>
+      </div>
+      <div class="text-sm" style="margin-top:4px">${esc(p.beneficiario || '—')}${p.metodo ? ' · ' + esc(p.metodo) : ''}</div>
+      <div class="text-sm text-muted" style="margin-top:2px">${daPagare ? '<strong>Da pagare</strong> · ' : ''}${esc(date)}</div>
+      ${p.note ? `<div class="text-sm text-muted" style="margin-top:4px">📝 ${esc(p.note)}</div>` : ''}
+    </div>`;
+  };
+  const somma = righe.reduce((s, p) => s + (p.importo != null && (p.valuta || 'EUR') === 'EUR' ? Number(p.importo) : 0), 0);
+  $('pag-lista').innerHTML = `
+    <p class="text-sm text-muted" style="margin:0 0 8px">${righe.length} di ${tot} pagamenti · ${fmtEURc(somma)} in euro</p>
+    ${righe.length ? righe.map(card).join('') : `<div class="card">${tot ? 'Nessun pagamento con questi filtri.' : 'Ancora nessun pagamento: li scrive l\'attività del sabato mattina.'}</div>`}`;
+}
+async function apriRicevutaPagamento(id) {
+  const p = (S.pagamenti || []).find(x => x.id === id);
+  if (!p?.ricevuta_path) return;
+  // La finestra si apre subito, dentro il clic: aperta dopo l'await la bloccherebbe il browser.
+  const w = window.open('', '_blank');
+  try {
+    const r = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/${PAG_BUCKET}/${p.ricevuta_path.split('/').map(encodeURIComponent).join('/')}`, {
+      method: 'POST', headers: sbH(), body: JSON.stringify({ expiresIn: 600 }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.signedURL) throw new Error(j.message || j.error || r.statusText);
+    const url = `${SUPABASE_URL}/storage/v1${j.signedURL}`;
+    if (w) w.location = url; else location.href = url;
+  } catch (e) {
+    if (w) w.close();
+    alert('Ricevuta non disponibile: ' + e.message);
+  }
+}
+function openPagamentoModal(id) {
+  const p = (S.pagamenti || []).find(x => x.id === id);
+  if (!p) return;
+  const metodi = [...new Set((S.pagamenti || []).map(x => x.metodo).filter(Boolean))];
+  openModal(`✏️ Pagamento`, `
+    <form id="modal-form">
+      <div class="form-group"><label class="form-label">Oggetto *</label>
+        <input name="oggetto" class="form-input" required value="${esc(p.oggetto)}" /></div>
+      <div class="form-group"><label class="form-label">Beneficiario</label>
+        <input name="beneficiario" class="form-input" value="${esc(p.beneficiario || '')}" /></div>
+      <div class="form-row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:8px">
+        <div class="form-group"><label class="form-label">Importo</label>
+          <input name="importo" class="form-input mono" inputmode="decimal" value="${p.importo ?? ''}" /></div>
+        <div class="form-group"><label class="form-label">Valuta</label>
+          <input name="valuta" class="form-input" value="${esc(p.valuta || 'EUR')}" /></div>
+        <div class="form-group"><label class="form-label">Data pagamento</label>
+          <input name="data_pagamento" type="date" class="form-input" value="${p.data_pagamento || ''}" /></div>
+        <div class="form-group"><label class="form-label">Data scadenza</label>
+          <input name="data_scadenza" type="date" class="form-input" value="${p.data_scadenza || ''}" /></div>
+        <div class="form-group"><label class="form-label">Tipo</label>
+          <select name="tipo" class="form-input form-select">
+            <option value="ricevuta" ${p.tipo === 'ricevuta' ? 'selected' : ''}>Ricevuta</option>
+            <option value="bolletta" ${p.tipo === 'bolletta' ? 'selected' : ''}>Bolletta</option></select></div>
+        <div class="form-group"><label class="form-label">Stato</label>
+          <select name="stato" class="form-input form-select">
+            <option value="pagato" ${p.stato === 'pagato' ? 'selected' : ''}>Pagato</option>
+            <option value="da_pagare" ${p.stato === 'da_pagare' ? 'selected' : ''}>Da pagare</option></select></div>
+      </div>
+      <div class="form-group"><label class="form-label">Metodo</label>
+        <input name="metodo" class="form-input" list="pag-metodi" value="${esc(p.metodo || '')}" />
+        <datalist id="pag-metodi">${metodi.map(m => `<option value="${esc(m)}">`).join('')}</datalist></div>
+      <div class="form-group"><label class="form-label">Note</label>
+        <input name="note" class="form-input" value="${esc(p.note || '')}" /></div>
+      <div class="text-sm text-muted">Mail: ${esc(p.mail_oggetto || '—')} · ${esc(p.mail_mittente || '')}${p.mail_data ? ' · ' + fmtDate(p.mail_data) : ''}</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-action="close-modal">Annulla</button>
+        <button type="submit" class="btn btn-primary">Salva</button>
+      </div>
+    </form>`, async d => {
+    // Una casella vuota resta vuota, non zero: «non lo so» non è «zero euro».
+    const vuoto = v => (v == null || String(v).trim() === '') ? null : String(v).trim();
+    let importo = null;
+    if (vuoto(d.importo) != null) {
+      const s = String(d.importo).trim();
+      importo = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s);
+      if (!Number.isFinite(importo)) throw new Error('Importo non valido');
+    }
+    const [riga] = await sbUpd('fnz_pagamenti', `id=eq.${id}`, {
+      oggetto: String(d.oggetto).trim(), beneficiario: vuoto(d.beneficiario), importo,
+      valuta: (vuoto(d.valuta) || 'EUR').toUpperCase(), data_pagamento: vuoto(d.data_pagamento),
+      data_scadenza: vuoto(d.data_scadenza), tipo: d.tipo, stato: d.stato,
+      metodo: vuoto(d.metodo), note: vuoto(d.note), updated_at: new Date().toISOString(),
+    });
+    if (riga) Object.assign(p, riga);
+    closeModal();
+    renderPagamenti();
+  });
+}
+async function eliminaPagamento(id, btn) {
+  const p = (S.pagamenti || []).find(x => x.id === id);
+  if (!p) return;
+  if (!confirm(`Cancellare «${p.oggetto}»${p.ricevuta_path ? ' e la sua ricevuta' : ''}?\n\nLa mail resta in Gmail, ma l'attività del sabato non la rileggerà: le finestre già lette non tornano.`)) return;
+  if (btn) btn.disabled = true;
+  try {
+    // Prima il file, poi la riga: al contrario resterebbe nel bucket un file che nessuno nomina.
+    if (p.ricevuta_path) {
+      const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${PAG_BUCKET}`, {
+        method: 'DELETE', headers: sbH(), body: JSON.stringify({ prefixes: [p.ricevuta_path] }),
+      });
+      if (!r.ok) throw new Error('ricevuta: ' + ((await r.json().catch(() => ({}))).message || r.statusText));
+    }
+    await sbDel('fnz_pagamenti', `id=eq.${id}`);
+    S.pagamenti = S.pagamenti.filter(x => x.id !== id);
+    renderPagLista();
+  } catch (e) { alert('Errore: ' + e.message); if (btn) btn.disabled = false; }
+}
+async function creaTaskPagamento(id, btn) {
+  const p = (S.pagamenti || []).find(x => x.id === id);
+  if (!p) return;
+  if (p.task_id && S.pagTask?.has(p.task_id)) { alert('Il task c\'è già.'); return; }
+  const giorno = p.data_scadenza || isoLocale(new Date());
+  if (!p.data_scadenza && !confirm('Questo pagamento non ha una scadenza: creo il task per oggi?')) return;
+  if (btn) btn.disabled = true;
+  try {
+    const cat = await sbQ('cm_categories', 'select=id,name&name=ilike.Pagamenti&limit=1');
+    const importo = p.importo != null
+      ? new Intl.NumberFormat('it-IT', { style: 'currency', currency: p.valuta || 'EUR' }).format(p.importo) : null;
+    // Stessa forma di saveTask() in tasks.html: orario scritto «già locale», senza fuso.
+    const quando = `${giorno}T09:00:00`;
+    const task = await sbIns('ts_tasks', {
+      title: 'Pagare: ' + p.oggetto,
+      description: [p.beneficiario && 'A: ' + p.beneficiario, importo && 'Importo: ' + importo,
+        p.data_scadenza && 'Scadenza: ' + fmtDate(p.data_scadenza), 'Da 🧾 Pagamenti di Finanza'].filter(Boolean).join('\n'),
+      type: 'single', categories: cat[0] ? [cat[0].id] : [],
+      start_date: quando, next_occurrence_date: quando,
+      status: 'started', show_in_panoramica: true,
+    });
+    await sbUpd('fnz_pagamenti', `id=eq.${id}`, { task_id: task.id, updated_at: new Date().toISOString() });
+    p.task_id = task.id;
+    S.pagTask.set(task.id, 'started');
+    renderPagLista();
+    if (!cat[0]) alert('Task creato, ma la categoria «Pagamenti» non c\'è: l\'ho lasciato senza categoria.');
   } catch (e) { alert('Errore: ' + e.message); if (btn) btn.disabled = false; }
 }
 function renderTransazioni() {
@@ -9478,6 +9708,7 @@ function render() {
     case 'previdenza':         renderPrevidenza();         break;
     case 'coperture':          renderCoperture();          break;
     case 'danaro-rosa':        renderDanaroRosa();         break;
+    case 'pagamenti':          renderPagamenti();          break;
     case 'conto-risparmio':    renderContoRisparmio();     break;
     case 'configurazione':     renderConfigurazione();     break;
     case 'prezzi':             renderPrezzi();             break;
@@ -9511,6 +9742,11 @@ document.addEventListener('click', async e => {
     case 'edit-portfolio':  openNewPortfolioModal(t.dataset.id); break;
     case 'pending-confirm': confermaPending(t.dataset.id, t); break;
     case 'pending-discard': scartaPending(t.dataset.id, t); break;
+    case 'pag-reload': S.pagamenti = null; renderPagamenti(); break;
+    case 'pag-ricevuta': apriRicevutaPagamento(t.dataset.id); break;
+    case 'pag-edit': openPagamentoModal(t.dataset.id); break;
+    case 'pag-del': eliminaPagamento(t.dataset.id, t); break;
+    case 'pag-task': creaTaskPagamento(t.dataset.id, t); break;
     case 'new-transaction': console.log('🔴 CHIAMO openNewTransactionModal'); openNewTransactionModal(t.dataset.portfolioId || null, t.dataset.productId || null, t.dataset.dossierId || null); break;
     case 'edit-transaction': console.log('🔴 CHIAMO openEditTransactionModal'); openEditTransactionModal(t.dataset.id); break;
     case 'open-position-transactions': openPositionTransactionsModal(t.dataset.productId); break;
