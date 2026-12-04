@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.43.0</title>
+  <title>GarsalFinanza v1.44.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -629,8 +629,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.43.0';
-const APP_BUILD   = '2026-12-04T15:56:57Z';
+const APP_VERSION = 'v1.44.0';
+const APP_BUILD   = '2026-12-04T15:58:59Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -5192,12 +5192,14 @@ function rivalutaPct() {
 function coverageDateScenari() {
   const f   = pensionForecastByScenario();
   const ant = f.anticipata?.pension_date || null;
+  const vig = anticipataVigente()?.decorrenza || null;
   return { naturale:        ant ? spostaAnni(ant, -USCITA_NATURALE_ANNI) : null,
            accompagnamento: ant ? spostaAnni(ant, -uscita().anni) : null,
            anticipata:      ant,
-           // ⚖️ La stessa anticipata coi soli requisiti di legge (vedi anticipataVigente in
-           // Previdenza). Naturale e concordata restano contate dalla data INPS.
-           vigente:         anticipataVigente()?.decorrenza || null,
+           // ⚖️ Lo scivolo di USCITA_NATURALE_ANNI prima dell'anticipata coi soli requisiti di
+           // legge (vedi anticipataVigente in Previdenza). Naturale e concordata restano contate
+           // dalla data INPS.
+           vigente:         vig ? spostaAnni(vig, -USCITA_NATURALE_ANNI) : null,
            vecchiaia:       f.vecchiaia?.pension_date || null };
 }
 /* Il cursore arriva fino alla PIÙ LONTANA delle quattro date, non oltre: dopo la vecchiaia non
@@ -5286,7 +5288,8 @@ function coverageScenarios() {
     { key: 'accompagnamento', icon: '🧭', label: 'Accordo con scivolo', breve: 'Accordo con scivolo',
       sub: `Anticipata − ${anniTxt(u.anni)}`, date: acc, scivolo: USCITA_NATURALE_ANNI },
     { key: 'anticipata',      icon: '🚪',  label: 'Accordo senza scivolo anticipata', breve: 'Accordo senza scivolo anticipata', sub: 'Simulazione INPS', date: ant, scivolo: 0 },
-    { key: 'vigente',         icon: '⚖️',  label: 'Scivolo con regole vigenti', breve: 'Scivolo con regole vigenti', sub: 'Requisiti di legge', date: vig, scivolo: 0 },
+    { key: 'vigente',         icon: '⚖️',  label: 'Scivolo con regole vigenti', breve: 'Scivolo con regole vigenti',
+      sub: `Vigenti − ${anniTxt(USCITA_NATURALE_ANNI)}`, date: vig, scivolo: USCITA_NATURALE_ANNI },
     { key: 'vecchiaia',       icon: '🏛️', label: 'Accordo senza scivolo vecchiaia', breve: 'Accordo senza scivolo vecchiaia', sub: 'Simulazione INPS', date: vec, scivolo: 0 },
   // ⚠️ Una colonna la cui data è già passata resta nell'elenco, marcata: i suoi flussi valgono
   // zero (zero anni davanti) e i capitali restano scritti, così si vede cosa si è lasciato
@@ -5847,7 +5850,7 @@ function coverageNettoLavoro() {
 function coverageRedditoLavoro(sc, netto) {
   if (!netto) return null;
   const perso = SCIVOLO_PERSO_PCT / 100;
-  if (sc.key === 'naturale' || sc.key === 'accompagnamento') {
+  if (sc.key === 'naturale' || sc.key === 'accompagnamento' || sc.key === 'vigente') {
     const scivolo = sc.scivolo || 0;
     const pieni   = sc.key === 'accompagnamento' ? uscita().aspettativa : 0;
     return { value: netto.value * (scivolo * perso + pieni), scivolo, pieni };
@@ -6436,7 +6439,7 @@ function renderCoverageSide(side, scen) {
 /* La riga piccola sotto l'importo: dice da quali anni viene, perché un numero che non si può
    rifare a mente è un numero di cui non ci si fida. */
 function notaRedditoLavoro(sc, c, num) {
-  if (sc.key === 'naturale' || sc.key === 'accompagnamento') {
+  if (sc.key === 'naturale' || sc.key === 'accompagnamento' || sc.key === 'vigente') {
     const parti = [`${num(c.scivolo)} anni di scivolo al ${SCIVOLO_PERSO_PCT} %`];
     if (c.pieni > 0) parti.push(`${num(c.pieni)} di aspettativa al 100 %`);
     return parti.join(' + ');

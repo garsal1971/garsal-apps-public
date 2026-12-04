@@ -486,7 +486,9 @@ requisito si sceglie per l'anno in cui la maturazione cade.
 - Ogni scheda (anche quelle INPS) porta la **data minima di uscita in esodo** (Fondo di
   solidarietà del credito): decorrenza − 60 e − 84 mesi (`ESODO_DURATE_MESI`, `renderEsodoRighe`).
 - ⚖️ **In 🛡️ Possibili soluzioni è una quinta colonna** (v1.41.0, chiave `vigente`, fra Anticipata
-  e Vecchiaia): `coverageDateScenari().vigente` = `anticipataVigente().decorrenza`. Naturale e
+  e Vecchiaia): dalla v1.44.0 `coverageDateScenari().vigente` = `anticipataVigente().decorrenza`
+  **− `USCITA_NATURALE_ANNI` (5 anni di scivolo)**, e i redditi da lavoro perso la contano come la
+  naturale (5 anni al 20 %). Naturale e
   concordata restano contate dalla data **INPS**. Accordo di partenza 0 anni
   (`ACCORDO_DEFAULT.vigente`); note, esodo e contribuzione per colonna valgono anche per lei.
 - 👁 **Ipotesi da mostrare** (v1.42.0, `renderCoverageSelettore`): sotto la ⏳ barra un pulsante
