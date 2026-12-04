@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.41.0</title>
+  <title>GarsalFinanza v1.42.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -629,8 +629,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.41.0';
-const APP_BUILD   = '2026-12-03T12:00:00Z';
+const APP_VERSION = 'v1.42.0';
+const APP_BUILD   = '2026-12-04T09:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -5894,7 +5894,7 @@ function renderCoperture() {
     loadPensionContributions().then(() => { if (S.view === 'coperture') renderCoperture(); })
                               .catch(e => console.error('Coperture (estratto conto):', e));
   }
-  const scen = coverageScenarios();
+  const scen = coverageScenariMostrati();
   setHtml('view-coperture', `
     <div class="view-header">
       <div>
@@ -5903,6 +5903,7 @@ function renderCoperture() {
       </div>
     </div>
     ${renderCoverageBarra()}
+    ${renderCoverageSelettore()}
     ${renderCoverageRiepilogo(scen)}
     ${renderCoverageSide(COVERAGE_SIDES[0], scen)}
     ${renderCoverageSide(COVERAGE_SIDES[1], scen)}
@@ -5925,6 +5926,56 @@ function renderCoperture() {
     await sbUpsert('cm_settings', { key: RIVALUTA_CHIAVE, value: JSON.stringify(S.rivalutazione) }, 'key');
     renderCoperture();
   });
+}
+
+/* ── 👁 Quali ipotesi mostrare ────────────────────────────────────────────
+   Una fila di pulsanti, uno per ipotesi: si vedono solo le colonne accese, in riepilogo,
+   fabbisogno e redditi da lavoro perso. ⚠️ È una lente di QUESTO browser (`localStorage`,
+   chiave `fnz_cov_nascoste`) e non un pezzo del piano: non tocca i dati né gli altri dispositivi.
+   Si archiviano le NASCOSTE e non le mostrate, così un'ipotesi aggiunta domani compare da sé.
+   ⚠️ L'ultima accesa non si spegne: una tabella senza colonne non direbbe niente. I modali
+   (accordo, esodo, importo) e il prompt dell'assicurazione restano su tutte le ipotesi. */
+const COV_NASCOSTE_CHIAVE = 'fnz_cov_nascoste';
+function coverageNascoste() {
+  try { const v = JSON.parse(localStorage.getItem(COV_NASCOSTE_CHIAVE) || '[]'); return Array.isArray(v) ? v : []; }
+  catch { return []; }
+}
+function coverageScenariMostrati() {
+  const tutte = coverageScenarios();
+  const nasc = coverageNascoste();
+  const vis = tutte.filter(s => !nasc.includes(s.key));
+  return vis.length ? vis : tutte;
+}
+function toggleCoverageColonna(key) {
+  const nasc = coverageNascoste();
+  const i = nasc.indexOf(key);
+  if (i >= 0) nasc.splice(i, 1);
+  else {
+    const accese = coverageScenarios().filter(s => !nasc.includes(s.key));
+    if (accese.length <= 1) return;
+    nasc.push(key);
+  }
+  try { localStorage.setItem(COV_NASCOSTE_CHIAVE, JSON.stringify(nasc)); } catch {}
+  renderCoperture();
+}
+function renderCoverageSelettore() {
+  const tutte = coverageScenarios();
+  const vis = coverageScenariMostrati().map(s => s.key);
+  return `
+    <div class="card">
+      <div class="card-header-row">
+        <div class="card-title">👁 Ipotesi da mostrare</div>
+        <span class="text-muted text-sm">${vis.length} di ${tutte.length}</span>
+      </div>
+      <div class="hstack gap-4" style="flex-wrap:wrap">
+        ${tutte.map(s => {
+          const on = vis.includes(s.key);
+          const ultima = on && vis.length === 1;
+          return `<button class="btn btn-sm ${on ? 'btn-primary' : 'btn-outline'}" data-action="cov-colonna" data-key="${s.key}"
+            ${ultima ? 'disabled title="Almeno un\'ipotesi resta accesa"' : `title="${on ? 'Nascondi' : 'Mostra'} ${esc(s.label)}"`}>${on ? '✓ ' : ''}${s.icon} ${esc(s.breve)}</button>`;
+        }).join('')}
+      </div>
+    </div>`;
 }
 
 /* ── ⏳ La barra: dove si sceglie il mese ─────────────────────────────────
@@ -9652,6 +9703,7 @@ document.addEventListener('click', async e => {
     case 'del-income':       await deleteIncomeYear(t.dataset.year, t.dataset.section); break;
     case 'edit-pension-forecast':     openPensionForecastModal(t.dataset.scenario); break;
     case 'edit-pensione-regole':      openPensioneRegoleModal(); break;
+    case 'cov-colonna':               toggleCoverageColonna(t.dataset.key); break;
     case 'new-pension-contribution':  openPensionContributionModal(null); break;
     case 'edit-pension-contribution': openPensionContributionModal(t.dataset.id); break;
     case 'del-pension-contribution':  await deletePensionContribution(t.dataset.id); break;

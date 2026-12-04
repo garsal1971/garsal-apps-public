@@ -489,6 +489,12 @@ requisito si sceglie per l'anno in cui la maturazione cade.
   e Vecchiaia): `coverageDateScenari().vigente` = `anticipataVigente().decorrenza`. Naturale e
   concordata restano contate dalla data **INPS**. Accordo di partenza 0 anni
   (`ACCORDO_DEFAULT.vigente`); note, esodo e contribuzione per colonna valgono anche per lei.
+- 👁 **Ipotesi da mostrare** (v1.42.0, `renderCoverageSelettore`): sotto la ⏳ barra un pulsante
+  per ipotesi accende o spegne la sua colonna in riepilogo, fabbisogno e redditi da lavoro perso
+  (`coverageScenariMostrati`). ⚠️ Solo su quel browser: `localStorage.fnz_cov_nascoste` tiene le
+  **nascoste** (un'ipotesi nuova compare da sé), e l'ultima accesa non si spegne. Modali di
+  accordo, esodo e importo, ricerca della scopertura a zero e prompt dell'assicurazione restano
+  su tutte le ipotesi.
 
 ### Possibili soluzioni (`fnz_coverage_items`)
 | Table | Purpose |
