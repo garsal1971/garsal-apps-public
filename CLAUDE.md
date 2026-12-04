@@ -495,6 +495,11 @@ requisito si sceglie per l'anno in cui la maturazione cade.
   **nascoste** (un'ipotesi nuova compare da sé), e l'ultima accesa non si spegne. Modali di
   accordo, esodo e importo, ricerca della scopertura a zero e prompt dell'assicurazione restano
   su tutte le ipotesi.
+- 🏷️ **Nomi delle ipotesi** (v1.43.0, `label` e `breve` in `coverageScenarios`): Naturale →
+  «Scivolo con simulazione anticipata», Uscita → «Accordo con scivolo», Anticipata → «Accordo
+  senza scivolo anticipata», Vigenti → «Scivolo con regole vigenti», Vecchiaia → «Accordo senza
+  scivolo vecchiaia». Cambiano solo i nomi a schermo: le chiavi (`naturale`, `accompagnamento`…)
+  restano, perché le usano `cm_settings` e `fnz_cov_nascoste`.
 
 ### Possibili soluzioni (`fnz_coverage_items`)
 | Table | Purpose |
