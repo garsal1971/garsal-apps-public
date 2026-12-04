@@ -502,12 +502,13 @@ requisito si sceglie per l'anno in cui la maturazione cade.
   `accompagnamento_vigente`, decorrenza vigente − le stesse durate). Stesse durate e stesso ✎
   «setta parametri», accordo di partenza 3 anni, redditi da lavoro perso come la concordata
   (`coverageConcordata`). Le impostazioni per colonna in `cm_settings` (accordo, note, esodo,
-  contribuzione) prendono la chiave `accompagnamento_vigente` solo quando la si scrive.
+  contribuzione) prendono la chiave `accompagnamento_vigente` solo quando la si scrive; finché
+  manca, `loadUscita` le copia in memoria il valore di `accompagnamento` (v1.47.0).
 - 📅 **Colonne in ordine di data** (v1.45.0, `.sort` in fondo a `coverageScenarios`): dalla più
   vicina alla più lontana, senza data in fondo — anche la naturale, che fino alla v1.44.0 stava per
   prima come metro. Vale per riepilogo, fabbisogno, redditi e pulsanti del selettore.
 - 🏷️ **Nomi delle ipotesi** (v1.43.0, `label` e `breve` in `coverageScenarios`): Naturale →
-  «Scivolo con simulazione anticipata», Uscita → «Accordo con scivolo», Anticipata → «Accordo
+  «Scivolo con simulazione INPS» (v1.47.0; prima «…anticipata»), Uscita → «Accordo con scivolo», Anticipata → «Accordo
   senza scivolo anticipata», Vigenti → «Scivolo con regole vigenti», Vecchiaia → «Accordo senza
   scivolo vecchiaia». Cambiano solo i nomi a schermo: le chiavi (`naturale`, `accompagnamento`…)
   restano, perché le usano `cm_settings` e `fnz_cov_nascoste`.
