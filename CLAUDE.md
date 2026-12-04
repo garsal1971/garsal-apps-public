@@ -3228,6 +3228,22 @@ sera**, legge le mail nuove, estrae i dati dal PDF e scrive **una riga per ordin
   **🗑 Scarta** la segna `discarded`.
 - Una tabella mancante non rompe l'avvio: `loadPending` ripiega su un elenco vuoto.
 
+### 🧾 Pagamenti da Gmail (`fnz_pagamenti`)
+
+(4 dicembre 2026, `20261204100000_fnz_pagamenti.sql`.) Un'**attività programmata del sabato
+alle 5:43** (ora di Roma; connettori Gmail e Supabase) legge Gmail e scrive **una riga per mail**:
+oggetto, beneficiario, importo, valuta, data pagamento, data scadenza, metodo, `tipo`
+(`ricevuta`|`bolletta`), `stato` (`pagato`|`da_pagare`). Ricevute, conferme di pagamento,
+fatture saldate, bollette, F24 e PagoPA; **l'e-commerce resta fuori**. Entrano subito, senza
+conferma. `mail_id` unico per utente: `ON CONFLICT DO NOTHING`.
+- **Copia della ricevuta** nel bucket privato `pagamenti-ricevute` (`<user>/<mail_id>/<file>`),
+  caricata dalla Edge Function `pagamenti-ricevuta` col token di `pag_chiavi` (come `amz_chiavi`;
+  il token non sta nella repo). Senza allegato PDF si salva il testo della mail.
+- **Storico di tutta la casella a blocchi**: lo stato sta in `cm_settings`, chiave
+  `pag_gmail` (JSON `{ultimo_giro, arretrato_fino, arretrato_finito}`): ogni sabato le mail
+  nuove più un pezzo di arretrato andando all'indietro, finché non è finito.
+- L'interfaccia in Finanza non c'è ancora.
+
 ### La descrizione di un prodotto (`fnz_products.description`)
 
 Che cos'è quello strumento e, se è un fondo o un ETF, che cosa contiene. Si scrive dal form del
