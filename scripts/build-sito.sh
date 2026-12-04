@@ -38,6 +38,7 @@ tar -cf - \
     --exclude=./dist \
     --exclude='*.apk' \
     --exclude=./.github \
+    --exclude=./.claude \
     --exclude=./android-app \
     --exclude=./supabase \
     --exclude=./scripts \
