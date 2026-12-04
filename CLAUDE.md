@@ -3243,7 +3243,7 @@ conferma. `mail_id` unico per utente: `ON CONFLICT DO NOTHING`.
   `pag_gmail` (JSON `{ultimo_giro, arretrato_fino, arretrato_finito}`): ogni sabato le mail
   nuove più un pezzo di arretrato andando all'indietro, finché non è finito.
 - **🧾 Pagamenti** in `finanza.html` (v1.48.0, sezione Altro, solo web): ricerca su oggetto,
-  beneficiario e mittente, filtri per anno/tipo/stato/metodo, 📄 ricevuta (URL firmato 10 min),
+  beneficiario e mittente, filtri per anno/tipo/stato/metodo, 📄 ricevuta che si apre **dentro la pagina** (v1.48.1: file scaricato col login, PDF disegnato con pdf.js, immagini e testo in chiaro; niente `window.open`, che nell'APK WebView non apre niente; ⬇️ Scarica solo sul PC),
   ✏️ modifica e 🗑 cancella (prima il file, poi la riga). Su un «da pagare» **📌 Crea task** crea
   in Tasks un task singolo «Pagare: …» alla scadenza alle 9:00, nella categoria condivisa
   **Pagamenti** (nata da `20261204230000_fnz_pagamenti_task.sql`), e scrive `fnz_pagamenti.task_id`
