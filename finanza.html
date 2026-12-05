@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.48.1</title>
+  <title>GarsalFinanza v1.48.2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -631,8 +631,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.48.1';
-const APP_BUILD   = '2026-12-04T21:44:58Z';
+const APP_VERSION = 'v1.48.2';
+const APP_BUILD   = '2026-12-05T11:30:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -3176,7 +3176,7 @@ function renderPagamenti() {
         <input id="pag-q" class="form-input" placeholder="🔍 Cerca oggetto, beneficiario…" value="${esc(f.q)}" style="grid-column:1/-1" />
         <select class="form-input form-select pag-filtro" data-col="anno">${opt('', 'Tutti gli anni', f.anno)}${anni.map(a => opt(a, a, f.anno)).join('')}</select>
         <select class="form-input form-select pag-filtro" data-col="tipo">${opt('', 'Tutti i tipi', f.tipo)}${opt('ricevuta', 'Ricevute', f.tipo)}${opt('bolletta', 'Bollette', f.tipo)}</select>
-        <select class="form-input form-select pag-filtro" data-col="stato">${opt('', 'Tutti gli stati', f.stato)}${opt('pagato', 'Pagati', f.stato)}${opt('da_pagare', 'Da pagare', f.stato)}</select>
+        <select class="form-input form-select pag-filtro" data-col="stato">${opt('', 'Tutti gli stati', f.stato)}${opt('pagato', 'Pagati', f.stato)}${opt('da_pagare', 'Da pagare', f.stato)}${opt('annullato', 'Annullati', f.stato)}</select>
         <select class="form-input form-select pag-filtro" data-col="metodo">${opt('', 'Tutti i metodi', f.metodo)}${metodi.map(m => opt(m, m, f.metodo)).join('')}</select>
       </div>
     </div>
@@ -3191,6 +3191,7 @@ function renderPagLista() {
   const tot = (S.pagamenti || []).length;
   const card = p => {
     const daPagare = p.stato === 'da_pagare';
+    const annullato = p.stato === 'annullato';
     const taskVivo = p.task_id && S.pagTask?.has(p.task_id);
     const importo = p.importo != null
       ? new Intl.NumberFormat('it-IT', { style: 'currency', currency: p.valuta || 'EUR' }).format(p.importo) : '—';
@@ -3198,7 +3199,7 @@ function renderPagLista() {
       p.data_pagamento ? 'pagato il ' + fmtDate(p.data_pagamento) : '',
       p.data_scadenza ? 'scadenza ' + fmtDate(p.data_scadenza) : '',
     ].filter(Boolean).join(' · ') || (p.mail_data ? 'mail del ' + fmtDate(p.mail_data) : '');
-    return `<div class="card" style="margin-bottom:10px${daPagare ? ';border-left:4px solid var(--warning,#d97706)' : ''}">
+    return `<div class="card" style="margin-bottom:10px${daPagare ? ';border-left:4px solid var(--warning,#d97706)' : ''}${annullato ? ';opacity:.55' : ''}">
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
         ${p.ricevuta_path ? `<button class="btn btn-outline btn-sm" data-action="pag-ricevuta" data-id="${p.id}">📄 Ricevuta</button>` : ''}
         <button class="btn btn-outline btn-sm" data-action="pag-edit" data-id="${p.id}">✏️</button>
@@ -3209,14 +3210,15 @@ function renderPagLista() {
       </div>
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <strong>${p.tipo === 'bolletta' ? '🧾' : '✅'} ${esc(p.oggetto)}</strong>
-        <span class="mono fw-600">${importo}</span>
+        <span class="mono fw-600"${annullato ? ' style="text-decoration:line-through"' : ''}>${importo}</span>
       </div>
       <div class="text-sm" style="margin-top:4px">${esc(p.beneficiario || '—')}${p.metodo ? ' · ' + esc(p.metodo) : ''}</div>
-      <div class="text-sm text-muted" style="margin-top:2px">${daPagare ? '<strong>Da pagare</strong> · ' : ''}${esc(date)}</div>
+      <div class="text-sm text-muted" style="margin-top:2px">${daPagare ? '<strong>Da pagare</strong> · ' : ''}${annullato ? '<strong>Annullato</strong> · ' : ''}${esc(date)}</div>
       ${p.note ? `<div class="text-sm text-muted" style="margin-top:4px">📝 ${esc(p.note)}</div>` : ''}
     </div>`;
   };
-  const somma = righe.reduce((s, p) => s + (p.importo != null && (p.valuta || 'EUR') === 'EUR' ? Number(p.importo) : 0), 0);
+  // Gli annullati restano a schermo ma non entrano nel totale.
+  const somma = righe.reduce((s, p) => s + (p.stato !== 'annullato' && p.importo != null && (p.valuta || 'EUR') === 'EUR' ? Number(p.importo) : 0), 0);
   $('pag-lista').innerHTML = `
     <p class="text-sm text-muted" style="margin:0 0 8px">${righe.length} di ${tot} pagamenti · ${fmtEURc(somma)} in euro</p>
     ${righe.length ? righe.map(card).join('') : `<div class="card">${tot ? 'Nessun pagamento con questi filtri.' : 'Ancora nessun pagamento: li scrive l\'attività del sabato mattina.'}</div>`}`;
@@ -3312,7 +3314,8 @@ function openPagamentoModal(id) {
         <div class="form-group"><label class="form-label">Stato</label>
           <select name="stato" class="form-input form-select">
             <option value="pagato" ${p.stato === 'pagato' ? 'selected' : ''}>Pagato</option>
-            <option value="da_pagare" ${p.stato === 'da_pagare' ? 'selected' : ''}>Da pagare</option></select></div>
+            <option value="da_pagare" ${p.stato === 'da_pagare' ? 'selected' : ''}>Da pagare</option>
+            <option value="annullato" ${p.stato === 'annullato' ? 'selected' : ''}>Annullato</option></select></div>
       </div>
       <div class="form-group"><label class="form-label">Metodo</label>
         <input name="metodo" class="form-input" list="pag-metodi" value="${esc(p.metodo || '')}" />

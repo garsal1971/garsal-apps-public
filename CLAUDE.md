@@ -3233,7 +3233,7 @@ sera**, legge le mail nuove, estrae i dati dal PDF e scrive **una riga per ordin
 (4 dicembre 2026, `20261204220020_fnz_pagamenti.sql`.) Un'**attività programmata del sabato
 alle 5:43** (ora di Roma; connettori Gmail e Supabase) legge Gmail e scrive **una riga per mail**:
 oggetto, beneficiario, importo, valuta, data pagamento, data scadenza, metodo, `tipo`
-(`ricevuta`|`bolletta`), `stato` (`pagato`|`da_pagare`). Ricevute, conferme di pagamento,
+(`ricevuta`|`bolletta`), `stato` (`pagato`|`da_pagare`|`annullato`; l'annullato si mette a mano dalla scheda, resta a schermo sbiadito e fuori dal totale, `20261205120000_fnz_pagamenti_annullato.sql`). Ricevute, conferme di pagamento,
 fatture saldate, bollette, F24 e PagoPA; **l'e-commerce resta fuori**. Entrano subito, senza
 conferma. `mail_id` unico per utente: `ON CONFLICT DO NOTHING`.
 - **Copia della ricevuta** nel bucket privato `pagamenti-ricevute` (`<user>/<mail_id>/<file>`),
