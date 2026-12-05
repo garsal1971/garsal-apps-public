@@ -3239,6 +3239,12 @@ conferma. `mail_id` unico per utente: `ON CONFLICT DO NOTHING`.
 - **Copia della ricevuta** nel bucket privato `pagamenti-ricevute` (`<user>/<mail_id>/<file>`),
   caricata dalla Edge Function `pagamenti-ricevuta` col token di `pag_chiavi` (come `amz_chiavi`;
   il token non sta nella repo). Senza allegato PDF si salva il testo della mail.
+- ⚠️ **Le scritture passano dalla Edge Function, non da `execute_sql`** (v1.1.0, 5 dicembre
+  2026): il connettore Supabase chiede una conferma a mano per ogni INSERT/UPDATE, e l'attività
+  gira da sola. `pagamenti-ricevuta` ha quindi le azioni `inserisci` (`{token, azione:
+  'inserisci', pagamenti: [...]}`, insert che ignora i doppioni su `(user_id, mail_id)`, colonne in
+  `COLONNE`) e `stato` (`{token, azione: 'stato', stato: {ultimo_giro, arretrato_fino,
+  arretrato_finito}}`, scrive `cm_settings.pag_gmail`). Le letture restano a `execute_sql`.
 - **Storico di tutta la casella a blocchi**: lo stato sta in `cm_settings`, chiave
   `pag_gmail` (JSON `{ultimo_giro, arretrato_fino, arretrato_finito}`): ogni sabato le mail
   nuove più un pezzo di arretrato andando all'indietro, finché non è finito.
