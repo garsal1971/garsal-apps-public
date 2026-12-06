@@ -7,18 +7,21 @@
 // POST JSON (Authorization: Bearer <anon key>):
 //   { token, azione: 'cerca', testo }  → { ok, alimenti: [...] }
 //   { token, azione: 'registra', alimento: {...}, diario?: { grammi?, pasto?, giorno? } }
-//      → { ok, alimento: {id, name, nuovo}, diario: {id, giorno, pasto, grammi, kcal} | null }
+//      → { ok, alimento: {id, name, nuovo}, diario: {id, giorno, pasto, grammi, kcal} | null, target }
+//   { token, azione: 'conto', giorno? }  → { ok, giorno, target, congelato, mangiate, restano, righe }
 //
 // ⚠️ L'alimento si RIUSA se c'è già (stesso codice a barre, o stesso nome senza badare a
 // maiuscole e spazi): non si sovrascrive, perché quello in catalogo può essere stato
 // corretto a mano. Si aggiorna solo con `aggiorna: true`.
-// ⚠️ La riga del diario porta i valori COPIATI dall'alimento (come fa l'app), e il
-// target del giorno (al_days) NON lo fissa: lo fissa l'app col login dell'utente.
+// ⚠️ La riga del diario porta i valori COPIATI dall'alimento (come fa l'app), e subito
+// dopo si fissa il target del giorno (al_days) con al_congela_giorno_per: la stessa regola
+// dell'app, che lo fissa alla prima riga del giorno. Il conto lo dà al_conto_per.
 // ⚠️ «Oggi» è il giorno di Roma, non di UTC.
 //
 // verify_jwt = false (config.toml): il gateway rifiuta la chiave anon legacy, e chi chiama
 // si riconosce dal token di al_chiavi.
 //
+// v1.1.0 — 2026-12-06 (target fissato dopo la riga; azione 'conto')
 // v1.0.1 — 2026-12-06 (verify_jwt spento)
 // v1.0.0 — 2026-12-06
 
@@ -48,6 +51,10 @@ async function rest(path: string, init: RequestInit = {}) {
   const testo = await res.text();
   if (!res.ok) throw new Error(`${path.split('?')[0]}: HTTP ${res.status} ${testo}`);
   return testo ? JSON.parse(testo) : null;
+}
+
+async function rpc(nome: string, args: Record<string, unknown>) {
+  return await rest(`rpc/${nome}`, { method: 'POST', body: JSON.stringify(args) });
 }
 
 function oggiRoma(): string {
@@ -116,6 +123,7 @@ async function registra(user: string, body: Record<string, unknown>) {
   }
 
   let diario = null;
+  let target: unknown = null;
   const d = body.diario as Record<string, unknown> | undefined;
   if (d) {
     const pasto = String(d.pasto ?? 'fuori_pasto');
@@ -135,9 +143,36 @@ async function registra(user: string, body: Record<string, unknown>) {
     });
     diario = { id: r.id, giorno: r.day, pasto: r.meal, grammi: Number(r.grams),
       kcal: Math.round(Number(cibo!.kcal_100g) * Number(r.grams) / 100) };
+    // Il target del giorno, come lo fissa l'app alla prima riga. Un errore qui non disfa
+    // la riga già scritta: si dice e basta.
+    try {
+      const t = await rpc('al_congela_giorno_per', { p_user: user, p_giorno: giorno });
+      target = t?.ok === false ? { errore: t.error ?? t.motivo ?? 'non fissato' } : Math.round(Number(t?.kcal));
+    } catch (e) { target = { errore: String((e as Error)?.message ?? e) }; }
   }
 
-  return json({ ok: true, alimento: { id: cibo!.id, name: cibo!.name, nuovo }, diario });
+  return json({ ok: true, alimento: { id: cibo!.id, name: cibo!.name, nuovo }, diario, target });
+}
+
+async function conto(user: string, g: unknown) {
+  const oggi = oggiRoma();
+  const giorno = String(g ?? oggi);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(giorno)) return ko('giorno: AAAA-MM-GG');
+  const c = await rpc('al_conto_per', { p_user: user, p_oggi: oggi });
+  if (c?.ok === false) return ko(String(c.error ?? 'conto non riuscito'));
+  const t = c?.giorni?.[giorno]?.target;
+  const righe: Record<string, unknown>[] = await rest(
+    `al_log?select=id,meal,name,grams,unit,kcal_100g&user_id=eq.${user}&day=eq.${giorno}&order=created_at`,
+  );
+  const mangiate = Math.round(righe.reduce((s, r) => s + Number(r.kcal_100g ?? 0) * Number(r.grams) / 100, 0));
+  const target = t?.ok ? Math.round(Number(t.kcal)) : null;
+  return json({
+    ok: true, giorno, target, congelato: t?.congelato ?? null, mangiate,
+    restano: target == null ? null : target - mangiate,
+    avviso: t?.avviso ?? null, motivo: t?.ok ? null : (t?.motivo ?? 'giorno fuori dal conto'),
+    righe: righe.map((r) => ({ id: r.id, pasto: r.meal, nome: r.name, quantita: Number(r.grams), unita: r.unit,
+      kcal: Math.round(Number(r.kcal_100g ?? 0) * Number(r.grams) / 100) })),
+  });
 }
 
 Deno.serve(async (req) => {
@@ -156,6 +191,7 @@ Deno.serve(async (req) => {
     const azione = String(body.azione ?? 'registra');
     if (azione === 'cerca') return await cerca(String(user), body.testo);
     if (azione === 'registra') return await registra(String(user), body);
+    if (azione === 'conto') return await conto(String(user), body.giorno);
     return ko(`Azione sconosciuta: ${azione}`);
   } catch (e) {
     return ko(String((e as Error)?.message ?? e), 500);

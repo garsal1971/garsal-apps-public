@@ -1636,8 +1636,11 @@ legge i valori per 100 g e chiama la funzione con `curl` (azione `registra`: ali
 riusato se c'è già per codice a barre o nome; con `diario` anche la riga in `al_log`, di partenza
 oggi di Roma in `fuori_pasto` con la porzione abituale; azione `cerca` per guardare il catalogo).
 ⚠️ Passa da lì e non dal connettore Supabase, che chiede una conferma a ogni INSERT. Il token sta in
-`al_chiavi` (creato a mano con `al_chiave_crea`, **mai nella repo**). ⚠️ Non fissa `al_days`: lo fa
-l'app alla riga successiva. Valori letti da un'etichetta = `verified: true`; stimati da una
+`al_chiavi` (creato a mano con `al_chiave_crea`, **mai nella repo**). Dopo la riga fissa il target del giorno
+(`al_congela_giorno_per`), e l'azione `conto` (`{giorno?}`) dice target, mangiate, restano e le righe
+del giorno (`al_conto_per`). ⚠️ Le due RPC `_per` (`20261206120000_al_per_utente.sql`, solo
+service_role) impostano l'utente come se fosse il login e chiamano `al_congela_giorno` / `al_conto`:
+nessuna seconda regola. Valori letti da un'etichetta = `verified: true`; stimati da una
 descrizione = `false`, e Claude lo dice.
 
 ⚠️ **I dati anagrafici stanno in `cm_profile` e da qui si leggono soltanto.** Chiederli di nuovo
