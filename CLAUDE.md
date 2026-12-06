@@ -1630,6 +1630,16 @@ Dall'APK 1.0.158 lo usano tutte le schermate: `e.message` resta solo nei `Log` e
 | `al_log` | Le righe del diario: `day`, `meal`, `grams`, `unit`, e i valori per 100 **congelati sulla riga** |
 | `al_days` | Il target di calorie di una giornata, **congelato**, con gli ingredienti del conto (`weight_kg`, `bmr`, `tdee`, `deficit_kcal`) |
 
+📷 **Alimenti registrati da Claude in chat** (6 dicembre 2026, `20261206100000_al_chiavi.sql`, Edge
+Function `al-registra`): Salvatore manda in chat la foto di un'etichetta o una descrizione, Claude
+legge i valori per 100 g e chiama la funzione con `curl` (azione `registra`: alimento in `al_foods`,
+riusato se c'è già per codice a barre o nome; con `diario` anche la riga in `al_log`, di partenza
+oggi di Roma in `fuori_pasto` con la porzione abituale; azione `cerca` per guardare il catalogo).
+⚠️ Passa da lì e non dal connettore Supabase, che chiede una conferma a ogni INSERT. Il token sta in
+`al_chiavi` (creato a mano con `al_chiave_crea`, **mai nella repo**). ⚠️ Non fissa `al_days`: lo fa
+l'app alla riga successiva. Valori letti da un'etichetta = `verified: true`; stimati da una
+descrizione = `false`, e Claude lo dice.
+
 ⚠️ **I dati anagrafici stanno in `cm_profile` e da qui si leggono soltanto.** Chiederli di nuovo
 in ogni app che ne ha bisogno vuol dire due altezze diverse il giorno che una delle due si
 corregge, e nessun modo di sapere quale è quella giusta. La pagina li mostra in sola lettura con
