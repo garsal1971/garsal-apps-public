@@ -21,6 +21,7 @@
 // verify_jwt = false (config.toml): il gateway rifiuta la chiave anon legacy, e chi chiama
 // si riconosce dal token di al_chiavi.
 //
+// v1.1.1 — 2026-12-06 ('conto' fissa un giorno con righe e senza target)
 // v1.1.0 — 2026-12-06 (target fissato dopo la riga; azione 'conto')
 // v1.0.1 — 2026-12-06 (verify_jwt spento)
 // v1.0.0 — 2026-12-06
@@ -158,6 +159,10 @@ async function conto(user: string, g: unknown) {
   const oggi = oggiRoma();
   const giorno = String(g ?? oggi);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(giorno)) return ko('giorno: AAAA-MM-GG');
+  // Un giorno che ha già righe e non è fissato (righe scritte prima della v1.1.0, o dal
+  // connettore) si fissa qui, come farebbe l'app.
+  const gia: unknown[] = await rest(`al_log?select=id&user_id=eq.${user}&day=eq.${giorno}&limit=1`);
+  if (gia.length && giorno <= oggi) await rpc('al_congela_giorno_per', { p_user: user, p_giorno: giorno });
   const c = await rpc('al_conto_per', { p_user: user, p_oggi: oggi });
   if (c?.ok === false) return ko(String(c.error ?? 'conto non riuscito'));
   const t = c?.giorni?.[giorno]?.target;
