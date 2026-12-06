@@ -16,6 +16,10 @@
 // target del giorno (al_days) NON lo fissa: lo fissa l'app col login dell'utente.
 // ⚠️ «Oggi» è il giorno di Roma, non di UTC.
 //
+// verify_jwt = false (config.toml): il gateway rifiuta la chiave anon legacy, e chi chiama
+// si riconosce dal token di al_chiavi.
+//
+// v1.0.1 — 2026-12-06 (verify_jwt spento)
 // v1.0.0 — 2026-12-06
 
 const corsHeaders = {
