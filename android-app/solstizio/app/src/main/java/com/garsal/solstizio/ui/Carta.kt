@@ -51,6 +51,7 @@ import com.garsal.solstizio.Archivio
 import com.garsal.solstizio.Astro
 import com.garsal.solstizio.Meteo
 import com.garsal.solstizio.Periodo
+import com.garsal.solstizio.Stile
 import com.garsal.solstizio.Tema
 import com.garsal.solstizio.Temperature
 import com.garsal.solstizio.oreLuce
@@ -63,7 +64,7 @@ private val IT = Locale.ITALIAN
 private val DATA_LUNGA = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", IT)
 private val ORA = DateTimeFormatter.ofPattern("HH:mm", IT)
 
-private sealed interface StatoMeteo {
+internal sealed interface StatoMeteo {
     data object Carico : StatoMeteo
     /** [avviso]: le temperature ci sono ma vengono da una lettura vecchia. */
     data class Pronto(val t: Temperature, val avviso: String? = null) : StatoMeteo
@@ -86,9 +87,12 @@ fun DialogoCarta(
 ) {
     val ctx = LocalContext.current
     val evento = giorno == periodo.ultimo
-    // ⚠️ Una carta classica (pescata prima della v1.0.4) resta identica: stesso tema, stesso disegno.
-    val classica = remember(giorno) { Archivio.classica(ctx, giorno) }
+    // ⚠️ Una carta non cambia mai stile: classica (fino alla v1.0.3), tarocchi
+    // (v1.0.4) oppure opera d'arte (dalla v1.0.5), a seconda di quando è nata.
+    val stile = remember(giorno) { Archivio.stile(ctx, giorno) }
+    val classica = stile == Stile.CLASSICO
     val tema = Tema.di(giorno, evento, classica)
+    val opera = if (stile == Stile.OPERA) remember(giorno) { Archivio.opera(ctx, giorno, periodo) } else null
     var girata by remember { mutableStateOf(scoperta) }
     val rot by animateFloatAsState(if (girata) 180f else 0f, tween(700), label = "giro")
     var meteo by remember { mutableStateOf<StatoMeteo>(StatoMeteo.Carico) }
@@ -140,12 +144,11 @@ fun DialogoCarta(
                 // Il davanti decide l'altezza della carta; il retro le si appoggia
                 // sopra con la stessa misura. È ruotato di 180° in partenza, così a
                 // fine giro si legge dritto.
-                Fronte(
-                    giorno, oggi, periodo, tema, evento, classica, meteo,
-                    Modifier
-                        .graphicsLayer { rotationY = 180f }
-                        .alpha(if (rot >= 90f) 1f else 0f),
-                )
+                val girato = Modifier
+                    .graphicsLayer { rotationY = 180f }
+                    .alpha(if (rot >= 90f) 1f else 0f)
+                if (opera != null) FronteOpera(giorno, opera, meteo, girato)
+                else Fronte(giorno, oggi, periodo, tema, evento, classica, meteo, girato)
                 if (rot < 90f) {
                     Box(Modifier.matchParentSize()) {
                         RetroDorato(Modifier.fillMaxSize())
@@ -162,6 +165,8 @@ fun DialogoCarta(
                     }
                 }
             }
+            // Carta-opera: sulla carta solo giorno e temperature, tutto il resto qui fuori.
+            if (opera != null && rot >= 90f) InfoOpera(giorno, periodo, opera)
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Il riprova sta fuori dalla carta: dentro, un tocco la girerebbe.
@@ -240,7 +245,7 @@ private fun Fronte(
     }
 }
 
-private fun gradi(v: Double?) = v?.let { String.format(IT, "%.1f°", it) } ?: "—"
+internal fun gradi(v: Double?) = v?.let { String.format(IT, "%.1f°", it) } ?: "—"
 
 private fun testoCheScorre(
     sole: com.garsal.solstizio.Sole,

@@ -4015,6 +4015,18 @@ nessuna bolla in `cm_apps`, icona propria (un sole d'oro su blu notte, non il ma
   (`Tema.di(…, classica = true)`, stesso seme) e disegno di `ui/DisegniClassici.kt`, congelato e da
   non toccare. ⚠️ I temi nuovi si aggiungono **in fondo** all'enum: l'ordinale entra nel seme dei
   disegni classici. Il retro dorato è lo stesso per tutte.
+- 🖼️ **Carte-opera, un artista per stagione** (v1.0.5, `Opere.kt`, `ui/CartaOpera.kt`): ogni carta è
+  un'opera di pubblico dominio già impaginata come carta 2:3 con cornice d'oro
+  (`res/drawable-nodpi/opera_<id>.jpg`, fatte da `scripts/carte_solstizio.py` dalle immagini scaricate).
+  **Sulla carta solo il giorno e le temperature**; titolo dell'opera, autore, conto alla rovescia, alba,
+  tramonto e luce stanno **fuori**, sotto la carta (`InfoOpera`). Stagione verso il solstizio d'inverno
+  2026: **Alfons Mucha**, 15 opere (Wikimedia, Art Institute of Chicago, Library of Congress, Cleveland
+  Museum of Art); `Opere.collezione(periodo)` decide l'artista delle prossime (oggi ripiega su Mucha).
+  L'opera del giorno si sceglie mescolando la collezione con seme fisso (nessuna ripetizione nella
+  stagione), il giorno dell'evento ha il pannello di stagione. ⚠️ **L'opera si SALVA** alla scoperta
+  (preferenza `opera_<data>`): `Opera.id` non si cambia e le immagini non si tolgono. ⚠️ Tre stili, e una
+  carta non cambia mai: `Archivio.stile` → `CLASSICO` (prima di `stile_nuovo_dal`), `TAROCCHI` (fino a
+  `opere_dal`, fissato al primo avvio della 1.0.5 come l'altro), poi `OPERA`.
 - **Le temperature stanno in un riquadro fermo** sulla carta (`RiquadroTemperature`): minima e
   massima grandi, media del giorno e media storica. ⚠️ Nella v1.0.0 erano solo in coda al testo che
   scorre e non si vedevano. Quando mancano il riquadro **dice perché** (`Meteo.Lettura.errore`) e
