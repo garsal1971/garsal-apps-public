@@ -97,7 +97,6 @@ internal fun FronteOpera(giorno: LocalDate, opera: Opera, meteo: StatoMeteo, mod
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Temperatura("min", gradi(meteo.t.min), Color(0xFF90CAF9))
-                    Text("·", color = Oro2, style = MaterialTheme.typography.headlineSmall)
                     Temperatura("max", gradi(meteo.t.max), Color(0xFFFFAB91))
                 }
             }
@@ -133,7 +132,7 @@ internal fun InfoOpera(giorno: LocalDate, periodo: Periodo, opera: Opera) {
             .fillMaxWidth()
             .padding(top = 14.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0x22FFFFFF))
+            .background(Color(0xFF16305C))
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
