@@ -53,22 +53,40 @@ object Opere {
      */
     fun collezione(periodo: Periodo): Collezione = MUCHA
 
+    private val PANNELLI = setOf("primavera", "estate", "autunno", "inverno")
+
     /**
-     * L'opera di un giorno: le opere della stagione mescolate con un seme fisso e
-     * date in fila, così nella stessa stagione non se ne ripete nessuna finché
-     * non sono finite. Il giorno del solstizio/equinozio ha l'opera più in tema.
+     * L'opera di un giorno. ⚠️ Le opere di stagione (i pannelli «Le stagioni») si
+     * usano solo nella loro stagione: dall'equinozio d'autunno al solstizio
+     * d'inverno esce l'autunno, MAI l'estate o la primavera; il giorno del
+     * solstizio/equinozio esce il pannello della stagione che comincia.
+     * Le altre opere sono mescolate con un seme fisso e date in fila, così nella
+     * stessa stagione non se ne ripete nessuna finché non sono finite.
      */
+    private fun pannello(o: Opera) = o.id.substringAfter('_').takeIf { it in PANNELLI }
+
+    /** La stagione in corso nel periodo, e quella che comincia il giorno dell'evento. */
+    private fun stagioni(periodo: Periodo) = when (periodo.prossimo.tipo) {
+        TipoEvento.SOLSTIZIO_INVERNO -> "autunno" to "inverno"
+        TipoEvento.EQUINOZIO_PRIMAVERA -> "inverno" to "primavera"
+        TipoEvento.SOLSTIZIO_ESTATE -> "primavera" to "estate"
+        TipoEvento.EQUINOZIO_AUTUNNO -> "estate" to "autunno"
+    }
+
+    /** Un pannello di stagione sta bene solo nella sua stagione (o nel giorno in cui comincia). */
+    fun ammessa(o: Opera, giorno: LocalDate, periodo: Periodo): Boolean {
+        val p = pannello(o) ?: return true
+        val (corrente, arriva) = stagioni(periodo)
+        return p == corrente || (p == arriva && giorno == periodo.ultimo)
+    }
+
     fun di(giorno: LocalDate, periodo: Periodo): Opera {
         val c = collezione(periodo).opere
-        val tema = when (periodo.prossimo.tipo) {
-            TipoEvento.SOLSTIZIO_INVERNO -> "inverno"
-            TipoEvento.EQUINOZIO_PRIMAVERA -> "primavera"
-            TipoEvento.SOLSTIZIO_ESTATE -> "estate"
-            TipoEvento.EQUINOZIO_AUTUNNO -> "autunno"
-        }
-        val festa = c.firstOrNull { it.id.endsWith("_$tema") }
+        val (corrente, arriva) = stagioni(periodo)
+        val festa = c.firstOrNull { pannello(it) == arriva }
         if (giorno == periodo.ultimo && festa != null) return festa
-        val ordine = (c - setOfNotNull(festa)).shuffled(Random(periodo.ultimo.toEpochDay()))
+        val ordine = c.filter { pannello(it).let { p -> p == null || p == corrente } }
+            .shuffled(Random(periodo.ultimo.toEpochDay()))
         val pos = periodo.giorni.indexOf(giorno).coerceAtLeast(0)
         return ordine[pos % ordine.size]
     }

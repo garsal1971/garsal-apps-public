@@ -4023,7 +4023,9 @@ nessuna bolla in `cm_apps`, icona propria (un sole d'oro su blu notte, non il ma
   2026: **Alfons Mucha**, 15 opere (Wikimedia, Art Institute of Chicago, Library of Congress, Cleveland
   Museum of Art); `Opere.collezione(periodo)` decide l'artista delle prossime (oggi ripiega su Mucha).
   L'opera del giorno si sceglie mescolando la collezione con seme fisso (nessuna ripetizione nella
-  stagione), il giorno dell'evento ha il pannello di stagione. ⚠️ **L'opera si SALVA** alla scoperta
+  stagione), il giorno dell'evento ha il pannello della stagione che comincia. ⚠️ I pannelli «Le
+  stagioni» escono solo nella loro stagione (`Opere.ammessa`): verso il solstizio d'inverno l'autunno,
+  mai l'estate; un pannello sbagliato già salvato dalla 1.0.5 si risceglie (v1.0.6). ⚠️ **L'opera si SALVA** alla scoperta
   (preferenza `opera_<data>`): `Opera.id` non si cambia e le immagini non si tolgono. ⚠️ Tre stili, e una
   carta non cambia mai: `Archivio.stile` → `CLASSICO` (prima di `stile_nuovo_dal`), `TAROCCHI` (fino a
   `opere_dal`, fissato al primo avvio della 1.0.5 come l'altro), poi `OPERA`.

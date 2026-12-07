@@ -104,9 +104,15 @@ object Archivio {
         prefs(ctx).edit().putString("opera_$giorno", id).apply()
     }
 
-    /** L'opera di un giorno: quella salvata, o la si sceglie e (se scoperta) la si salva. */
+    /**
+     * L'opera di un giorno: quella salvata, o la si sceglie e (se scoperta) la si salva.
+     * ⚠️ Unica eccezione al «salvata resta»: un pannello della stagione sbagliata
+     * (la 1.0.5 poteva dare l'estate in autunno) si risceglie e si risalva.
+     */
     fun opera(ctx: Context, giorno: LocalDate, periodo: Periodo): Opera {
-        operaDi(ctx, giorno)?.let { id -> Opere.perId(id)?.let { return it } }
+        operaDi(ctx, giorno)?.let { id ->
+            Opere.perId(id)?.takeIf { Opere.ammessa(it, giorno, periodo) }?.let { return it }
+        }
         val o = Opere.di(giorno, periodo)
         if (giorno in scoperte(ctx)) salvaOpera(ctx, giorno, o.id)
         return o
