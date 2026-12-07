@@ -6,16 +6,32 @@ import org.json.JSONObject
 import java.time.LocalDate
 import kotlin.random.Random
 
-/** Le tre facce della carta. Il tema di un giorno è fisso: lo decide la data. */
+/**
+ * Le facce della carta. Il tema di un giorno è fisso: lo decide la data.
+ * ⚠️ I nuovi temi vanno sempre IN FONDO: l'ordinale entra nel seme dei disegni
+ * classici, e spostare i primi tre cambierebbe le carte già pescate.
+ */
 enum class Tema(val nome: String, val emoji: String) {
     SOLE("Il Sole", "☀️"),
     STELLE("Le Stelle", "✨"),
-    MARE("Il Mare", "🌊");
+    MARE("Il Mare", "🌊"),
+    LUNA("La Luna", "🌙"),
+    MONTAGNA("La Montagna", "⛰️"),
+    BOSCO("Il Bosco", "🌲"),
+    AURORA("L'Aurora", "🌌");
 
     companion object {
-        /** Il giorno di un solstizio o di un equinozio è sempre del Sole: è la sua festa. */
-        fun di(giorno: LocalDate, evento: Boolean): Tema =
-            if (evento) SOLE else entries[Random(giorno.toEpochDay()).nextInt(entries.size)]
+        /** I temi dello stile classico (fino alla v1.0.3): solo i primi tre. */
+        private const val CLASSICI = 3
+
+        /**
+         * Il giorno di un solstizio o di un equinozio è sempre del Sole: è la sua festa.
+         * ⚠️ Una carta [classica] sorteggia fra i soli tre temi di allora, con lo
+         * stesso seme: è così che le carte già pescate restano quelle che erano.
+         */
+        fun di(giorno: LocalDate, evento: Boolean, classica: Boolean): Tema =
+            if (evento) SOLE
+            else entries[Random(giorno.toEpochDay()).nextInt(if (classica) CLASSICI else entries.size)]
     }
 }
 
@@ -42,6 +58,22 @@ object Archivio {
         s += giorno.toString()
         p.edit().putStringSet("scoperte", s).apply()
     }
+
+    /**
+     * Da che giorno vale lo stile tarocchi (v1.0.4). ⚠️ Si fissa UNA volta, al
+     * primo avvio della versione nuova, al giorno dopo l'ultima carta già
+     * scoperta (o a oggi, se non ce n'è): tutte le carte pescate prima restano
+     * classiche — tema, disegno e retro — e quelle dopo nascono nello stile nuovo.
+     */
+    fun stileNuovoDal(ctx: Context): LocalDate {
+        val p = prefs(ctx)
+        p.getString("stile_nuovo_dal", null)?.let { s -> runCatching { LocalDate.parse(s) }.getOrNull()?.let { return it } }
+        val dal = scoperte(ctx).maxOrNull()?.plusDays(1) ?: LocalDate.now(Luogo.ZONA)
+        p.edit().putString("stile_nuovo_dal", dal.toString()).apply()
+        return dal
+    }
+
+    fun classica(ctx: Context, giorno: LocalDate): Boolean = giorno.isBefore(stileNuovoDal(ctx))
 
     fun temperatureDi(ctx: Context, giorno: LocalDate): Temperature? =
         prefs(ctx).getString("carta_$giorno", null)?.let { runCatching { Temperature.da(JSONObject(it)) }.getOrNull() }

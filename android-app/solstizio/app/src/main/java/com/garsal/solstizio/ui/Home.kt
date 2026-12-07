@@ -74,6 +74,9 @@ fun Home(oggi: LocalDate) {
     val ctx = LocalContext.current
     val periodo = remember(oggi) { Astro.periodo(oggi) }
     var scoperte by remember { mutableStateOf(Archivio.scoperte(ctx)) }
+    // ⚠️ Si legge (e la prima volta si fissa) PRIMA di qualunque scoperta:
+    // da questo giorno in poi le carte sono nello stile tarocchi.
+    val stileDal = remember { Archivio.stileNuovoDal(ctx) }
     var aperta by remember { mutableStateOf<LocalDate?>(null) }
     var menu by remember { mutableStateOf(false) }
     var versione by remember { mutableStateOf(false) }
@@ -201,7 +204,7 @@ fun Home(oggi: LocalDate) {
                 Spacer(Modifier.height(16.dp))
 
                 // ── la carta di oggi ────────────────────────────────────
-                CartaDiOggi(oggi, scoperta = oggi in scoperte, evento = oggi == periodo.ultimo) { aperta = oggi }
+                CartaDiOggi(oggi, scoperta = oggi in scoperte, evento = oggi == periodo.ultimo, classica = oggi.isBefore(stileDal)) { aperta = oggi }
             }
         }
     }
@@ -221,7 +224,7 @@ fun Home(oggi: LocalDate) {
             val carte = giorni.filter { it.isBefore(oggi) && it in scoperte }.sortedDescending()
             LazyColumn {
                 items(carte, key = { it.toString() }) { g ->
-                    val t = Tema.di(g, g == periodo.ultimo)
+                    val t = Tema.di(g, g == periodo.ultimo, classica = g.isBefore(stileDal))
                     Text(
                         "${t.emoji}  ${g.format(GIORNO_LUNGO).replaceFirstChar { it.uppercase() }} · ${t.nome}",
                         Modifier
@@ -243,7 +246,8 @@ fun Home(oggi: LocalDate) {
             Text(
                 "Conto alla rovescia fino al prossimo solstizio o equinozio. " +
                     "Ogni giorno si scopre una carta: tocca la carta dorata di oggi, poi " +
-                    "tocca il retro d'oro per girarla. Il Sole, le Stelle o il Mare, con alba, " +
+                    "tocca il retro d'oro per girarla. Il Sole, le Stelle, il Mare, la Luna, la Montagna, " +
+                    "il Bosco o l'Aurora, con alba, " +
                     "tramonto, ore di luce e temperature di ${Luogo.NOME}.\n\n" +
                     "Le carte dei giorni passati si rivedono dal riquadro «giorni passati»: " +
                     "la carta di un giorno si scopre solo quel giorno. Il giorno dopo " +
@@ -256,7 +260,7 @@ fun Home(oggi: LocalDate) {
 
 /** La carta di oggi, in piccolo: dorata e pulsante finché non è scoperta. */
 @Composable
-private fun CartaDiOggi(oggi: LocalDate, scoperta: Boolean, evento: Boolean, onTocca: () -> Unit) {
+private fun CartaDiOggi(oggi: LocalDate, scoperta: Boolean, evento: Boolean, classica: Boolean, onTocca: () -> Unit) {
     val forma = RoundedCornerShape(16.dp)
     val pulsa = if (!scoperta) {
         val t = rememberInfiniteTransition(label = "oggi")
@@ -275,7 +279,7 @@ private fun CartaDiOggi(oggi: LocalDate, scoperta: Boolean, evento: Boolean, onT
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            if (scoperta) Tema.di(oggi, evento).emoji else "✨",
+            if (scoperta) Tema.di(oggi, evento, classica).emoji else "✨",
             style = MaterialTheme.typography.displaySmall,
         )
         Column(Modifier.weight(1f).padding(start = 14.dp)) {

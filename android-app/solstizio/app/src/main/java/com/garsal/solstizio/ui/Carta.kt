@@ -86,7 +86,9 @@ fun DialogoCarta(
 ) {
     val ctx = LocalContext.current
     val evento = giorno == periodo.ultimo
-    val tema = Tema.di(giorno, evento)
+    // ⚠️ Una carta classica (pescata prima della v1.0.4) resta identica: stesso tema, stesso disegno.
+    val classica = remember(giorno) { Archivio.classica(ctx, giorno) }
+    val tema = Tema.di(giorno, evento, classica)
     var girata by remember { mutableStateOf(scoperta) }
     val rot by animateFloatAsState(if (girata) 180f else 0f, tween(700), label = "giro")
     var meteo by remember { mutableStateOf<StatoMeteo>(StatoMeteo.Carico) }
@@ -139,7 +141,7 @@ fun DialogoCarta(
                 // sopra con la stessa misura. È ruotato di 180° in partenza, così a
                 // fine giro si legge dritto.
                 Fronte(
-                    giorno, oggi, periodo, tema, evento, meteo,
+                    giorno, oggi, periodo, tema, evento, classica, meteo,
                     Modifier
                         .graphicsLayer { rotationY = 180f }
                         .alpha(if (rot >= 90f) 1f else 0f),
@@ -185,6 +187,7 @@ private fun Fronte(
     periodo: Periodo,
     tema: Tema,
     evento: Boolean,
+    classica: Boolean,
     meteo: StatoMeteo,
     modifier: Modifier,
 ) {
@@ -198,7 +201,8 @@ private fun Fronte(
             .background(Color(0xFF0B1D3A))
             .border(3.dp, Oro2, RoundedCornerShape(20.dp)),
     ) {
-        Illustrazione(tema, giorno, Modifier.fillMaxWidth().aspectRatio(1f))
+        if (classica) IllustrazioneClassica(tema, giorno, Modifier.fillMaxWidth().aspectRatio(1f))
+        else IllustrazioneTarocchi(tema, giorno, Modifier.fillMaxWidth().aspectRatio(1f))
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
                 if (evento) "${periodo.prossimo.tipo.emoji} ${periodo.prossimo.tipo.nome}" else "${tema.emoji} ${tema.nome}",
