@@ -22,6 +22,10 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /*
+ * ⚠️ LO STILE CLASSICO, CONGELATO: è quello delle carte scoperte fino alla v1.0.3,
+ * e non va più toccato — una carta già pescata deve restare identica. Le carte
+ * nuove usano DisegniTarocchi.kt. Retro (RetroDorato) e colori Oro restano qui.
+ *
  * Le illustrazioni delle carte, disegnate a mano su Canvas: niente file, niente
  * rete. ⚠️ Il caso è seminato con la DATA, quindi la carta di un giorno è
  * sempre la stessa — riaprendola fra un mese si ritrova lo stesso cielo.
@@ -32,13 +36,14 @@ val Oro2 = Color(0xFFD4A62A)
 val Oro3 = Color(0xFFFFE08A)
 
 @Composable
-fun Illustrazione(tema: Tema, giorno: LocalDate, modifier: Modifier = Modifier) {
+fun IllustrazioneClassica(tema: Tema, giorno: LocalDate, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val r = Random(giorno.toEpochDay() * 31 + tema.ordinal)
         when (tema) {
             Tema.SOLE -> sole(r)
             Tema.STELLE -> stelle(r)
             Tema.MARE -> mare(r)
+            else -> sole(r) // i temi nuovi non hanno mai avuto lo stile classico
         }
     }
 }

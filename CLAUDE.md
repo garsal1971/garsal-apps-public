@@ -4007,6 +4007,14 @@ nessuna bolla in `cm_apps`, icona propria (un sole d'oro su blu notte, non il ma
   gira (`DialogoCarta`). Il tema (☀️ Sole, ✨ Stelle, 🌊 Mare) e l'illustrazione sono **seminati con
   la data** (`Tema.di`, `Illustrazione`): la stessa carta riaperta un mese dopo è identica. Il
   giorno dell'evento è sempre del Sole. Disegni tutti su Canvas, nessun file.
+- 🃏 **Stile tarocchi e sette temi** (v1.0.4, `ui/DisegniTarocchi.kt`): finestra ad arco acuto con
+  cornice d'oro e fregi, scene a fasce piene con simbolo centrale; temi ☀️ Sole, ✨ Stelle, 🌊 Mare,
+  🌙 Luna, ⛰️ Montagna, 🌲 Bosco, 🌌 Aurora. ⚠️ **Le carte già pescate restano identiche**: al primo
+  avvio della 1.0.4 `Archivio.stileNuovoDal` fissa (preferenza `stile_nuovo_dal`) il giorno dopo
+  l'ultima carta scoperta; i giorni prima sono **classici** — tema sorteggiato fra i soli primi tre
+  (`Tema.di(…, classica = true)`, stesso seme) e disegno di `ui/DisegniClassici.kt`, congelato e da
+  non toccare. ⚠️ I temi nuovi si aggiungono **in fondo** all'enum: l'ordinale entra nel seme dei
+  disegni classici. Il retro dorato è lo stesso per tutte.
 - **Le temperature stanno in un riquadro fermo** sulla carta (`RiquadroTemperature`): minima e
   massima grandi, media del giorno e media storica. ⚠️ Nella v1.0.0 erano solo in coda al testo che
   scorre e non si vedevano. Quando mancano il riquadro **dice perché** (`Meteo.Lettura.errore`) e
