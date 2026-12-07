@@ -6,6 +6,9 @@ import org.json.JSONObject
 import java.time.LocalDate
 import kotlin.random.Random
 
+/** I tre stili delle carte, in ordine di nascita. Una carta non cambia mai stile. */
+enum class Stile { CLASSICO, TAROCCHI, OPERA }
+
 /**
  * Le facce della carta. Il tema di un giorno è fisso: lo decide la data.
  * ⚠️ I nuovi temi vanno sempre IN FONDO: l'ordinale entra nel seme dei disegni
@@ -74,6 +77,40 @@ object Archivio {
     }
 
     fun classica(ctx: Context, giorno: LocalDate): Boolean = giorno.isBefore(stileNuovoDal(ctx))
+
+    /**
+     * Da che giorno le carte sono OPERE d'arte (v1.0.5). Si fissa una volta, come
+     * [stileNuovoDal] e dopo di lui: le carte pescate prima restano com'erano.
+     */
+    fun opereDal(ctx: Context): LocalDate {
+        stileNuovoDal(ctx) // prima si fissa lo stile di prima, poi questo
+        val p = prefs(ctx)
+        p.getString("opere_dal", null)?.let { s -> runCatching { LocalDate.parse(s) }.getOrNull()?.let { return it } }
+        val dal = scoperte(ctx).maxOrNull()?.plusDays(1) ?: LocalDate.now(Luogo.ZONA)
+        p.edit().putString("opere_dal", dal.toString()).apply()
+        return dal
+    }
+
+    fun stile(ctx: Context, giorno: LocalDate): Stile = when {
+        giorno.isBefore(stileNuovoDal(ctx)) -> Stile.CLASSICO
+        giorno.isBefore(opereDal(ctx)) -> Stile.TAROCCHI
+        else -> Stile.OPERA
+    }
+
+    /** L'opera di una carta scoperta: SALVATA, così resta quella per sempre. */
+    fun operaDi(ctx: Context, giorno: LocalDate): String? = prefs(ctx).getString("opera_$giorno", null)
+
+    fun salvaOpera(ctx: Context, giorno: LocalDate, id: String) {
+        prefs(ctx).edit().putString("opera_$giorno", id).apply()
+    }
+
+    /** L'opera di un giorno: quella salvata, o la si sceglie e (se scoperta) la si salva. */
+    fun opera(ctx: Context, giorno: LocalDate, periodo: Periodo): Opera {
+        operaDi(ctx, giorno)?.let { id -> Opere.perId(id)?.let { return it } }
+        val o = Opere.di(giorno, periodo)
+        if (giorno in scoperte(ctx)) salvaOpera(ctx, giorno, o.id)
+        return o
+    }
 
     fun temperatureDi(ctx: Context, giorno: LocalDate): Temperature? =
         prefs(ctx).getString("carta_$giorno", null)?.let { runCatching { Temperature.da(JSONObject(it)) }.getOrNull() }
