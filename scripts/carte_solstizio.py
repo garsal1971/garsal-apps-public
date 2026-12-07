@@ -32,11 +32,21 @@ OPERE = {
     "mucha_iris": ("fiori_iris.jpg", dict(fy=0.25)),
     # Art Institute of Chicago (CC0): «Le stagioni» (1896), quattro pannelli
     # affiancati — inverno, primavera, estate, autunno — e «Zodiaco» (1896)
-    "mucha_inverno": ("stagioni.jpg", dict(pannello=(0.020, 0.247), fy=0.15)),
+    "mucha_inverno": ("winter97.jpg", dict(fy=0.2)),  # Wikimedia, alta risoluzione
     "mucha_primavera": ("stagioni.jpg", dict(pannello=(0.263, 0.493), fy=0.15)),
     "mucha_estate": ("stagioni.jpg", dict(pannello=(0.515, 0.743), fy=0.15)),
-    "mucha_autunno": ("stagioni.jpg", dict(pannello=(0.760, 0.988), fy=0.15)),
+    "mucha_autunno": ("autumn97.jpg", dict(fy=0.15)),  # Wikimedia, risoluzione migliore
     "mucha_zodiaco": ("zodiaco.jpg", dict(fy=0.2)),
+    # Wikimedia Commons: autunno e inverno
+    "mucha_autunno1897": ("automne96.jpg", dict(fy=0.2)),
+    "mucha_inverno1897": ("hiver96.jpg", dict(fy=0.25)),
+    "mucha_luna": ("luna.jpg", dict(fy=0.2)),
+    "mucha_stella_polare": ("stella_polare.jpg", dict(fy=0.25)),
+    "mucha_stella_mattino": ("stella_mattino.jpg", dict(fy=0.25)),
+    "mucha_erica": ("erica.jpg", dict(fy=0.15)),
+    "mucha_rubino": ("rubino.jpg", dict(fy=0.2)),
+    "mucha_topazio": ("topazio.jpg", dict(fy=0.2)),
+    "mucha_ametista": ("ametista.jpg", dict(fy=0.2)),
     # Library of Congress (pubblico dominio): manifesti
     "mucha_job": ("job.jpg", dict(fy=0.35)),
     "mucha_cerny": ("cerny.jpg", dict(fy=0.0, fx=0.65, zoom=1.45)),
