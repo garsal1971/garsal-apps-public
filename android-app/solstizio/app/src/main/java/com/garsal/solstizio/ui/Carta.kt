@@ -121,6 +121,9 @@ fun DialogoCarta(
         Column(
             Modifier
                 .fillMaxSize()
+                // Sfondo pieno: senza, sotto la carta trasparisce la home e si
+                // sovrappone alle scritte fuori dalla carta.
+                .background(Color(0xF7020617))
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onChiudi)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
