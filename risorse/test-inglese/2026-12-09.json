@@ -1,0 +1,227 @@
+{
+  "id": "2026-12-09",
+  "livello": "B1",
+  "grammatica": [
+    {
+      "q": "I ___ here since 2015, and I still love this city.",
+      "opts": [
+        "live",
+        "am living",
+        "have lived",
+        "was living"
+      ],
+      "ok": 2
+    },
+    {
+      "q": "If I ___ more free time, I would learn to play the piano.",
+      "opts": [
+        "had",
+        "have",
+        "will have",
+        "would have"
+      ],
+      "ok": 0
+    },
+    {
+      "q": "She asked me where I ___.",
+      "opts": [
+        "do work",
+        "worked",
+        "am work",
+        "did work"
+      ],
+      "ok": 1
+    },
+    {
+      "q": "We ran out of milk, so I went to the shop ___ some.",
+      "opts": [
+        "for buy",
+        "for buying",
+        "to buy",
+        "buying"
+      ],
+      "ok": 2
+    },
+    {
+      "q": "This is the ___ film I have ever seen.",
+      "opts": [
+        "more boring",
+        "most boring",
+        "boringest",
+        "boring"
+      ],
+      "ok": 1
+    },
+    {
+      "q": "By the time we arrived, the train ___.",
+      "opts": [
+        "has left",
+        "leaves",
+        "was leaving",
+        "had left"
+      ],
+      "ok": 3
+    },
+    {
+      "q": "You ___ wear a suit; the dinner is informal.",
+      "opts": [
+        "mustn't",
+        "don't have to",
+        "can't",
+        "shouldn't to"
+      ],
+      "ok": 1
+    },
+    {
+      "q": "The museum ___ by thousands of tourists every summer.",
+      "opts": [
+        "is visited",
+        "visits",
+        "is visiting",
+        "has visit"
+      ],
+      "ok": 0
+    },
+    {
+      "q": "I'm not used to ___ up so early.",
+      "opts": [
+        "get",
+        "got",
+        "getting",
+        "gets"
+      ],
+      "ok": 2
+    },
+    {
+      "q": "___ it was cold, we went for a walk by the river.",
+      "opts": [
+        "Despite",
+        "However",
+        "Because",
+        "Although"
+      ],
+      "ok": 3
+    }
+  ],
+  "lettura": {
+    "titolo": "The Neighbourhood Repair Café",
+    "testo": "Every second Saturday, the community hall on Elm Street turns into a Repair Café. People bring broken lamps, torn jackets, old radios and bicycles with flat tyres, and volunteers try to fix them for free while everyone drinks tea and chats.\n\nThe idea came from Tom, a retired electrician who was tired of seeing perfectly good things thrown away. \"Half of what people put in the bin only needs a new fuse or a few stitches,\" he says. In the first month, only six people came, and most of them were his friends. But a local newspaper wrote a short article, and by the spring there was a queue outside the door before it opened.\n\nThe rules are simple. Visitors must stay with their object while it is being repaired, because the aim is not just to fix things but to show people how to do it themselves. \"If you watch me change a plug once, you won't need me next time,\" Tom explains. Nothing is guaranteed, and about one object in four cannot be saved.\n\nFor many visitors, the conversations are as important as the repairs. Margaret, who is eighty-two, comes every time, even when nothing in her house is broken. She helps at the sewing table and says it is the best part of her month.\n\nThe café is now looking for more volunteers, especially people who understand computers and mobile phones, which are the items that arrive most often and are the most difficult to repair.",
+    "domande": [
+      {
+        "q": "Why did Tom start the Repair Café?",
+        "opts": [
+          "He wanted to sell second-hand items.",
+          "He needed extra money after retiring.",
+          "He disliked seeing useful things thrown away.",
+          "His friends asked him to fix their bicycles."
+        ],
+        "ok": 2
+      },
+      {
+        "q": "What helped the café become popular?",
+        "opts": [
+          "An article in a local newspaper.",
+          "A video on social media.",
+          "A sign outside the community hall.",
+          "Free tea and cakes for visitors."
+        ],
+        "ok": 0
+      },
+      {
+        "q": "Why must visitors stay with their objects?",
+        "opts": [
+          "To pay the volunteers at the end.",
+          "To make sure nothing is stolen.",
+          "To learn how to repair things themselves.",
+          "To answer the volunteers' questions."
+        ],
+        "ok": 2
+      },
+      {
+        "q": "Why does Margaret come every time?",
+        "opts": [
+          "She always has something broken.",
+          "She enjoys helping and meeting people.",
+          "She is Tom's oldest friend.",
+          "She works at the community hall."
+        ],
+        "ok": 1
+      },
+      {
+        "q": "What kind of volunteers does the café need most?",
+        "opts": [
+          "People who can sew clothes.",
+          "Electricians with many years of experience.",
+          "People who can repair bicycles.",
+          "People who understand phones and computers."
+        ],
+        "ok": 3
+      }
+    ]
+  },
+  "ascolto": {
+    "intro": "You will hear an announcement at a railway station.",
+    "testo": "Good afternoon, ladies and gentlemen. This is an announcement for passengers travelling to Edinburgh. The three forty-five service to Edinburgh will now depart from platform nine, not platform six as shown on your ticket. We apologise for this change. Because of engineering work near York, this train is expected to arrive in Edinburgh about twenty-five minutes late. Passengers for Newcastle should travel on this train and change at York, where a bus will take you to the next station. Please note that coach C is closed today because the heating isn't working, so passengers with reservations in coach C may sit anywhere in coach D or coach E. The café on board is open, but it accepts card payments only. If you need help with heavy luggage, please speak to a member of staff in a red jacket near the ticket office. Thank you, and we hope you have a pleasant journey.",
+    "domande": [
+      {
+        "q": "Which platform does the Edinburgh train leave from?",
+        "opts": [
+          "Platform six.",
+          "Platform nine.",
+          "Platform three.",
+          "Platform five."
+        ],
+        "ok": 1
+      },
+      {
+        "q": "Why will the train arrive late?",
+        "opts": [
+          "Because of bad weather.",
+          "Because of a missing driver.",
+          "Because of engineering work.",
+          "Because of a broken train."
+        ],
+        "ok": 2
+      },
+      {
+        "q": "What should passengers for Newcastle do?",
+        "opts": [
+          "Take a taxi from York.",
+          "Wait for the next train.",
+          "Change to a bus at York.",
+          "Stay on until Edinburgh."
+        ],
+        "ok": 2
+      },
+      {
+        "q": "Why is coach C closed?",
+        "opts": [
+          "The heating isn't working.",
+          "The seats are being cleaned.",
+          "It is reserved for a group.",
+          "The doors are broken."
+        ],
+        "ok": 0
+      },
+      {
+        "q": "How can you pay in the café?",
+        "opts": [
+          "Only in cash.",
+          "Cash or card.",
+          "With a voucher.",
+          "Only by card."
+        ],
+        "ok": 3
+      }
+    ]
+  },
+  "scrittura": {
+    "consegna": "You stayed in a small hotel in England for a weekend. Write an email to the hotel manager about your stay (120–150 words).",
+    "punti": [
+      "when you stayed and why you chose this hotel",
+      "one thing you really liked",
+      "one problem you had during your stay",
+      "what you would suggest to improve it"
+    ]
+  }
+}
