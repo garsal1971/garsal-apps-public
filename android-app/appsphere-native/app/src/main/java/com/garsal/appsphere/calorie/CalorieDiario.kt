@@ -100,6 +100,35 @@ internal fun VistaDiario(stato: CalorieState, vm: CalorieViewModel) {
             }
         }
 
+        // 🍽️ Giornata di digiuno — gemella di `renderDigiuno()` nel web. Lo stato
+        // si legge dal piano di `al_conto`: fuori dall'arco della dieta il flag
+        // non conta niente, e lì il riquadro non serve.
+        val delPiano = stato.piano.giorni.firstOrNull { it.giorno == giorno }
+        val oggiIso = java.time.LocalDate.now().toString()
+        if (delPiano != null && giorno <= oggiIso && (delPiano.digiuno || righe.isEmpty())) {
+            item {
+                Riquadro {
+                    val presunte = target.kcal?.let { kcalIt(Math.round(it * 1.1).toDouble()) }
+                    Text(
+                        when {
+                            delPiano.digiuno && righe.isNotEmpty() ->
+                                "🍽️ Segnata come digiuno, ma ha delle righe: nel conto valgono le righe."
+                            delPiano.digiuno -> "🍽️ Giornata di digiuno: nel conto vale 0 kcal."
+                            giorno < oggiIso -> "Giornata non segnata: nel conto vale il 110 % del target" +
+                                (presunte?.let { " ($it kcal)" } ?: "") + ". Se hai digiunato, segnalo."
+                            else -> "Se oggi resta vuota, da domani nel conto varrà il 110 % del target. " +
+                                "Se stai digiunando, segnalo."
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    RigaScorrevole(Arrangement.Start) {
+                        if (delPiano.digiuno) Pillola("Togli il digiuno", Palette.muted) { vm.impostaDigiuno(giorno, false) }
+                        else Pillola("🍽️ Giornata di digiuno", Palette.accent) { vm.impostaDigiuno(giorno, true) }
+                    }
+                }
+            }
+        }
+
         // ⚠️ «Ricopia da ieri» compare **solo se ieri ha davvero qualcosa**, col
         // conteggio sul pulsante: uno che c'è sempre e quasi mai fa qualcosa si
         // smette di guardarlo. Resta offerto anche se oggi ha già delle righe —

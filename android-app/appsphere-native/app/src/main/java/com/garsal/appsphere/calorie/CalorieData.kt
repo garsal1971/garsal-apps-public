@@ -416,6 +416,19 @@ object CalorieRepository {
     }
 
     /**
+     * Marca (o smarca) un giorno come digiuno: `al_imposta_digiuno`, che prima
+     * congela il target. La regola — passato non segnato = 110 % del target,
+     * digiuno = 0 kcal — sta in `al_conto`, gemella del web.
+     */
+    suspend fun impostaDigiuno(giorno: String, digiuno: Boolean) = withContext(Dispatchers.IO) {
+        val r = db.rpc("al_imposta_digiuno", buildJsonObject {
+            put("p_giorno", giorno); put("p_digiuno", digiuno)
+        }).decodeAs<JsonObject>()
+        if (r["ok"]?.toString() == "false") error(r["error"]?.toString()?.trim('"') ?: "non riuscito")
+        Unit
+    }
+
+    /**
      * Ricalcola il target di **un** giorno, su richiesta esplicita
      * (`al_ricalcola_giorno`). Torna il target nuovo, o quello col motivo per
      * cui non si può.

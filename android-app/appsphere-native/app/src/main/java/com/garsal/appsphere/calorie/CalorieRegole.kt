@@ -149,6 +149,10 @@ object CalorieRegole {
         val peso: Double?,
         val pesoPiano: Double?,
         val righe: Int,
+        /** `al_days.digiuno`: senza righe vale 0 kcal. */
+        val digiuno: Boolean = false,
+        /** Giorno passato non segnato e non digiuno: `kcal` è il 110 % del target. */
+        val presunto: Boolean = false,
     )
 
     data class Piano(
@@ -217,6 +221,7 @@ object CalorieRegole {
                         futuro = bool(r["futuro"]), oggi = bool(r["oggi"]),
                         riporto = num(r["riporto"]), peso = num(r["peso"]),
                         pesoPiano = num(r["pesoPiano"]), righe = int(r["righe"]) ?: 0,
+                        digiuno = bool(r["digiuno"]), presunto = bool(r["presunto"]),
                     )
                 }
                 return Conto(

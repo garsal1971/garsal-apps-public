@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.21.0</title>
+  <title>Peso e Calorie v4.22.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -1898,8 +1898,8 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.21.0';
-        var BUILD_TIME  = '2026-11-27T10:00:00Z';
+        var APP_VERSION = 'v4.22.0';
+        var BUILD_TIME  = '2026-12-10T10:00:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -9881,6 +9881,44 @@ function pastoDellOra() {
    VISTA: DIARIO
    ═══════════════════════════════════════════════════════════════ */
 
+/* ── 🍽️ Giornata di digiuno (v4.22.0, `al_days.digiuno`) ─────────────────────
+   ⚠️ Un giorno PASSATO senza righe vale nel conto il 110 % del suo target, a meno che non sia
+   marcato digiuno: allora vale 0. La regola sta in `al_conto` (20261210100000_al_digiuno_110.sql),
+   qui si mostra e si scrive il flag con `al_imposta_digiuno`. Oggi non conta ancora: la giornata
+   non è finita. Un giorno con righe vale le sue righe, digiuno o no. */
+function renderDigiuno(giorno, righe, t) {
+  const oggi = oggiStr();
+  if (giorno > oggi) return '';
+  const digiuno = !!S.days[giorno]?.digiuno;
+  const presunte = t.ok ? Math.round(t.kcal * 1.1) : null;
+  let testo, bottone;
+  if (digiuno) {
+    testo = righe.length
+      ? '🍽️ Segnata come <strong>digiuno</strong>, ma ha delle righe: nel conto valgono le righe.'
+      : '🍽️ Giornata di <strong>digiuno</strong>: nel conto vale 0 kcal.';
+    bottone = '<button class="btn btn-outline btn-sm" data-action="digiuno" data-day="' + giorno + '" data-v="0">Togli il digiuno</button>';
+  } else {
+    if (righe.length) return '';
+    testo = giorno < oggi
+      ? `Giornata <strong>non segnata</strong>: nel conto vale il 110 % del target${presunte != null ? ' (' + fmtKcal(presunte) + ' kcal)' : ''}. Se hai digiunato, segnalo.`
+      : 'Se oggi resta vuota, da domani nel conto varrà il 110 % del target. Se stai digiunando, segnalo.';
+    bottone = '<button class="btn btn-outline btn-sm" data-action="digiuno" data-day="' + giorno + '" data-v="1">🍽️ Giornata di digiuno</button>';
+  }
+  return `<div class="note-box ${digiuno ? '' : 'is-warn'} mt-12"><div>${testo}</div><div class="mt-8">${bottone}</div></div>`;
+}
+
+async function impostaDigiuno(giorno, valore) {
+  try {
+    const r = await sbRpc('al_imposta_digiuno', { p_giorno: giorno, p_digiuno: valore });
+    if (r && r.ok === false) throw new Error(r.error || 'non riuscito');
+    return true;
+  } catch (err) {
+    console.error('al_imposta_digiuno:', err);
+    showToast('Errore: ' + (err.message || err));
+    return false;
+  }
+}
+
 function renderDiario() {
   const giorno = S.day;
   const oggi = oggiStr();
@@ -9941,6 +9979,7 @@ function renderDiario() {
     </div>
     ${renderSpiegazioneTarget(t, giorno)}
   </div>`;
+  h += renderDigiuno(giorno, righe, t);
 
   // ── I pasti ──
   /* ⚠️ «Ricopia da ieri» compare solo se ieri ha davvero qualcosa: un pulsante che c'è sempre e
@@ -10242,9 +10281,9 @@ function renderDashboard() {
   h += '</div>';
 
   // ── 4. Come sta andando (quel che era 📈 Andamento) ──
-  // Il saldo somma gli scarti sui soli giorni SEGNATI: contarci i giorni non segnati come se
-  // fossero a zero calorie darebbe un deficit enorme e falso — un giorno non segnato non è un
-  // giorno di digiuno. Per la stessa ragione i giorni futuri restano fuori da tutti e quattro.
+  // ⚠️ Dalla v4.22.0 un giorno passato non segnato vale il 110 % del target (`presunto`) e uno
+  // di digiuno 0 kcal: lo decide `al_conto`, quindi `kcal` di quelle righe è già il valore del
+  // conto ed entra in media, «dentro il target» e saldo. I giorni futuri restano fuori.
   const passati = gg.filter(g => !g.futuro);
   const segnati = passati.filter(g => g.kcal != null);
   const conTarget = segnati.filter(g => g.target != null);
@@ -10256,7 +10295,7 @@ function renderDashboard() {
   <div class="kpi-grid">
     <div class="kpi-card"><div class="kpi-label">Media al giorno</div>
       <div class="kpi-value">${fmtKcal(media)}</div>
-      <div class="kpi-note">kcal · su ${segnati.length} ${segnati.length === 1 ? 'giorno segnato' : 'giorni segnati'}</div></div>
+      <div class="kpi-note">kcal · su ${segnati.length} ${segnati.length === 1 ? 'giorno' : 'giorni'}${segnati.some(g => g.presunto) ? ' · ' + segnati.filter(g => g.presunto).length + ' non segnati al 110 %' : ''}</div></div>
     <div class="kpi-card"><div class="kpi-label">Dentro il target</div>
       <div class="kpi-value">${conTarget.length ? dentro + '/' + conTarget.length : '—'}</div>
       <div class="kpi-note">${conTarget.length ? Math.round(dentro / conTarget.length * 100) + '%' : ''}</div></div>
@@ -10272,7 +10311,7 @@ function renderDashboard() {
     <div class="card-title">Calorie al giorno</div>
     <div class="chart-wrap"><canvas id="ch-kcal"></canvas></div>
     <div class="text-xs text-muted mt-8">Le colonne sono le calorie segnate, la linea il target di quel giorno.
-      Un giorno senza colonna è un giorno non segnato, non un giorno a zero. Da domani in poi la linea è
+      Un giorno passato non segnato vale il 110 % del target (colonna arancione), un giorno di digiuno 0 kcal. Da domani in poi la linea è
       il target <strong>previsto</strong>: colonne non ce ne sono ancora.</div>
   </div>`;
 
@@ -10301,7 +10340,7 @@ function renderDashboard() {
     const stile = g.oggi ? ' style="background:#f0fdf4"' : g.futuro ? ' class="text-muted"' : '';
     h += `<tr${stile}>
       <td class="nowrap">${g.oggi ? '▶ ' : ''}<button class="cell-link btn-icon" data-action="vai-giorno" data-day="${g.giorno}" style="color:var(--c-primary)">${esc(fmtDataBreve(g.giorno))}</button></td>
-      <td class="text-right mono">${g.kcal == null ? '<span class="text-muted">—</span>' : fmtKcal(g.kcal)}</td>
+      <td class="text-right mono nowrap">${g.kcal == null ? '<span class="text-muted">—</span>' : fmtKcal(g.kcal)}${g.presunto ? ' <span class="text-xs text-muted" title="Giornata non segnata: 110 % del target">110 %</span>' : g.digiuno && !g.righe ? ' <span class="text-xs text-muted">digiuno</span>' : ''}</td>
       <td class="text-right mono ${g.futuro ? '' : 'text-muted'} nowrap">${fmtKcal(g.target)}${
         g.riporto ? ` <span class="text-xs ${g.riporto > 0 ? 'pos' : 'neg'}">(${g.riporto > 0 ? '+' : '−'}${fmtKcal(Math.abs(g.riporto))})</span>` : ''}</td>
       <td class="text-right mono ${g.scarto == null ? '' : g.scarto > 0 ? 'neg' : 'pos'}">${g.scarto == null ? '—' : (g.scarto > 0 ? '+' : '') + fmtKcal(g.scarto)}</td>
@@ -10337,8 +10376,9 @@ function disegnaGrafici(gg) {
           label: 'Mangiate', type: 'bar', data: gg.map(g => g.kcal == null ? null : Math.round(g.kcal)),
           // Verde entro il target, rosso sopra: il colore dice il verdetto senza doverlo cercare
           // confrontando la colonna con la linea.
-          backgroundColor: gg.map(g => (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc262690' : '#16a34a90'),
-          borderColor: gg.map(g => (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc2626' : '#16a34a'),
+          // Arancione: giornata non segnata, contata al 110 % del target.
+          backgroundColor: gg.map(g => g.presunto ? '#f59e0b90' : (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc262690' : '#16a34a90'),
+          borderColor: gg.map(g => g.presunto ? '#f59e0b' : (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc2626' : '#16a34a'),
           borderWidth: 1.5, order: 2,
         },
         {
@@ -11752,6 +11792,13 @@ document.addEventListener('click', async e => {
       // suggerimento, non una garanzia — da tastiera ci si arriva lo stesso.
       const g = piuGiorni(S.day, -1);
       if (g >= primoGiornoDiario()) { S.day = g; render(); }
+    }
+    else if (action === 'digiuno') {
+      btn.disabled = true;
+      const v = btn.dataset.v === '1';
+      if (!await impostaDigiuno(btn.dataset.day, v)) { btn.disabled = false; return; }
+      showToast(v ? '🍽️ Giornata di digiuno: conta 0 kcal' : 'Digiuno tolto');
+      await reload();
     }
     else if (action === 'ricopia-ieri') {
       btn.disabled = true;
