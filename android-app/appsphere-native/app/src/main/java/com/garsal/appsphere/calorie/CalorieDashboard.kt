@@ -85,37 +85,7 @@ internal fun VistaDashboard(stato: CalorieState, onApriGiorno: (String) -> Unit)
             return@LazyColumn
         }
 
-        // ── 1. Le pesate ──
-        item {
-            val peso = CalorieRegole.pesoAl(stato.pesate, oggi)
-            val pesatoOggi = stato.pesate.any { it.giorno == oggi }
-            val pianoOggi = CalorieRegole.pesoPianoAl(obiettivo.traguardi, oggi)
-            val finale = if (obiettivo.traguardi.size >= 2) obiettivo.traguardi.last().peso
-            else obiettivo.pesoFinale
-            val alFinale = if (peso != null && finale != null) peso - finale else null
-
-            Riquadro(titolo = "⚖️ Le pesate") {
-                Valore(
-                    "Peso minimo di oggi", kgIt(peso),
-                    nota = if (peso == null) "mai pesato" else if (pesatoOggi) "kg" else "kg · ultima pesata nota",
-                )
-                Valore(
-                    "Peso che il piano chiede oggi", kgIt(pianoOggi),
-                    nota = if (pianoOggi == null) "servono due traguardi" else "kg",
-                )
-                Valore(
-                    "Mancano al peso finale",
-                    alFinale?.let { kgIt(abs(it)) } ?: "—",
-                    nota = when {
-                        alFinale == null -> null
-                        alFinale <= 0 -> "kg · già sotto il finale"
-                        else -> "kg · finale ${kgIt(finale)}"
-                    },
-                    colore = if (alFinale != null && alFinale <= 0) VerdeCalorie else Palette.dark,
-                )
-                Nota("Il peso viene da «Ti pisasti?»: qui si legge e basta, e le pesate si segnano di là.")
-            }
-        }
+        // v1.0.185: la sezione «⚖️ Le pesate» è stata tolta (il peso sta in «Ti pisasti?»).
 
         // ── 2. Le calorie di oggi ──
         item { RiquadroCalorieDiOggi(stato) }

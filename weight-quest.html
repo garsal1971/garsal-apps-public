@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.23.0</title>
+  <title>Peso e Calorie v4.25.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -339,7 +339,6 @@
         }
 
         /* STATS GRID */
-        .cal-titolo { font-size: 12px; font-weight: 700; color: #6B7280; margin: 0 0 6px; }
         .stats-grid {
             display: flex;
             flex-wrap: nowrap;
@@ -1384,8 +1383,6 @@
                             <div class="stat-label" style="color: #FF3366;">Punti oggi 📜</div>
                         </div>
                     </div>
-                    <!-- v4.19.1: le calorie del giorno scelto nel grafo (scudettiCalorie) -->
-                    <div id="calorieBox"></div>
 
                     <!-- Gestione Obiettivo Corrente -->
                     <div class="wq-card">
@@ -1898,8 +1895,8 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.23.0';
-        var BUILD_TIME  = '2026-12-10T20:00:00Z';
+        var APP_VERSION = 'v4.25.0';
+        var BUILD_TIME  = '2026-12-10T23:00:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -5933,51 +5930,8 @@
                      interp: isInterpolata(riga),
                      conta: conta, target: target, valore: valore, nasc: nasc, stato: stato };
         }
-        /* Le calorie di quel giorno, lette dalla metà «calorie» e non ricalcolate qui: il conto
-           vive in calcolaTarget / targetTrattoAl, e una seconda formula sarebbero due target
-           diversi per lo stesso giorno.
-
-           Una riga sola (v4.14.0; fino alla v4.13 c'erano anche Fabbisogno e Kcal da piano):
-           Kcal con andamento = il target del tratto più il recupero dello scarto fra peso vero
-           e peso di piano — il numero del 📓 Diario. Su un giorno passato o su oggi, se il
-           target è già congelato in al_days, vince quello: è il senso del congelamento.
-           ⚠️ Sulla prossima pesata il peso non si conosce: pesoAl ripiega sull'ultimo noto, ed
-           è la stessa scelta della riga «Minimo» sopra.
-           ⚠️ Finché la metà «calorie» non ha caricato i suoi dati (S.pronto) non si scrive
-           niente: avviaCalorie ridisegna le schede appena arrivano. E niente numeri se
-           l'obiettivo che si guarda non è quello attivo del diario. */
-        function scudettiCalorie(day, tipo, oggi) {
-            try {
-                if (typeof S === 'undefined' || !S.pronto || !S.objective) return '';
-                var obj = userData.currentObjective;
-                if (!obj || String(S.objective.id) !== String(obj.id)) return '';
-                var titolo = '<div class="cal-titolo">🔥 Calorie ' + (day === oggi ? 'di oggi'
-                           : 'del ' + day.slice(8, 10) + '/' + day.slice(5, 7)) + '</div>';
-                var t = tipo === 'dopo' ? calcolaTarget(day) : targetDelGiorno(day);
-                if (!t || !t.ok) {
-                    var perche = t && t.motivo === 'profilo' ? 'mancano data di nascita, altezza o sesso nel profilo'
-                               : t && t.motivo === 'peso' ? 'nessun peso registrato' : 'dati non disponibili';
-                    return titolo + '<div class="pc-note">Calorie: ' + perche + '.</div>';
-                }
-                var piano = targetTrattoAl(day);
-                function box(val, etichetta, col) {
-                    return '<div class="stat-box" style="border: 3px solid ' + col + ';">'
-                         + '<div class="stat-value" style="color:' + col + '">' + (val == null ? '–' : fmtKcal(val)) + '</div>'
-                         + '<div class="stat-label" style="color:' + col + '">' + etichetta + '</div></div>';
-                }
-                return titolo + '<div class="stats-grid">'
-                     + box(t.tdee, 'Fabbisogno', '#1F2937')
-                     + box(piano, 'Kcal da piano', '#0081C8')
-                     + box(t.kcal, 'Kcal con andamento', '#6C5CE7')
-                     + '</div>'
-                     + (t.congelato ? '<div class="pc-note">Target già fissato nel diario per quel giorno.</div>'
-                        : tipo === 'dopo' ? '<div class="pc-note">Con l\'ultimo peso noto.</div>' : '');
-            } catch (e) {
-                console.warn('Calorie sotto il grafo:', e);
-                return '';
-            }
-        }
-
+        /* v4.24.0: le calorie del giorno (scudettiCalorie) non stanno più sotto il grafo:
+           si leggono nel 📓 Diario e nella 📊 Dashboard. */
         function renderPesate(data, obj, tieniScorrimento) {
             var box = document.getElementById('pesateBox');
             if (!box) return;
@@ -6025,8 +5979,6 @@
             });
             html += '</div></div>';
             box.innerHTML = html;
-            var cb = document.getElementById('calorieBox');
-            if (cb) cb.innerHTML = selNodo ? scudettiCalorie(selNodo.day, selNodo.day > oggi ? 'dopo' : 'oggi', oggi) : '';
             var sc = box.querySelector('.grafo-scorri');
             if (tieniScorrimento && scorriPrima != null) { sc.scrollLeft = scorriPrima; return; }
             var el = box.querySelector('.grafo-nodo[data-day="' + sel + '"]');
@@ -10221,31 +10173,7 @@ function renderDashboard() {
     return;
   }
 
-  // ── 1. Le pesate ──
-  const peso = pesoAl(oggi);
-  const pesatoOggi = S.weights.some(w => w.date === oggi && num(w.weight) != null);
-  const pianoOggi = pesoPianoAl(oggi);
-  const finale = S.milestones.length >= 2 ? +S.milestones[S.milestones.length - 1].weight : num(ob.end_weight);
-  const alFinale = (peso != null && finale != null) ? peso - finale : null;
-
-  h += `<div class="card-title mt-16">⚖️ Le pesate</div>
-  <div class="kpi-grid">
-    <div class="kpi-card">
-      <div class="kpi-label">Peso minimo di oggi</div>
-      <div class="kpi-value">${peso == null ? '—' : fmtKg(peso)}</div>
-      <div class="kpi-note">${peso == null ? 'mai pesato' : pesatoOggi ? 'kg' : 'kg · ultima pesata nota'}</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Peso che il piano chiede oggi</div>
-      <div class="kpi-value">${pianoOggi == null ? '—' : fmtKg(pianoOggi)}</div>
-      <div class="kpi-note">${pianoOggi == null ? 'servono due traguardi' : 'kg'}</div>
-    </div>
-    <div class="kpi-card">
-      <div class="kpi-label">Mancano al peso finale</div>
-      <div class="kpi-value ${alFinale == null ? '' : alFinale <= 0 ? 'pos' : ''}">${alFinale == null ? '—' : fmtKg(Math.abs(alFinale))}</div>
-      <div class="kpi-note">${alFinale == null ? '—' : alFinale <= 0 ? 'kg · già sotto il finale' : 'kg · finale ' + fmtKg(finale)}</div>
-    </div>
-  </div>`;
+  // v4.25.0: la sezione «⚖️ Le pesate» è stata tolta (il peso sta nella vista ⚖️ Peso).
 
   // ── 2. Le calorie di oggi ──
   const t = targetDelGiorno(oggi);
@@ -10318,15 +10246,6 @@ function renderDashboard() {
       coerente dopo di lui, e non entra nei conti. Da domani in poi la linea è
       il target <strong>previsto</strong>: colonne non ce ne sono ancora.</div>
   </div>`;
-
-  if (gg.some(g => g.peso != null)) {
-    h += `<div class="card">
-      <div class="card-title">Peso e curva del piano</div>
-      <div class="chart-wrap"><canvas id="ch-peso"></canvas></div>
-      <div class="text-xs text-muted mt-8">Il peso viene da «Ti pisasti?» — qui si legge e basta.
-        La curva del piano arriva fino alla fine, il peso si ferma all'ultima pesata.</div>
-    </div>`;
-  }
 
   // ── 5. Giorno per giorno, dal primo all'ultimo della dieta ──
   h += `<div class="card"><div class="card-title">Giorno per giorno</div>`;
@@ -10404,28 +10323,7 @@ function disegnaGrafici(gg) {
       scales: { y: { beginAtZero: true, ticks: { callback: v => v.toLocaleString('it-IT') } } },
     },
   });
-
-  if (!gg.some(g => g.peso != null)) return;
-  drawChart('ch-peso', {
-    type: 'line',
-    data: {
-      labels: etichette,
-      datasets: [
-        { label: 'Peso', data: gg.map(g => g.peso), borderColor: '#16a34a', backgroundColor: '#16a34a20',
-          borderWidth: 2.5, pointRadius: 2, tension: .25, spanGaps: true, fill: true },
-        { label: 'Piano', data: gg.map(g => g.pesoPiano), borderColor: '#64756b', borderWidth: 2,
-          borderDash: [5, 4], pointRadius: 0, tension: .1, spanGaps: true },
-      ],
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: {
-        legend: { position: 'bottom', labels: { font: { family: "'DM Sans'", size: 11 }, boxWidth: 11 } },
-        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtKg(c.parsed.y)} kg` } },
-      },
-      scales: { y: { ticks: { callback: v => fmtKg(v) } } },
-    },
-  });
+  // v4.25.0: il grafico «Peso e curva del piano» è stato tolto.
 }
 
 /* ═══════════════════════════════════════════════════════════════
