@@ -1,27 +1,29 @@
 // ============================================================
-// lotto-rialzi v1.0.0 — avviso quando un titolo del «lotto da vendere» sale
+// lotto-rialzi v1.1.0 — avviso quando un titolo del «lotto da vendere» sale
 //
 // Chi la chiama: il solo job pg_cron 'lotto-rialzi' (service role), ogni 30 minuti nei giorni
 // feriali. Qualunque altro chiamante riceve 401.
 //
 // Cosa fa:
-//   1. legge cm_settings.lotto_rialzi = {"tickers": ["…"], "soglia": 2} — ⚠️ la lista dei titoli
+//   1. legge cm_settings.lotto_rialzi = {"tickers": ["…"], "soglia": 2, "passo": 0.5} — ⚠️ la lista dei titoli
 //      sta nel database e NON qui: la repo è pubblica;
 //   2. per ogni titolo legge da Yahoo (chart API) prezzo attuale e chiusura del giorno prima;
 //   3. ⚠️ lavora solo a mercato aperto: lo dice Yahoo (currentTradingPeriod.regular), quindi
 //      ora legale e festività USA si gestiscono da sé, senza un calendario scritto qui;
-//   4. un titolo a +soglia% o più sulla chiusura di ieri si segnala UNA volta al giorno:
-//      i già segnalati stanno in cm_settings.lotto_rialzi_stato = {"giorno": "AAAA-MM-GG",
-//      "avvisati": {"TICKER": pct}} (giorno di New York);
+//   4. un titolo a +soglia% o più sulla chiusura di ieri si segnala la prima volta, e di nuovo
+//      ogni volta che sale di altri `passo` punti (di partenza 0,5) sull'ULTIMO avviso:
+//      +2,0 → +2,5 → +3,0. Gli ultimi avvisi stanno in cm_settings.lotto_rialzi_stato =
+//      {"giorno": "AAAA-MM-GG", "avvisati": {"TICKER": pct}} (giorno di New York);
 //   5. la notifica va su Telegram e sul telefono come righe di cm_notification_queue (app
 //      'spese', regola SPENTA che serve solo come rule_id, come sal-sync), poi send-notifications.
 // ============================================================
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const ENTITA = '5a100000-0000-4000-8000-000000000010';   // «gli avvisi del lotto da vendere»
 const SOGLIA_DEFAULT = 2;
+const PASSO_DEFAULT = 0.5;   // punti % in più sull'ultimo avviso per avvisare di nuovo
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 
@@ -64,6 +66,7 @@ Deno.serve(async (req) => {
     const cfg = await leggi('lotto_rialzi');
     const tickers: string[] = Array.isArray(cfg?.tickers) ? cfg.tickers : [];
     const soglia = Number(cfg?.soglia) > 0 ? Number(cfg.soglia) : SOGLIA_DEFAULT;
+    const passo = Number(cfg?.passo) > 0 ? Number(cfg.passo) : PASSO_DEFAULT;
     if (!tickers.length) return json({ ok: true, version: VERSION, nota: 'nessun titolo in cm_settings.lotto_rialzi' });
 
     const quote: Quota[] = [];
@@ -76,25 +79,29 @@ Deno.serve(async (req) => {
     const giorno = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     const stato = await leggi('lotto_rialzi_stato');
     const avvisati: Record<string, number> = stato?.giorno === giorno ? (stato.avvisati || {}) : {};
-    const nuovi = quote.filter((q) => q.aperto && q.pct >= soglia && !(q.ticker in avvisati));
+    // Si confronta a un decimale, come lo dice il messaggio: +2,49 non è ancora +2,5.
+    const p1 = (x: number) => Math.round(x * 10) / 10;
+    const nuovi = quote.filter((q) => q.aperto && p1(q.pct) >= soglia &&
+      (!(q.ticker in avvisati) || p1(q.pct) >= p1(avvisati[q.ticker] + passo)));
 
     if (nuovi.length) {
       const titolo = `📈 Rialzo: ${nuovi.map((q) => `${q.ticker} +${fmt(q.pct, 1)}%`).join(', ')}`;
       const corpo = [
-        ...nuovi.map((q) => `${q.ticker}: ${fmt(q.prezzo)} ${q.valuta} (+${fmt(q.pct, 1)}% su ieri)`),
+        ...nuovi.map((q) => `${q.ticker}: ${fmt(q.prezzo)} ${q.valuta} (+${fmt(q.pct, 1)}% su ieri` +
+          (q.ticker in avvisati ? `, era +${fmt(avvisati[q.ticker], 1)}% all'avviso prima)` : ')')),
         '',
         'Gli altri: ' + quote.filter((q) => !nuovi.includes(q)).map((q) => `${q.ticker} ${q.pct >= 0 ? '+' : ''}${fmt(q.pct, 1)}%`).join(', '),
       ].join('\n');
       const { data: uid } = await sb.rpc('garsal_user_id');
       if (!uid) throw new Error('utente non trovato');
       await notifica(sb, uid as string, titolo, corpo);
-      for (const q of nuovi) avvisati[q.ticker] = Math.round(q.pct * 10) / 10;
+      for (const q of nuovi) avvisati[q.ticker] = p1(q.pct);
       await sb.from('cm_settings').upsert({ key: 'lotto_rialzi_stato', value: JSON.stringify({ giorno, avvisati }) }, { onConflict: 'key' });
       await fetch(`${url}/functions/v1/send-notifications`, {
         method: 'POST', headers: { Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' }, body: '{}',
       }).catch(() => {});
     }
-    const esito = { ok: true, version: VERSION, giorno, soglia, avvisati_ora: nuovi.map((q) => q.ticker),
+    const esito = { ok: true, version: VERSION, giorno, soglia, passo, avvisati_ora: nuovi.map((q) => q.ticker),
       quote: quote.map((q) => ({ t: q.ticker, p: q.prezzo, pct: Math.round(q.pct * 100) / 100 })), errori };
     console.log('[lotto-rialzi]', JSON.stringify(esito));
     return json(esito);
