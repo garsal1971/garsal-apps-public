@@ -2,8 +2,8 @@
   "app": "AppSfera Web",
   "version": "1.2.14",
   "versionCode": 57,
-  "builtAt": "2026-12-07T14:53:47Z",
-  "commit": "2f1d925440ee5ab6121a1eeb86775e449fe6d772",
+  "builtAt": "2026-12-10T20:00:08Z",
+  "commit": "8895ad9284c8e624fec82a6536ee57fbb2e53654",
   "bytes": 57473571,
-  "sha256": "c54f60da1b7dbea90315aba9cc4e5e9166b4e08f4c028775157b94f018ba2cd3"
+  "sha256": "be0d85feb765cd1d3b3f18d7a864dc6dde40067c383b27d2380110421f559503"
 }
