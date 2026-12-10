@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.25.0</title>
+  <title>Peso e Calorie v4.25.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -130,6 +130,8 @@
     .kpi-note { font-size: .72rem; color: var(--c-muted); text-align: right; margin-top: 2px; }
     .card { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius); padding: 18px 22px; box-shadow: var(--shadow-sm); margin-bottom: 14px; }
     .card-title { font-size: .96rem; font-weight: 600; margin-bottom: 14px; }
+    .info-btn { background: none; border: 0; padding: 2px 6px; margin-left: 4px; font-size: 1em; cursor: pointer; line-height: 1; vertical-align: middle; }
+    .info-nota { margin-bottom: 14px; }
     .card-header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
     .card-header-row .card-title { margin-bottom: 0; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
@@ -1895,8 +1897,8 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.25.0';
-        var BUILD_TIME  = '2026-12-10T23:00:00Z';
+        var APP_VERSION = 'v4.25.1';
+        var BUILD_TIME  = '2026-12-10T23:30:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -9468,13 +9470,44 @@ function tabellaTratti(tratti) {
       <td class="text-right mono text-muted nowrap">${fmtKcal(t.tdee)}</td>
     </tr>`;
   });
-  return h + `</tbody></table></div>
-    <div class="note-box mt-12">Ogni tratto è calcolato sul <strong>peso medio che il piano prevede lì</strong>,
+  return h + `</tbody></table></div>`;
+}
+
+/* Un titolo di riquadro con la ℹ️ accanto: la spiegazione sta sotto il titolo, nascosta, e la
+   ℹ️ la apre e la chiude (`apriInfo`). Un tocco altrove la richiude. */
+function titoloInfo(testo, classe, nota) {
+  return `<div class="card-title info-titolo ${classe || ''}">${esc(testo)}
+    <button type="button" class="info-btn" aria-expanded="false" aria-label="Spiegazione"
+      onclick="apriInfo(this, event)">ℹ️</button></div>${nota}`;
+}
+function apriInfo(btn, ev) {
+  ev.stopPropagation();
+  const nota = btn.parentElement.nextElementSibling;
+  if (!nota) return;
+  const apri = nota.hidden;
+  chiudiInfo();
+  nota.hidden = !apri;
+  btn.setAttribute('aria-expanded', apri ? 'true' : 'false');
+}
+function chiudiInfo(tranne) {
+  document.querySelectorAll('.info-nota:not([hidden])').forEach(n => {
+    if (tranne && n.contains(tranne)) return;
+    n.hidden = true;
+    const b = n.previousElementSibling?.querySelector('.info-btn');
+    if (b) b.setAttribute('aria-expanded', 'false');
+  });
+}
+document.addEventListener('click', e => chiudiInfo(e.target));
+
+/* La spiegazione dei tratti si apre dalla ℹ️ accanto al titolo (`titoloInfo`): sempre a schermo
+   occupava mezzo riquadro per dire una cosa che si legge una volta. */
+function titoloTratti(testo, classe) {
+  return titoloInfo(testo, classe, `<div class="note-box info-nota" hidden>Ogni tratto è calcolato sul <strong>peso medio che il piano prevede lì</strong>,
       non su quello di oggi: il metabolismo basale cala col peso, quindi a parità di ritmo l'ultimo tratto
       chiede meno calorie del primo, e usare il peso di oggi darebbe numeri troppo alti verso la fine.
       Sono i valori <strong>se stai sul piano</strong>: il recupero dello scarto non c'è —
       nei tratti futuri sarebbe un'invenzione, perché lo scarto di domani non si conosce.
-      Il conto di oggi per intero, recupero compreso, è nel riquadro del 📓 Diario.</div>`;
+      Il conto di oggi per intero, recupero compreso, è nel riquadro del 📓 Diario.</div>`);
 }
 
 // I tratti del piano, «se stai sul piano»: li calcola `al_tratti` nel database.
@@ -10202,7 +10235,8 @@ function renderDashboard() {
 
   // ── 3. I tratti del piano ──
   const tratti = stimaTratti();
-  h += '<div class="card"><div class="card-title">📐 Le calorie per tratto di dieta</div>';
+  h += '<div class="card">' + (tratti.length ? titoloTratti('📐 Le calorie per tratto di dieta')
+    : '<div class="card-title">📐 Le calorie per tratto di dieta</div>');
   h += tratti.length ? tabellaTratti(tratti)
     : `<div class="note-box is-warn">Il piano ha meno di due traguardi, quindi non ci sono tratti: il deficit
        è la media fino alla fine. Aggiungendo traguardi in «Ti pisasti?» ogni periodo avrà il suo target.</div>`;
@@ -10248,7 +10282,17 @@ function renderDashboard() {
   </div>`;
 
   // ── 5. Giorno per giorno, dal primo all'ultimo della dieta ──
-  h += `<div class="card"><div class="card-title">Giorno per giorno</div>`;
+  h += `<div class="card">` + titoloInfo('Giorno per giorno', '', `<div class="note-box info-nota" hidden>Dal primo all'ultimo giorno del piano. Per i giorni <strong>futuri</strong> il
+      target parte da quello del tratto e si porta dietro lo scarto del giorno prima: sforato ieri, oggi ce n'è
+      di meno; rimasto sotto, ce n'è di più — è il numero fra parentesi.
+      ${piano.restanti ? `Il saldo di <strong>${(saldo > 0 ? '+' : '−') + fmtKcal(Math.abs(saldo))} kcal</strong>
+      è spalmato sui <strong>${piano.restanti} giorni</strong> che restano: ${(piano.alGiorno > 0 ? '−' : '+') + fmtKcal(Math.abs(piano.alGiorno))} kcal
+      al giorno, uguale per tutti.` : ''}
+      Spalmarlo è meglio che scaricarlo tutto sul giorno dopo: uno sforo di 900 kcal renderebbe il giorno
+      seguente impraticabile, e un target che non si può seguire non lo si segue.
+      ⚠️ Da <strong>oggi</strong>, che è ancora da finire, entra solo lo <strong>sforo</strong>: quello è
+      già successo e non si disfa. Quel che non hai ancora segnato non è un risparmio, è solo un diario a
+      metà — contarlo regalerebbe calorie che nessuno si è guadagnato.</div>`);
   if (arco.tagliato) {
     h += `<div class="note-box is-warn">La dieta comincia il ${esc(fmtDataBreve(arco.primoVero))}, ma qui si parte
       dal ${esc(fmtDataBreve(arco.primo))}: più indietro le righe del diario non vengono caricate, e mostrarle
@@ -10271,17 +10315,7 @@ function renderDashboard() {
     </tr>`;
   });
   h += `</tbody></table></div>
-    <div class="note-box mt-12">Dal primo all'ultimo giorno del piano. Per i giorni <strong>futuri</strong> il
-      target parte da quello del tratto e si porta dietro lo scarto del giorno prima: sforato ieri, oggi ce n'è
-      di meno; rimasto sotto, ce n'è di più — è il numero fra parentesi.
-      ${piano.restanti ? `Il saldo di <strong>${(saldo > 0 ? '+' : '−') + fmtKcal(Math.abs(saldo))} kcal</strong>
-      è spalmato sui <strong>${piano.restanti} giorni</strong> che restano: ${(piano.alGiorno > 0 ? '−' : '+') + fmtKcal(Math.abs(piano.alGiorno))} kcal
-      al giorno, uguale per tutti.` : ''}
-      Spalmarlo è meglio che scaricarlo tutto sul giorno dopo: uno sforo di 900 kcal renderebbe il giorno
-      seguente impraticabile, e un target che non si può seguire non lo si segue.
-      ⚠️ Da <strong>oggi</strong>, che è ancora da finire, entra solo lo <strong>sforo</strong>: quello è
-      già successo e non si disfa. Quel che non hai ancora segnato non è un risparmio, è solo un diario a
-      metà — contarlo regalerebbe calorie che nessuno si è guadagnato.</div>
+
   </div>`;
 
   setHtml('view-dashboard', h);
@@ -10823,7 +10857,7 @@ function renderImpostazioni() {
          deficit e consumo sono la spiegazione e possono uscire dal bordo. Per la stessa ragione
          kg e giorni non hanno una colonna loro: si ricavano dalle due che li contengono già, e
          stanno lì sotto in piccolo. */
-      h += '<div class="card-title mt-16">I tratti del piano</div>' + tabellaTratti(tratti);
+      h += titoloTratti('I tratti del piano', 'mt-16') + tabellaTratti(tratti);
     } else if (ob) {
       h += `<div class="note-box is-warn mt-12">Il piano ha meno di due traguardi, quindi non ci sono tratti:
         il deficit è la media fino alla fine. Aggiungendo traguardi in «Ti pisasti?» ogni periodo avrà il suo target.</div>`;
