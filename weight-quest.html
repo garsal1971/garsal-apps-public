@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.22.0</title>
+  <title>Peso e Calorie v4.23.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -1898,8 +1898,8 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.22.0';
-        var BUILD_TIME  = '2026-12-10T10:00:00Z';
+        var APP_VERSION = 'v4.23.0';
+        var BUILD_TIME  = '2026-12-10T20:00:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -10285,7 +10285,9 @@ function renderDashboard() {
   // di digiuno 0 kcal: lo decide `al_conto`, quindi `kcal` di quelle righe è già il valore del
   // conto ed entra in media, «dentro il target» e saldo. I giorni futuri restano fuori.
   const passati = gg.filter(g => !g.futuro);
-  const segnati = passati.filter(g => g.kcal != null);
+  // ⚠️ I giorni incoerenti (target ≤ 0) sono sterilizzati da `al_conto`: la loro colonna grigia
+  // è solo disegno e non entra in nessun conto.
+  const segnati = passati.filter(g => g.kcal != null && !g.incoerente);
   const conTarget = segnati.filter(g => g.target != null);
   const media = segnati.length ? segnati.reduce((a, g) => a + g.kcal, 0) / segnati.length : null;
   const dentro = conTarget.filter(g => g.kcal <= g.target).length;
@@ -10311,7 +10313,9 @@ function renderDashboard() {
     <div class="card-title">Calorie al giorno</div>
     <div class="chart-wrap"><canvas id="ch-kcal"></canvas></div>
     <div class="text-xs text-muted mt-8">Le colonne sono le calorie segnate, la linea il target di quel giorno.
-      Un giorno passato non segnato vale il 110 % del target (colonna arancione), un giorno di digiuno 0 kcal. Da domani in poi la linea è
+      Un giorno passato non segnato vale il 110 % del target (colonna arancione), un giorno di digiuno 0 kcal.
+      Un giorno <strong>incoerente</strong> (il piano chiedeva un target ≤ 0) è grigio, al target del primo giorno
+      coerente dopo di lui, e non entra nei conti. Da domani in poi la linea è
       il target <strong>previsto</strong>: colonne non ce ne sono ancora.</div>
   </div>`;
 
@@ -10340,7 +10344,7 @@ function renderDashboard() {
     const stile = g.oggi ? ' style="background:#f0fdf4"' : g.futuro ? ' class="text-muted"' : '';
     h += `<tr${stile}>
       <td class="nowrap">${g.oggi ? '▶ ' : ''}<button class="cell-link btn-icon" data-action="vai-giorno" data-day="${g.giorno}" style="color:var(--c-primary)">${esc(fmtDataBreve(g.giorno))}</button></td>
-      <td class="text-right mono nowrap">${g.kcal == null ? '<span class="text-muted">—</span>' : fmtKcal(g.kcal)}${g.presunto ? ' <span class="text-xs text-muted" title="Giornata non segnata: 110 % del target">110 %</span>' : g.digiuno && !g.righe ? ' <span class="text-xs text-muted">digiuno</span>' : ''}</td>
+      <td class="text-right mono nowrap">${g.kcal == null ? '<span class="text-muted">—</span>' : fmtKcal(g.kcal)}${g.incoerente ? ' <span class="text-xs text-muted" title="Target ≤ 0: giorno sterilizzato, fuori dai conti">incoerente</span>' : g.presunto ? ' <span class="text-xs text-muted" title="Giornata non segnata: 110 % del target">110 %</span>' : g.digiuno && !g.righe ? ' <span class="text-xs text-muted">digiuno</span>' : ''}</td>
       <td class="text-right mono ${g.futuro ? '' : 'text-muted'} nowrap">${fmtKcal(g.target)}${
         g.riporto ? ` <span class="text-xs ${g.riporto > 0 ? 'pos' : 'neg'}">(${g.riporto > 0 ? '+' : '−'}${fmtKcal(Math.abs(g.riporto))})</span>` : ''}</td>
       <td class="text-right mono ${g.scarto == null ? '' : g.scarto > 0 ? 'neg' : 'pos'}">${g.scarto == null ? '—' : (g.scarto > 0 ? '+' : '') + fmtKcal(g.scarto)}</td>
@@ -10377,8 +10381,9 @@ function disegnaGrafici(gg) {
           // Verde entro il target, rosso sopra: il colore dice il verdetto senza doverlo cercare
           // confrontando la colonna con la linea.
           // Arancione: giornata non segnata, contata al 110 % del target.
-          backgroundColor: gg.map(g => g.presunto ? '#f59e0b90' : (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc262690' : '#16a34a90'),
-          borderColor: gg.map(g => g.presunto ? '#f59e0b' : (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc2626' : '#16a34a'),
+          // Grigio: giorno incoerente, sterilizzato (fuori dai conti).
+          backgroundColor: gg.map(g => g.incoerente ? '#9ca3af90' : g.presunto ? '#f59e0b90' : (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc262690' : '#16a34a90'),
+          borderColor: gg.map(g => g.incoerente ? '#9ca3af' : g.presunto ? '#f59e0b' : (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc2626' : '#16a34a'),
           borderWidth: 1.5, order: 2,
         },
         {
@@ -10390,7 +10395,10 @@ function disegnaGrafici(gg) {
     options: {
       responsive: true, maintainAspectRatio: false,
       plugins: {
-        legend: { position: 'bottom', labels: { font: { family: "'DM Sans'", size: 11 }, boxWidth: 11 } },
+        // La legenda prenderebbe il colore della PRIMA colonna (grigia o arancione): si forza il verde.
+        legend: { position: 'bottom', labels: { font: { family: "'DM Sans'", size: 11 }, boxWidth: 11,
+          generateLabels: ch => Chart.defaults.plugins.legend.labels.generateLabels(ch).map(l =>
+            l.text === 'Mangiate' ? { ...l, fillStyle: '#16a34a90', strokeStyle: '#16a34a' } : l) } },
         tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtKcal(c.parsed.y)} kcal` } },
       },
       scales: { y: { beginAtZero: true, ticks: { callback: v => v.toLocaleString('it-IT') } } },

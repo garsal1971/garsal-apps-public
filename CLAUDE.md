@@ -1653,6 +1653,14 @@ target (`kcal_target NOT NULL`), dal riquadro sotto la barra del 📓 Diario (`r
 `VistaDiario` nel nativo, gemelli). ⚠️ Sostituisce la regola «un giorno non segnato non entra nel saldo»
 scritta più sotto e nelle sezioni della Dashboard.
 
+⚖️ **Giornate incoerenti: target ≤ 0** (10 dicembre 2026, `20261210120000_al_incoerenze.sql`, web
+v4.23.0, APK 1.0.183). Un piano che chiede più di quanto si possa fare dà un target zero o negativo:
+`al_conto` marca la riga `incoerente`, la tiene **fuori da saldo e fetta spalmata**, e in un terzo
+giro (dal fondo) le dà come `target` quello del **primo giorno coerente dopo di lui** e, se è passato
+o è oggi, `kcal` uguale (colonna **grigia** al 100 %). Le calorie segnate davvero restano in
+`kcalVero`. Vale anche per giorni con righe e per i futuri (lì senza colonna). Le app escludono le
+righe `incoerente` da media e «dentro il target».
+
 ⚠️ **I dati anagrafici stanno in `cm_profile` e da qui si leggono soltanto.** Chiederli di nuovo
 in ogni app che ne ha bisogno vuol dire due altezze diverse il giorno che una delle due si
 corregge, e nessun modo di sapere quale è quella giusta. La pagina li mostra in sola lettura con
