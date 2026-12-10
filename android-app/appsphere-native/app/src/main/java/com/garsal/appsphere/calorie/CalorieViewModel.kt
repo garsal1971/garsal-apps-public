@@ -270,6 +270,22 @@ class CalorieViewModel : ViewModel() {
         }
     }
 
+    /** 🍽️ Giornata di digiuno: senza righe conta 0 kcal invece del 110 % del target. */
+    fun impostaDigiuno(quando: String, digiuno: Boolean) {
+        viewModelScope.launch {
+            try {
+                CalorieRepository.impostaDigiuno(quando, digiuno)
+                _state.value = _state.value.copy(
+                    messaggio = if (digiuno) "🍽️ Giornata di digiuno: conta 0 kcal" else "Digiuno tolto"
+                )
+                ricaricaDiario()
+            } catch (e: Exception) {
+                Log.w(TAG, "digiuno non impostato", e)
+                _state.value = _state.value.copy(messaggio = "Digiuno non impostato: ${e.messaggioBreve()}")
+            }
+        }
+    }
+
     /**
      * Ricalcola il target di **un** giorno, su richiesta esplicita — mai da sé:
      * automatico riscriverebbe il giudizio su giornate già passate, che è

@@ -145,9 +145,9 @@ internal fun VistaDashboard(stato: CalorieState, onApriGiorno: (String) -> Unit)
 
         // ── 4. Come sta andando ──
         item {
-            // Il saldo somma gli scarti sui soli giorni **segnati**: contare i
-            // giorni non segnati come se fossero a zero calorie darebbe un
-            // deficit enorme e falso — un giorno non segnato non è un digiuno.
+            // ⚠️ Un giorno passato non segnato vale il 110 % del target
+            // (`presunto`), uno di digiuno 0 kcal: lo decide `al_conto`, quindi
+            // `kcal` è già il valore del conto. Gemello del web.
             val passati = giorni.filterNot { it.futuro }
             val segnati = passati.filter { it.kcal != null }
             val conTarget = segnati.filter { it.target != null }
@@ -159,7 +159,8 @@ internal fun VistaDashboard(stato: CalorieState, onApriGiorno: (String) -> Unit)
                 Valore(
                     "Media al giorno", kcalIt(media),
                     nota = "kcal · su ${segnati.size} " +
-                        (if (segnati.size == 1) "giorno segnato" else "giorni segnati"),
+                        (if (segnati.size == 1) "giorno" else "giorni") +
+                        segnati.count { it.presunto }.let { if (it > 0) " · $it non segnati al 110 %" else "" },
                 )
                 Valore(
                     "Dentro il target",
@@ -193,7 +194,8 @@ internal fun VistaDashboard(stato: CalorieState, onApriGiorno: (String) -> Unit)
                     GraficoCalorie(giorni)
                     Nota(
                         "Le colonne sono le calorie segnate, la linea il target di quel giorno. Un " +
-                            "giorno senza colonna è un giorno non segnato, non un giorno a zero. " +
+                            "giorno passato non segnato vale il 110 % del target (colonna arancione), " +
+                            "uno di digiuno 0 kcal. " +
                             "Da domani in poi la linea è il target previsto: colonne non ce ne sono ancora."
                     )
                 }
@@ -356,8 +358,9 @@ private fun RigaGiorno(g: CalorieRegole.GiornoDieta, onApri: (String) -> Unit) {
             modifier = Modifier.weight(1.1f),
         )
         Text(
-            if (g.kcal == null) "—" else kcalIt(g.kcal),
-            color = if (g.kcal == null) Palette.muted else Palette.dark,
+            if (g.kcal == null) "—" else kcalIt(g.kcal) +
+                (if (g.presunto) " (110 %)" else if (g.digiuno && g.righe == 0) " (digiuno)" else ""),
+            color = if (g.kcal == null || g.presunto) Palette.muted else Palette.dark,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )
@@ -428,7 +431,11 @@ private fun GraficoCalorie(giorni: List<CalorieRegole.GiornoDieta>) {
                 val kcal = g.kcal ?: return@forEachIndexed
                 val sopra = g.target != null && kcal > g.target
                 drawRect(
-                    color = if (sopra) RossoCalorie.copy(alpha = 0.75f) else VerdeCalorie.copy(alpha = 0.75f),
+                    color = when {
+                        g.presunto -> Color(0xFFF59E0B).copy(alpha = 0.75f)
+                        sopra -> RossoCalorie.copy(alpha = 0.75f)
+                        else -> VerdeCalorie.copy(alpha = 0.75f)
+                    },
                     topLeft = Offset(i * passo + (passo - larghezzaColonna) / 2, y(kcal)),
                     size = androidx.compose.ui.geometry.Size(larghezzaColonna, alto - y(kcal)),
                 )

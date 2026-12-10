@@ -1643,6 +1643,16 @@ service_role) impostano l'utente come se fosse il login e chiamano `al_congela_g
 nessuna seconda regola. Valori letti da un'etichetta = `verified: true`; stimati da una
 descrizione = `false`, e Claude lo dice.
 
+🍽️ **Giornata non segnata = 110 % del target, giornata di digiuno = 0** (10 dicembre 2026,
+`20261210100000_al_digiuno_110.sql`, web v4.22.0, APK 1.0.182). In `al_conto`, un giorno **passato**
+(prima di oggi) dell'arco della dieta senza righe vale `round(target × 1,10)` (riga `presunto`), a meno
+che `al_days.digiuno` sia acceso: allora vale 0. Un giorno con righe vale le righe; oggi resta com'era
+(solo lo sforo). Entra in saldo, media, «dentro il target», grafico (colonna arancione) e giorno per
+giorno. Il flag si scrive **solo** con `al_imposta_digiuno(p_giorno, p_digiuno)`, che prima congela il
+target (`kcal_target NOT NULL`), dal riquadro sotto la barra del 📓 Diario (`renderDigiuno` nel web,
+`VistaDiario` nel nativo, gemelli). ⚠️ Sostituisce la regola «un giorno non segnato non entra nel saldo»
+scritta più sotto e nelle sezioni della Dashboard.
+
 ⚠️ **I dati anagrafici stanno in `cm_profile` e da qui si leggono soltanto.** Chiederli di nuovo
 in ogni app che ne ha bisogno vuol dire due altezze diverse il giorno che una delle due si
 corregge, e nessun modo di sapere quale è quella giusta. La pagina li mostra in sola lettura con
