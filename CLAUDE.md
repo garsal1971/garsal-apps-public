@@ -6974,6 +6974,7 @@ l'ancora, con `#diario` come ripiego.
   delle calorie, obiettivo). ⚠️ **📈 Andamento non esiste più**: il suo contenuto — i quattro KPI,
   le colonne delle calorie contro la linea del target, il peso con la curva del piano e il giorno
   per giorno — è dentro la Dashboard.
+- ⚠️ **Dal 10 dicembre 2026 (web v4.25.0, APK 1.0.185) la Dashboard non mostra più il peso**: tolte la sezione «⚖️ Le pesate» e (solo web) il grafico «Peso e curva del piano»; il peso resta nelle colonne di tratti e giorno per giorno. Quel che segue descrive com'era.
 - La **📊 Dashboard** è in cinque sezioni, nell'ordine delle domande che ci si fa aprendo l'app:
   ⚖️ **le pesate** (peso minimo di oggi, peso che il piano chiede oggi, quanto manca al peso
   finale), 🔥 **le calorie di oggi** (target, mangiate, restano), 📐 **le calorie per tratto**,
