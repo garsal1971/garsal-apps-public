@@ -105,9 +105,8 @@ internal fun VistaDashboard(stato: CalorieState, onApriGiorno: (String) -> Unit)
                     Nota(
                         "Ogni tratto è calcolato sul peso medio che il piano prevede lì, non su quello " +
                             "di oggi: il basale cala col peso, quindi a parità di ritmo l'ultimo tratto " +
-                            "chiede meno del primo. Sono i valori «se stai sul piano»: il recupero dello " +
-                            "scarto non c'è — nei tratti futuri sarebbe un'invenzione. Il conto di oggi " +
-                            "per intero è nel riquadro del 📓 Diario."
+                            "chiede meno del primo. Il conto di oggi, col saldo delle calorie, è nel " +
+                            "riquadro del 📓 Diario."
                     )
                 }
             }
