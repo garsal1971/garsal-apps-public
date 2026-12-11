@@ -323,21 +323,15 @@ private fun spiegaDeficit(t: CalorieRegole.Target): String {
             "(${kgIt(t.pesoFinale)} kg) spalmati sui ${t.giorniRimasti} giorni che restano."
     }
     val settimana = seg.kgAlGiorno * 7
-    var testo = "\n\nIl deficit viene da due cose. Il tratto ${seg.numero} di ${seg.quanti} del piano " +
+    var testo = "\n\nIl deficit viene dal tratto ${seg.numero} di ${seg.quanti} del piano " +
         "(${dataBreve(seg.inizio)} → ${dataBreve(seg.fine)}) chiede ${ritmoIt(settimana)} kg a settimana, " +
         "cioè ${kcalIt(t.deficitPiano)} kcal al giorno"
+    // ⚠️ Lo scarto di peso non corregge più il target (APK 1.0.186): lo si dice e basta.
+    testo += "."
     val scarto = t.scartoKg
-    testo += if (scarto == null || kotlin.math.abs(scarto) < 0.05) {
-        "; sei esattamente sulla curva del piano, quindi non c'è niente da recuperare."
-    } else {
-        val indietro = scarto > 0
-        ". Sei ${if (indietro) "indietro" else "avanti"} di ${kgIt(kotlin.math.abs(scarto))} kg sulla curva: " +
-            "${if (indietro) "+" else "−"}${kcalIt(kotlin.math.abs(t.recupero ?: 0.0))} kcal per " +
-            "${if (indietro) "recuperarli" else "tenerne conto"}, spalmati sui ${t.giorniRimasti} giorni " +
-            "che restano fino alla fine — non su quelli del tratto, o a ridosso di un traguardo il " +
-            "recupero diventerebbe feroce."
-    }
-    if (t.deficit == 0.0) testo += " Con questo vantaggio il deficit si ferma a zero: oggi basta il mantenimento."
+    if (scarto != null && kotlin.math.abs(scarto) >= 0.05)
+        testo += " Sei ${if (scarto > 0) "indietro" else "avanti"} di ${kgIt(kotlin.math.abs(scarto))} kg " +
+            "sulla curva: il target non lo recupera, conta solo il saldo delle calorie."
     return testo
 }
 

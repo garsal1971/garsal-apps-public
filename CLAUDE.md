@@ -1653,6 +1653,12 @@ target (`kcal_target NOT NULL`), dal riquadro sotto la barra del 📓 Diario (`r
 `VistaDiario` nel nativo, gemelli). ⚠️ Sostituisce la regola «un giorno non segnato non entra nel saldo»
 scritta più sotto e nelle sezioni della Dashboard.
 
+⚖️ **Niente recupero dello scarto di peso** (11 dicembre 2026, `20261211140000_al_senza_recupero_peso.sql`,
+web v4.25.2, APK 1.0.186): il deficit del giorno è il **solo ritmo del tratto** (mai sotto zero).
+`scartoKg` resta nella risposta solo per dirlo a schermo, `recupero` torna NULL. Si recupera solo il
+**saldo delle calorie**, spalmato da `al_conto`. I target già congelati in `al_days` restano com'erano.
+⚠️ Dove più sotto si parla di «deficit in due addendi» e di «recupero dello scarto», vale questo.
+
 ⚖️ **Giornate incoerenti: target ≤ 0** (10 dicembre 2026, `20261210120000_al_incoerenze.sql`, web
 v4.23.0, APK 1.0.183). Un piano che chiede più di quanto si possa fare dà un target zero o negativo:
 `al_conto` marca la riga `incoerente`, la tiene **fuori da saldo e fetta spalmata**, e in un terzo

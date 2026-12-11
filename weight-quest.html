@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.25.1</title>
+  <title>Peso e Calorie v4.25.2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -1897,8 +1897,8 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.25.1';
-        var BUILD_TIME  = '2026-12-10T23:30:00Z';
+        var APP_VERSION = 'v4.25.2';
+        var BUILD_TIME  = '2026-12-11T14:00:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -9505,9 +9505,7 @@ function titoloTratti(testo, classe) {
   return titoloInfo(testo, classe, `<div class="note-box info-nota" hidden>Ogni tratto è calcolato sul <strong>peso medio che il piano prevede lì</strong>,
       non su quello di oggi: il metabolismo basale cala col peso, quindi a parità di ritmo l'ultimo tratto
       chiede meno calorie del primo, e usare il peso di oggi darebbe numeri troppo alti verso la fine.
-      Sono i valori <strong>se stai sul piano</strong>: il recupero dello scarto non c'è —
-      nei tratti futuri sarebbe un'invenzione, perché lo scarto di domani non si conosce.
-      Il conto di oggi per intero, recupero compreso, è nel riquadro del 📓 Diario.</div>`);
+      Il conto di oggi, col saldo delle calorie, è nel riquadro del 📓 Diario.</div>`);
 }
 
 // I tratti del piano, «se stai sul piano»: li calcola `al_tratti` nel database.
@@ -10093,19 +10091,14 @@ function spiegaDeficit(t) {
          + `(${fmtKg(t.pesoFinale)} kg) spalmati sui ${t.giorniRimasti} giorni che restano.`;
   }
   const settimana = seg.kgAlGiorno * 7;
-  let h = ` <br><br>Il deficit viene da due cose. <strong>Il tratto ${seg.numero} di ${seg.quanti}</strong> del piano `
+  let h = ` <br><br>Il deficit viene dal <strong>tratto ${seg.numero} di ${seg.quanti}</strong> del piano `
         + `(${esc(fmtDataBreve(seg.inizio))} → ${esc(fmtDataBreve(seg.fine))}) chiede `
         + `<strong>${fmtRitmo(settimana)} kg a settimana</strong>, cioè ${fmtKcal(t.deficitPiano)} kcal al giorno`;
-  if (t.scartoKg == null || Math.abs(t.scartoKg) < 0.05) {
-    h += `; sei esattamente sulla curva del piano, quindi non c'è niente da recuperare.`;
-  } else {
-    const indietro = t.scartoKg > 0;
-    h += `. Sei <strong>${indietro ? 'indietro' : 'avanti'} di ${fmtKg(Math.abs(t.scartoKg))} kg</strong> sulla curva: `
-       + `${indietro ? '+' : '−'}${fmtKcal(Math.abs(t.recupero))} kcal per ${indietro ? 'recuperarli' : 'tenerne conto'}, `
-       + `spalmati sui ${t.giorniRimasti} giorni che restano fino alla fine — non su quelli del tratto, `
-       + `o a ridosso di un traguardo il recupero diventerebbe feroce.`;
-  }
-  if (t.deficit === 0) h += ` Con questo vantaggio il deficit si ferma a zero: oggi basta il mantenimento.`;
+  // ⚠️ Lo scarto di peso non corregge più il target (v4.25.2): lo si dice e basta.
+  h += `.`;
+  if (t.scartoKg != null && Math.abs(t.scartoKg) >= 0.05)
+    h += ` Sei ${t.scartoKg > 0 ? 'indietro' : 'avanti'} di ${fmtKg(Math.abs(t.scartoKg))} kg sulla curva: `
+       + `il target non lo recupera, conta solo il saldo delle calorie.`;
   return h;
 }
 
@@ -10882,9 +10875,8 @@ function renderImpostazioni() {
     </tbody></table></div>
     <div class="note-box mt-12">Il target segue il <strong>tratto di piano</strong> in cui sei: un obiettivo con i
       traguardi fitti all'inizio chiede molto adesso e poco dopo, e i due periodi hanno due target diversi.
-      Sopra c'è il ritmo che il tratto in corso richiede. Al ritmo si somma il <strong>recupero dello scarto</strong>
-      sul peso vero, quindi se rimani indietro il target si stringe da sé e se sei avanti si allarga —
-      fino al mantenimento, mai oltre. Per cambiarlo si spostano i traguardi in «Ti pisasti?»:
+      Sopra c'è il ritmo che il tratto in corso richiede: il peso vero non lo corregge, si recupera solo
+      il saldo delle calorie. Per cambiarlo si spostano i traguardi in «Ti pisasti?»:
       qui non c'è nessun numero da riscrivere.</div>`;
   }
   h += '</div>';
