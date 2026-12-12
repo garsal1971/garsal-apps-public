@@ -1653,6 +1653,14 @@ target (`kcal_target NOT NULL`), dal riquadro sotto la barra del 📓 Diario (`r
 `VistaDiario` nel nativo, gemelli). ⚠️ Sostituisce la regola «un giorno non segnato non entra nel saldo»
 scritta più sotto e nelle sezioni della Dashboard.
 
+🤷 **«Ho perso il conto»** (12 dicembre 2026, `20261212100000_al_perso_il_conto.sql`, web v4.26.0,
+APK 1.0.187): flag `al_days.perso_conto`, scritto **solo** da `al_imposta_perso_conto`. In `al_conto` il
+giorno (passato **o oggi**) vale `greatest(righe, round(target × 1,10))`, riga `persoConto`. Il bottone sta
+nel riquadro sotto la barra del 📓 Diario su ogni giorno fino a oggi, **anche con righe**; il digiuno resta
+offerto solo senza righe. ⚠️ I due flag si escludono: `al_imposta_perso_conto` e `al_imposta_digiuno`
+spengono l'altro. Colonna arancione come i giorni presunti. Gemelle: `renderDigiuno` nel web, `VistaDiario`
+nel nativo.
+
 ⚖️ **Niente recupero dello scarto di peso** (11 dicembre 2026, `20261211140000_al_senza_recupero_peso.sql`,
 web v4.25.2, APK 1.0.186): il deficit del giorno è il **solo ritmo del tratto** (mai sotto zero).
 `scartoKg` resta nella risposta solo per dirlo a schermo, `recupero` torna NULL. Si recupera solo il

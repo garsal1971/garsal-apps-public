@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.25.2</title>
+  <title>Peso e Calorie v4.26.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -1897,8 +1897,8 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.25.2';
-        var BUILD_TIME  = '2026-12-11T14:00:00Z';
+        var APP_VERSION = 'v4.26.0';
+        var BUILD_TIME  = '2026-12-12T10:00:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -9873,21 +9873,35 @@ function renderDigiuno(giorno, righe, t) {
   const oggi = oggiStr();
   if (giorno > oggi) return '';
   const digiuno = !!S.days[giorno]?.digiuno;
+  // 🤷 «Ho perso il conto» (v4.26.0, `al_days.perso_conto`): il giorno vale almeno il 110 % del
+  // target, le righe se sono di più. Regola in `al_conto` (20261212100000_al_perso_il_conto.sql).
+  // I due flag si escludono: accenderne uno spegne l'altro (lo fanno le RPC).
+  const perso = !!S.days[giorno]?.perso_conto;
   const presunte = t.ok ? Math.round(t.kcal * 1.1) : null;
-  let testo, bottone;
-  if (digiuno) {
+  const kcalTxt = presunte != null ? ' (' + fmtKcal(presunte) + ' kcal)' : '';
+  const btn = (azione, v, testo) => '<button class="btn btn-outline btn-sm" data-action="' + azione
+    + '" data-day="' + giorno + '" data-v="' + v + '">' + testo + '</button>';
+  const bPerso = btn('perso-conto', '1', '🤷 Ho perso il conto');
+  let testo, bottoni;
+  if (perso) {
+    testo = '🤷 Hai <strong>perso il conto</strong>: nel conto vale il 110 % del target' + kcalTxt
+      + (righe.length ? ', o le righe se sono di più.' : '.');
+    bottoni = btn('perso-conto', '0', 'Togli «ho perso il conto»');
+  } else if (digiuno) {
     testo = righe.length
       ? '🍽️ Segnata come <strong>digiuno</strong>, ma ha delle righe: nel conto valgono le righe.'
       : '🍽️ Giornata di <strong>digiuno</strong>: nel conto vale 0 kcal.';
-    bottone = '<button class="btn btn-outline btn-sm" data-action="digiuno" data-day="' + giorno + '" data-v="0">Togli il digiuno</button>';
+    bottoni = btn('digiuno', '0', 'Togli il digiuno');
+  } else if (righe.length) {
+    testo = 'Non sai più quanto hai mangiato? Segnalo: nel conto varrà il 110 % del target' + kcalTxt + ', o le righe se sono di più.';
+    bottoni = bPerso;
   } else {
-    if (righe.length) return '';
     testo = giorno < oggi
-      ? `Giornata <strong>non segnata</strong>: nel conto vale il 110 % del target${presunte != null ? ' (' + fmtKcal(presunte) + ' kcal)' : ''}. Se hai digiunato, segnalo.`
+      ? `Giornata <strong>non segnata</strong>: nel conto vale il 110 % del target${kcalTxt}. Se hai digiunato, segnalo.`
       : 'Se oggi resta vuota, da domani nel conto varrà il 110 % del target. Se stai digiunando, segnalo.';
-    bottone = '<button class="btn btn-outline btn-sm" data-action="digiuno" data-day="' + giorno + '" data-v="1">🍽️ Giornata di digiuno</button>';
+    bottoni = btn('digiuno', '1', '🍽️ Giornata di digiuno') + ' ' + bPerso;
   }
-  return `<div class="note-box ${digiuno ? '' : 'is-warn'} mt-12"><div>${testo}</div><div class="mt-8">${bottone}</div></div>`;
+  return `<div class="note-box ${digiuno || perso ? '' : 'is-warn'} mt-12"><div>${testo}</div><div class="mt-8" style="display:flex;flex-wrap:wrap;gap:8px">${bottoni}</div></div>`;
 }
 
 async function impostaDigiuno(giorno, valore) {
@@ -9897,6 +9911,18 @@ async function impostaDigiuno(giorno, valore) {
     return true;
   } catch (err) {
     console.error('al_imposta_digiuno:', err);
+    showToast('Errore: ' + (err.message || err));
+    return false;
+  }
+}
+
+async function impostaPersoConto(giorno, valore) {
+  try {
+    const r = await sbRpc('al_imposta_perso_conto', { p_giorno: giorno, p_perso: valore });
+    if (r && r.ok === false) throw new Error(r.error || 'non riuscito');
+    return true;
+  } catch (err) {
+    console.error('al_imposta_perso_conto:', err);
     showToast('Errore: ' + (err.message || err));
     return false;
   }
@@ -10252,7 +10278,7 @@ function renderDashboard() {
   <div class="kpi-grid">
     <div class="kpi-card"><div class="kpi-label">Media al giorno</div>
       <div class="kpi-value">${fmtKcal(media)}</div>
-      <div class="kpi-note">kcal · su ${segnati.length} ${segnati.length === 1 ? 'giorno' : 'giorni'}${segnati.some(g => g.presunto) ? ' · ' + segnati.filter(g => g.presunto).length + ' non segnati al 110 %' : ''}</div></div>
+      <div class="kpi-note">kcal · su ${segnati.length} ${segnati.length === 1 ? 'giorno' : 'giorni'}${segnati.some(g => g.presunto) ? ' · ' + segnati.filter(g => g.presunto).length + ' non segnati al 110 %' : ''}${segnati.some(g => g.persoConto) ? ' · ' + segnati.filter(g => g.persoConto).length + ' «perso il conto»' : ''}</div></div>
     <div class="kpi-card"><div class="kpi-label">Dentro il target</div>
       <div class="kpi-value">${conTarget.length ? dentro + '/' + conTarget.length : '—'}</div>
       <div class="kpi-note">${conTarget.length ? Math.round(dentro / conTarget.length * 100) + '%' : ''}</div></div>
@@ -10268,7 +10294,7 @@ function renderDashboard() {
     <div class="card-title">Calorie al giorno</div>
     <div class="chart-wrap"><canvas id="ch-kcal"></canvas></div>
     <div class="text-xs text-muted mt-8">Le colonne sono le calorie segnate, la linea il target di quel giorno.
-      Un giorno passato non segnato vale il 110 % del target (colonna arancione), un giorno di digiuno 0 kcal.
+      Un giorno passato non segnato vale il 110 % del target (colonna arancione), come uno in cui hai perso il conto (se le righe non sono di più); un giorno di digiuno 0 kcal.
       Un giorno <strong>incoerente</strong> (il piano chiedeva un target ≤ 0) è grigio, al target del primo giorno
       coerente dopo di lui, e non entra nei conti. Da domani in poi la linea è
       il target <strong>previsto</strong>: colonne non ce ne sono ancora.</div>
@@ -10300,7 +10326,7 @@ function renderDashboard() {
     const stile = g.oggi ? ' style="background:#f0fdf4"' : g.futuro ? ' class="text-muted"' : '';
     h += `<tr${stile}>
       <td class="nowrap">${g.oggi ? '▶ ' : ''}<button class="cell-link btn-icon" data-action="vai-giorno" data-day="${g.giorno}" style="color:var(--c-primary)">${esc(fmtDataBreve(g.giorno))}</button></td>
-      <td class="text-right mono nowrap">${g.kcal == null ? '<span class="text-muted">—</span>' : fmtKcal(g.kcal)}${g.incoerente ? ' <span class="text-xs text-muted" title="Target ≤ 0: giorno sterilizzato, fuori dai conti">incoerente</span>' : g.presunto ? ' <span class="text-xs text-muted" title="Giornata non segnata: 110 % del target">110 %</span>' : g.digiuno && !g.righe ? ' <span class="text-xs text-muted">digiuno</span>' : ''}</td>
+      <td class="text-right mono nowrap">${g.kcal == null ? '<span class="text-muted">—</span>' : fmtKcal(g.kcal)}${g.incoerente ? ' <span class="text-xs text-muted" title="Target ≤ 0: giorno sterilizzato, fuori dai conti">incoerente</span>' : g.persoConto ? ' <span class="text-xs text-muted" title="Ho perso il conto: almeno il 110 % del target">perso il conto</span>' : g.presunto ? ' <span class="text-xs text-muted" title="Giornata non segnata: 110 % del target">110 %</span>' : g.digiuno && !g.righe ? ' <span class="text-xs text-muted">digiuno</span>' : ''}</td>
       <td class="text-right mono ${g.futuro ? '' : 'text-muted'} nowrap">${fmtKcal(g.target)}${
         g.riporto ? ` <span class="text-xs ${g.riporto > 0 ? 'pos' : 'neg'}">(${g.riporto > 0 ? '+' : '−'}${fmtKcal(Math.abs(g.riporto))})</span>` : ''}</td>
       <td class="text-right mono ${g.scarto == null ? '' : g.scarto > 0 ? 'neg' : 'pos'}">${g.scarto == null ? '—' : (g.scarto > 0 ? '+' : '') + fmtKcal(g.scarto)}</td>
@@ -10328,8 +10354,8 @@ function disegnaGrafici(gg) {
           // confrontando la colonna con la linea.
           // Arancione: giornata non segnata, contata al 110 % del target.
           // Grigio: giorno incoerente, sterilizzato (fuori dai conti).
-          backgroundColor: gg.map(g => g.incoerente ? '#9ca3af90' : g.presunto ? '#f59e0b90' : (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc262690' : '#16a34a90'),
-          borderColor: gg.map(g => g.incoerente ? '#9ca3af' : g.presunto ? '#f59e0b' : (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc2626' : '#16a34a'),
+          backgroundColor: gg.map(g => g.incoerente ? '#9ca3af90' : (g.presunto || g.persoConto) ? '#f59e0b90' : (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc262690' : '#16a34a90'),
+          borderColor: gg.map(g => g.incoerente ? '#9ca3af' : (g.presunto || g.persoConto) ? '#f59e0b' : (g.target != null && g.kcal != null && g.kcal > g.target) ? '#dc2626' : '#16a34a'),
           borderWidth: 1.5, order: 2,
         },
         {
@@ -11730,6 +11756,13 @@ document.addEventListener('click', async e => {
       const v = btn.dataset.v === '1';
       if (!await impostaDigiuno(btn.dataset.day, v)) { btn.disabled = false; return; }
       showToast(v ? '🍽️ Giornata di digiuno: conta 0 kcal' : 'Digiuno tolto');
+      await reload();
+    }
+    else if (action === 'perso-conto') {
+      btn.disabled = true;
+      const v = btn.dataset.v === '1';
+      if (!await impostaPersoConto(btn.dataset.day, v)) { btn.disabled = false; return; }
+      showToast(v ? '🤷 Ho perso il conto: conta il 110 % del target' : '«Ho perso il conto» tolto');
       await reload();
     }
     else if (action === 'ricopia-ieri') {

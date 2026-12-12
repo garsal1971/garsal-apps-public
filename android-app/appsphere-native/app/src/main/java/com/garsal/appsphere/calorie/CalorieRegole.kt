@@ -153,6 +153,8 @@ object CalorieRegole {
         val digiuno: Boolean = false,
         /** Giorno passato non segnato e non digiuno: `kcal` è il 110 % del target. */
         val presunto: Boolean = false,
+        /** `al_days.perso_conto`: vale almeno il 110 % del target (le righe se sono di più). */
+        val persoConto: Boolean = false,
         /** Target ≤ 0: giorno sterilizzato da `al_conto`, fuori dai conti; colonna grigia. */
         val incoerente: Boolean = false,
     )
@@ -224,6 +226,7 @@ object CalorieRegole {
                         riporto = num(r["riporto"]), peso = num(r["peso"]),
                         pesoPiano = num(r["pesoPiano"]), righe = int(r["righe"]) ?: 0,
                         digiuno = bool(r["digiuno"]), presunto = bool(r["presunto"]),
+                        persoConto = bool(r["persoConto"]),
                         incoerente = bool(r["incoerente"]),
                     )
                 }

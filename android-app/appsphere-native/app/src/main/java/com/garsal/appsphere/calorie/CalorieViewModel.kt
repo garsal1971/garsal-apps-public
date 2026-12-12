@@ -286,6 +286,22 @@ class CalorieViewModel : ViewModel() {
         }
     }
 
+    /** 🤷 Ho perso il conto: il giorno vale almeno il 110 % del target. */
+    fun impostaPersoConto(quando: String, perso: Boolean) {
+        viewModelScope.launch {
+            try {
+                CalorieRepository.impostaPersoConto(quando, perso)
+                _state.value = _state.value.copy(
+                    messaggio = if (perso) "🤷 Ho perso il conto: conta il 110 % del target" else "«Ho perso il conto» tolto"
+                )
+                ricaricaDiario()
+            } catch (e: Exception) {
+                Log.w(TAG, "perso il conto non impostato", e)
+                _state.value = _state.value.copy(messaggio = "Non impostato: ${e.messaggioBreve()}")
+            }
+        }
+    }
+
     /**
      * Ricalcola il target di **un** giorno, su richiesta esplicita — mai da sé:
      * automatico riscriverebbe il giudizio su giornate già passate, che è
