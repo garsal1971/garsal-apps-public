@@ -129,7 +129,8 @@ internal fun VistaDashboard(stato: CalorieState, onApriGiorno: (String) -> Unit)
                     "Media al giorno", kcalIt(media),
                     nota = "kcal · su ${segnati.size} " +
                         (if (segnati.size == 1) "giorno" else "giorni") +
-                        segnati.count { it.presunto }.let { if (it > 0) " · $it non segnati al 110 %" else "" },
+                        segnati.count { it.presunto }.let { if (it > 0) " · $it non segnati al 110 %" else "" } +
+                        segnati.count { it.persoConto }.let { if (it > 0) " · $it «perso il conto»" else "" },
                 )
                 Valore(
                     "Dentro il target",
@@ -329,9 +330,9 @@ private fun RigaGiorno(g: CalorieRegole.GiornoDieta, onApri: (String) -> Unit) {
         )
         Text(
             if (g.kcal == null) "—" else kcalIt(g.kcal) +
-                (if (g.incoerente) " (incoerente)" else if (g.presunto) " (110 %)"
+                (if (g.incoerente) " (incoerente)" else if (g.persoConto) " (perso il conto)" else if (g.presunto) " (110 %)"
                  else if (g.digiuno && g.righe == 0) " (digiuno)" else ""),
-            color = if (g.kcal == null || g.presunto || g.incoerente) Palette.muted else Palette.dark,
+            color = if (g.kcal == null || g.presunto || g.persoConto || g.incoerente) Palette.muted else Palette.dark,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f),
         )
@@ -404,7 +405,7 @@ private fun GraficoCalorie(giorni: List<CalorieRegole.GiornoDieta>) {
                 drawRect(
                     color = when {
                         g.incoerente -> Color(0xFF9CA3AF).copy(alpha = 0.75f)
-                        g.presunto -> Color(0xFFF59E0B).copy(alpha = 0.75f)
+                        g.presunto || g.persoConto -> Color(0xFFF59E0B).copy(alpha = 0.75f)
                         sopra -> RossoCalorie.copy(alpha = 0.75f)
                         else -> VerdeCalorie.copy(alpha = 0.75f)
                     },

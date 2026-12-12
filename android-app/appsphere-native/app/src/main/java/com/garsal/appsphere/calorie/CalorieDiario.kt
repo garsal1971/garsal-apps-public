@@ -100,30 +100,45 @@ internal fun VistaDiario(stato: CalorieState, vm: CalorieViewModel) {
             }
         }
 
-        // 🍽️ Giornata di digiuno — gemella di `renderDigiuno()` nel web. Lo stato
-        // si legge dal piano di `al_conto`: fuori dall'arco della dieta il flag
-        // non conta niente, e lì il riquadro non serve.
+        // 🍽️ Giornata di digiuno e 🤷 «Ho perso il conto» — gemelle di
+        // `renderDigiuno()` nel web. Lo stato si legge dal piano di `al_conto`:
+        // fuori dall'arco della dieta i flag non contano niente, e lì il
+        // riquadro non serve. I due flag si escludono (lo fanno le RPC).
         val delPiano = stato.piano.giorni.firstOrNull { it.giorno == giorno }
         val oggiIso = java.time.LocalDate.now().toString()
-        if (delPiano != null && giorno <= oggiIso && (delPiano.digiuno || righe.isEmpty())) {
+        if (delPiano != null && giorno <= oggiIso) {
             item {
                 Riquadro {
                     val presunte = target.kcal?.let { kcalIt(Math.round(it * 1.1).toDouble()) }
+                    val kcalTxt = presunte?.let { " ($it kcal)" } ?: ""
                     Text(
                         when {
+                            delPiano.persoConto -> "🤷 Hai perso il conto: nel conto vale il 110 % del target" +
+                                kcalTxt + (if (righe.isNotEmpty()) ", o le righe se sono di più." else ".")
                             delPiano.digiuno && righe.isNotEmpty() ->
                                 "🍽️ Segnata come digiuno, ma ha delle righe: nel conto valgono le righe."
                             delPiano.digiuno -> "🍽️ Giornata di digiuno: nel conto vale 0 kcal."
+                            righe.isNotEmpty() -> "Non sai più quanto hai mangiato? Segnalo: nel conto varrà " +
+                                "il 110 % del target$kcalTxt, o le righe se sono di più."
                             giorno < oggiIso -> "Giornata non segnata: nel conto vale il 110 % del target" +
-                                (presunte?.let { " ($it kcal)" } ?: "") + ". Se hai digiunato, segnalo."
+                                kcalTxt + ". Se hai digiunato, segnalo."
                             else -> "Se oggi resta vuota, da domani nel conto varrà il 110 % del target. " +
                                 "Se stai digiunando, segnalo."
                         },
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    RigaScorrevole(Arrangement.Start) {
-                        if (delPiano.digiuno) Pillola("Togli il digiuno", Palette.muted) { vm.impostaDigiuno(giorno, false) }
-                        else Pillola("🍽️ Giornata di digiuno", Palette.accent) { vm.impostaDigiuno(giorno, true) }
+                    RigaScorrevole(Arrangement.spacedBy(8.dp)) {
+                        when {
+                            delPiano.persoConto ->
+                                Pillola("Togli «ho perso il conto»", Palette.muted) { vm.impostaPersoConto(giorno, false) }
+                            delPiano.digiuno ->
+                                Pillola("Togli il digiuno", Palette.muted) { vm.impostaDigiuno(giorno, false) }
+                            else -> {
+                                if (righe.isEmpty())
+                                    Pillola("🍽️ Giornata di digiuno", Palette.accent) { vm.impostaDigiuno(giorno, true) }
+                                Pillola("🤷 Ho perso il conto", Palette.accent) { vm.impostaPersoConto(giorno, true) }
+                            }
+                        }
                     }
                 }
             }

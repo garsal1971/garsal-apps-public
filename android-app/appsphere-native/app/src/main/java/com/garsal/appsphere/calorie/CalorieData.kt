@@ -429,6 +429,19 @@ object CalorieRepository {
     }
 
     /**
+     * 🤷 «Ho perso il conto»: `al_imposta_perso_conto`, gemella di quella del
+     * digiuno (i due flag si escludono). Il giorno vale almeno il 110 % del
+     * target, le righe se sono di più: lo decide `al_conto`.
+     */
+    suspend fun impostaPersoConto(giorno: String, perso: Boolean) = withContext(Dispatchers.IO) {
+        val r = db.rpc("al_imposta_perso_conto", buildJsonObject {
+            put("p_giorno", giorno); put("p_perso", perso)
+        }).decodeAs<JsonObject>()
+        if (r["ok"]?.toString() == "false") error(r["error"]?.toString()?.trim('"') ?: "non riuscito")
+        Unit
+    }
+
+    /**
      * Ricalcola il target di **un** giorno, su richiesta esplicita
      * (`al_ricalcola_giorno`). Torna il target nuovo, o quello col motivo per
      * cui non si può.
