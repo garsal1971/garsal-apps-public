@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.26.4</title>
+  <title>Peso e Calorie v4.26.5</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -221,6 +221,9 @@
       border: none; border-radius: 999px; background: rgba(255,255,255,.18); padding: 3px; color: #fff;
       font: 700 13px 'DM Sans', system-ui, sans-serif; white-space: nowrap; }
     .modo-switch span { padding: 4px 10px; border-radius: 999px; }
+    .topbar-ico { flex: 0 0 auto; border: none; background: rgba(255,255,255,.18); color: #fff; cursor: pointer;
+      border-radius: 999px; padding: 6px; line-height: 0; }
+    .topbar-ico .ico { width: 1.3em; height: 1.3em; vertical-align: 0; }
     .modo-switch .modo-sep { display: none; }
     .modo-switch[data-modo="peso"] .modo-on,
     .modo-switch[data-modo="calorie"] .modo-off { background: #fff; color: #0081C8; }
@@ -1290,6 +1293,9 @@
   </a>
   <!-- L'interruttore Peso ⇄ Calorie: decide quali icone mostra la barra sotto. -->
   <button class="modo-switch" data-action="modo" id="modoSwitch" data-modo="peso" title="Passa a Calorie" aria-label="Passa a Calorie"><span class="modo-on">⚖️ Peso</span><span class="modo-sep">⇄</span><span class="modo-off">🍽️ Calorie</span></button>
+  <!-- ⚙️ Impostazioni accanto all'interruttore (v4.26.5): vale per tutt'e due i modi, quindi sta qui
+       e non più nella barra di icone. -->
+  <button class="topbar-ico" data-action="nav" data-view="impostazioni" title="Impostazioni" aria-label="Impostazioni"><svg class="ico" aria-hidden="true"><use href="#i-impostazioni"/></svg></button>
 </div>
 
 <!-- AUTH — l'accesso passa da AppSphere, e la schermata è una sola per tutta la pagina -->
@@ -1330,7 +1336,6 @@
     <button class="icon-nav-item" data-modo="calorie" data-action="nav" data-view="diario" title="Diario" aria-label="Diario"><svg class="ico" aria-hidden="true"><use href="#i-diario"/></svg></button>
     <button class="icon-nav-item" data-modo="calorie" data-action="nav" data-view="alimenti" title="Alimenti" aria-label="Alimenti"><svg class="ico" aria-hidden="true"><use href="#i-alimenti"/></svg></button>
     <button class="icon-nav-item" data-modo="calorie" data-action="nav" data-view="dieta" title="Genera dieta" aria-label="Genera dieta"><svg class="ico" aria-hidden="true"><use href="#i-dieta"/></svg></button>
-    <button class="icon-nav-item" data-action="nav" data-view="impostazioni" title="Impostazioni" aria-label="Impostazioni"><svg class="ico" aria-hidden="true"><use href="#i-impostazioni"/></svg></button>
     <button class="icon-nav-item" data-modo="peso" data-action="sync" id="googleSyncNavItem" style="display:none" title="Sincronizza Google Fit" aria-label="Sincronizza Google Fit"><svg class="ico" aria-hidden="true"><use href="#i-sync"/></svg></button>
     <button class="icon-nav-item" data-modo="peso" data-action="sync-hc" id="hcNavItem" style="display:none" title="Sincronizza" aria-label="Sincronizza"><svg class="ico" aria-hidden="true"><use href="#i-sync"/></svg></button>
   </nav>
@@ -1897,8 +1902,8 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.26.4';
-        var BUILD_TIME  = '2026-12-13T14:00:00Z';
+        var APP_VERSION = 'v4.26.5';
+        var BUILD_TIME  = '2026-12-13T15:00:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -10014,7 +10019,6 @@ function renderDiario() {
      + (daIeri.length
         ? `<button class="btn btn-outline btn-sm" data-action="ricopia-ieri">📋 Ricopia da ieri (${daIeri.length})</button>`
         : '')
-     + `<button class="btn btn-primary btn-sm" data-action="aggiungi" data-meal="${pastoDellOra()}">➕ Aggiungi alimento</button>`
      + '</div></div>'
      + (dig ? dig.testo : '');
 
