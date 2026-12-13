@@ -160,8 +160,7 @@ internal fun VistaDashboard(stato: CalorieState, onApriGiorno: (String) -> Unit)
         // ── Il grafico delle calorie ──
         if (giorni.isNotEmpty()) {
             item {
-                Riquadro(titolo = "Calorie al giorno") {
-                    GraficoCalorie(giorni)
+                Riquadro(titolo = "Calorie al giorno", info = {
                     Nota(
                         "Le colonne sono le calorie segnate, la linea il target di quel giorno. Un " +
                             "giorno passato non segnato vale il 110 % del target (colonna arancione), " +
@@ -169,6 +168,8 @@ internal fun VistaDashboard(stato: CalorieState, onApriGiorno: (String) -> Unit)
                             "target del primo giorno coerente, e non entra nei conti. " +
                             "Da domani in poi la linea è il target previsto: colonne non ce ne sono ancora."
                     )
+                }) {
+                    GraficoCalorie(giorni)
                 }
             }
         }
