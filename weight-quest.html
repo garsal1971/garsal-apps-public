@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.26.0</title>
+  <title>Peso e Calorie v4.26.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -1897,8 +1897,8 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.26.0';
-        var BUILD_TIME  = '2026-12-12T10:00:00Z';
+        var APP_VERSION = 'v4.26.1';
+        var BUILD_TIME  = '2026-12-13T10:00:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -9980,13 +9980,15 @@ function renderDiario() {
   </div>`;
 
   // ── La barra: quanto del target è già stato mangiato ──
-  h += `<div class="card">
+  // La spiegazione del target sta dietro la ℹ️ del titolo (v4.26.1): gli avvisi restano a vista.
+  const spieg = renderSpiegazioneTarget(t, giorno);
+  h += `<div class="card">` + titoloInfo('Calorie giornaliere', '', spieg.nota) + `
     <div class="bar-track"><div class="bar-fill" style="width:${quota}%;background:${colore}"></div></div>
     <div class="bar-legend">
       <span>${fmtKcal(mangiate)} kcal</span>
       <span>${t.ok ? 'target ' + fmtKcal(t.kcal) + ' kcal' : 'target non calcolabile'}</span>
     </div>
-    ${renderSpiegazioneTarget(t, giorno)}
+    ${spieg.avvisi}
   </div>`;
   h += renderDigiuno(giorno, righe, t);
 
@@ -10082,7 +10084,7 @@ function boxMacro(label, valore, unita) {
    sorpresa si smette di seguirlo. */
 function renderSpiegazioneTarget(t, giorno) {
   if (!t.ok) {
-    return `<div class="note-box is-warn mt-12">Il target di oggi non si può calcolare: ${esc(spiegaMotivo(t.motivo))}.</div>`;
+    return { nota: '', avvisi: `<div class="note-box is-warn mt-12">Il target di oggi non si può calcolare: ${esc(spiegaMotivo(t.motivo))}.</div>` };
   }
   let testo = '';
   if (t.motivo === 'mantenimento') {
@@ -10101,9 +10103,9 @@ function renderSpiegazioneTarget(t, giorno) {
   const scarto = t.motivo === 'obiettivo' ? spiegaDeficit(t) : '';
   const avvisi = (t.avvisi || []).map(a => `<div class="note-box is-danger mt-8">⚠️ ${esc(a)}</div>`).join('');
   const puoRicalcolare = t.congelato && S.days[giorno];
-  return `<div class="note-box mt-12">${testo}${scarto}
+  return { avvisi, nota: `<div class="note-box info-nota" hidden>${testo}${scarto}
       ${puoRicalcolare ? `<div class="mt-8"><button class="btn btn-outline btn-sm" data-action="ricalcola" data-day="${giorno}">🔄 Ricalcola questa giornata</button></div>` : ''}
-    </div>${avvisi}`;
+    </div>` };
 }
 
 /* Da dove viene il deficit: il ritmo del tratto e il recupero dello scarto. Due frasi e non un
@@ -10290,14 +10292,12 @@ function renderDashboard() {
       <div class="kpi-note">kg rispetto al piano</div></div>
   </div>`;
 
-  h += `<div class="card">
-    <div class="card-title">Calorie al giorno</div>
-    <div class="chart-wrap"><canvas id="ch-kcal"></canvas></div>
-    <div class="text-xs text-muted mt-8">Le colonne sono le calorie segnate, la linea il target di quel giorno.
+  h += `<div class="card">` + titoloInfo('Calorie al giorno', '', `<div class="note-box info-nota" hidden>Le colonne sono le calorie segnate, la linea il target di quel giorno.
       Un giorno passato non segnato vale il 110 % del target (colonna arancione), come uno in cui hai perso il conto (se le righe non sono di più); un giorno di digiuno 0 kcal.
       Un giorno <strong>incoerente</strong> (il piano chiedeva un target ≤ 0) è grigio, al target del primo giorno
       coerente dopo di lui, e non entra nei conti. Da domani in poi la linea è
-      il target <strong>previsto</strong>: colonne non ce ne sono ancora.</div>
+      il target <strong>previsto</strong>: colonne non ce ne sono ancora.</div>`) + `
+    <div class="chart-wrap"><canvas id="ch-kcal"></canvas></div>
   </div>`;
 
   // ── 5. Giorno per giorno, dal primo all'ultimo della dieta ──
