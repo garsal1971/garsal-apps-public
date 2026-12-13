@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.26.2</title>
+  <title>Peso e Calorie v4.26.3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -1326,10 +1326,10 @@
          sole voci di quel modo (data-modo sulle icone). ⚙️ Impostazioni sta in tutt'e due. -->
     <button class="icon-nav-item active" data-modo="peso" data-action="nav" data-view="peso" title="Peso" aria-label="Peso"><svg class="ico" aria-hidden="true"><use href="#i-peso"/></svg></button>
     <button class="icon-nav-item" data-modo="peso" data-action="nav" data-view="statistiche" title="Statistiche" aria-label="Statistiche"><svg class="ico" aria-hidden="true"><use href="#i-statistiche"/></svg></button>
-    <button class="icon-nav-item" data-modo="calorie" data-action="nav" data-view="dieta" title="Genera dieta" aria-label="Genera dieta"><svg class="ico" aria-hidden="true"><use href="#i-dieta"/></svg></button>
     <button class="icon-nav-item" data-modo="calorie" data-action="nav" data-view="dashboard" title="Dashboard calorie" aria-label="Dashboard calorie"><svg class="ico" aria-hidden="true"><use href="#i-dashboard"/></svg></button>
     <button class="icon-nav-item" data-modo="calorie" data-action="nav" data-view="diario" title="Diario" aria-label="Diario"><svg class="ico" aria-hidden="true"><use href="#i-diario"/></svg></button>
     <button class="icon-nav-item" data-modo="calorie" data-action="nav" data-view="alimenti" title="Alimenti" aria-label="Alimenti"><svg class="ico" aria-hidden="true"><use href="#i-alimenti"/></svg></button>
+    <button class="icon-nav-item" data-modo="calorie" data-action="nav" data-view="dieta" title="Genera dieta" aria-label="Genera dieta"><svg class="ico" aria-hidden="true"><use href="#i-dieta"/></svg></button>
     <button class="icon-nav-item" data-action="nav" data-view="impostazioni" title="Impostazioni" aria-label="Impostazioni"><svg class="ico" aria-hidden="true"><use href="#i-impostazioni"/></svg></button>
     <button class="icon-nav-item" data-modo="peso" data-action="sync" id="googleSyncNavItem" style="display:none" title="Sincronizza Google Fit" aria-label="Sincronizza Google Fit"><svg class="ico" aria-hidden="true"><use href="#i-sync"/></svg></button>
     <button class="icon-nav-item" data-modo="peso" data-action="sync-hc" id="hcNavItem" style="display:none" title="Sincronizza" aria-label="Sincronizza"><svg class="ico" aria-hidden="true"><use href="#i-sync"/></svg></button>
@@ -1339,11 +1339,11 @@
       <div class="nav-group">Il peso</div>
       <button class="nav-item active" data-action="nav" data-view="peso"><svg class="ico" aria-hidden="true"><use href="#i-peso"/></svg>Peso</button>
       <button class="nav-item" data-action="nav" data-view="statistiche"><svg class="ico" aria-hidden="true"><use href="#i-statistiche"/></svg>Statistiche</button>
-      <button class="nav-item" data-action="nav" data-view="dieta"><svg class="ico" aria-hidden="true"><use href="#i-dieta"/></svg>Genera dieta</button>
       <div class="nav-group">Le calorie</div>
       <button class="nav-item" data-action="nav" data-view="dashboard"><svg class="ico" aria-hidden="true"><use href="#i-dashboard"/></svg>Dashboard</button>
       <button class="nav-item" data-action="nav" data-view="diario"><svg class="ico" aria-hidden="true"><use href="#i-diario"/></svg>Diario</button>
       <button class="nav-item" data-action="nav" data-view="alimenti"><svg class="ico" aria-hidden="true"><use href="#i-alimenti"/></svg>Alimenti</button>
+      <button class="nav-item" data-action="nav" data-view="dieta"><svg class="ico" aria-hidden="true"><use href="#i-dieta"/></svg>Genera dieta</button>
       <div class="nav-group">Tutto il resto</div>
       <button class="nav-item" data-action="nav" data-view="impostazioni"><svg class="ico" aria-hidden="true"><use href="#i-impostazioni"/></svg>Impostazioni</button>
       <button class="nav-item" data-action="sync" id="googleSyncSidebarItem" style="display:none"><svg class="ico" aria-hidden="true"><use href="#i-sync"/></svg>Sincronizza</button>
@@ -1897,8 +1897,8 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.26.2';
-        var BUILD_TIME  = '2026-12-13T12:00:00Z';
+        var APP_VERSION = 'v4.26.3';
+        var BUILD_TIME  = '2026-12-13T13:00:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
