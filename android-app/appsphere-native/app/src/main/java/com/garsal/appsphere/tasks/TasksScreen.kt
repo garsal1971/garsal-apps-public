@@ -138,6 +138,11 @@ fun TasksScreen(
                             // l'eliminazione, che sulla scheda non stanno.
                             onApri = { azioniSu = it },
                             onCompleta = { vm.completa(it.id) },
+                            onCompletaEClona = {
+                                vm.completaEClona(it.id) { t, st ->
+                                    inCompilazione = BozzaTask.da(t).copy(titolo = st.titoloClonato(t)) to null
+                                }
+                            },
                             onFallisci = { vm.fallisci(it.id) },
                             onSalta = { daSaltare = it },
                             onNascondi = { daNascondere = it },
