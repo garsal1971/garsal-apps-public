@@ -59,6 +59,7 @@ fun VistaPanoramica(
     stato: TasksState,
     onApri: (TsTask) -> Unit,
     onCompleta: (TsTask) -> Unit,
+    onCompletaEClona: (TsTask) -> Unit,
     onFallisci: (TsTask) -> Unit,
     onSalta: (TsTask) -> Unit,
     onNascondi: (TsTask) -> Unit,
@@ -73,8 +74,8 @@ fun VistaPanoramica(
         return
     }
 
-    val azioni = AzioniScheda(onApri, onCompleta, onFallisci, onSalta, onNascondi, onMostra, onEscalation, onFermaEscalation)
-    val larghezzaPulsanti = larghezzaPulsanti(listOf(COMPLETA, FALLISCI, SALTA, NASCONDI, MOSTRA, ESCALATION))
+    val azioni = AzioniScheda(onApri, onCompleta, onCompletaEClona, onFallisci, onSalta, onNascondi, onMostra, onEscalation, onFermaEscalation)
+    val larghezzaPulsanti = larghezzaPulsanti(listOf(COMPLETA, COMPLETA_CLONA, FALLISCI, SALTA, NASCONDI, MOSTRA, ESCALATION))
 
     LazyColumn(
         contentPadding = PaddingValues(10.dp, 6.dp, 10.dp, 88.dp),
@@ -120,6 +121,7 @@ fun VistaPanoramica(
 private data class AzioniScheda(
     val apri: (TsTask) -> Unit,
     val completa: (TsTask) -> Unit,
+    val completaEClona: (TsTask) -> Unit,
     val fallisci: (TsTask) -> Unit,
     val salta: (TsTask) -> Unit,
     val nascondi: (TsTask) -> Unit,
@@ -283,6 +285,10 @@ private fun SchedaTask(
 
         RigaScorrevole(Arrangement.spacedBy(8.dp)) {
             Pillola(COMPLETA, Palette.success, larghezzaPulsanti) { azioni.completa(task) }
+            // ✅📋 Completa e clona: come sul web, non sui workflow (si chiudono dagli step).
+            if (task.tipo != "workflow") {
+                Pillola(COMPLETA_CLONA, Color(0xFF0E7C66), larghezzaPulsanti) { azioni.completaEClona(task) }
+            }
             if (task.tipo != "free_repeat") {
                 Pillola(FALLISCI, Palette.danger, larghezzaPulsanti) { azioni.fallisci(task) }
             }
@@ -326,6 +332,7 @@ private fun SchedaTask(
 private val TIPI_CON_SALTA = setOf("recurring", "simple_recurring", "multiple")
 
 private const val COMPLETA = "Completa"
+private const val COMPLETA_CLONA = "✅📋 Completa e clona"
 private const val FALLISCI = "Fallisci"
 private const val SALTA = "Salta"
 private const val NASCONDI = "🙈 Nascondi"

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.32.0</title>
+    <title>Tasks v19.33.0</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -2437,8 +2437,8 @@
     </div>
 
     <script>
-        const APP_VERSION = 'v19.32.0';
-        const BUILD_TIME  = '2026-11-21T22:30:00Z';
+        const APP_VERSION = 'v19.33.0';
+        const BUILD_TIME  = '2026-12-14T10:00:00Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -8011,14 +8011,21 @@
             showToast('❌ Workflow fallito (' + (wfPts.task_failure || 0) + ' pt)');
         }
 
-        async function completeTask(id) {
-            if (!await customConfirm('Segnare task come completato?')) return;
+        // 📋 Completa e clona (v19.33.0): prima il completamento (stessa RPC), poi il popup «Clona Task».
+        // Se il completamento non va a buon fine il popup non si apre.
+        async function completaEClona(id) {
+            const ok = await completeTask(id, { conferma: 'Completare il task e poi clonarlo?' });
+            if (ok) cloneTask(id);
+        }
+
+        async function completeTask(id, opzioni = {}) {
+            if (!await customConfirm(opzioni.conferma || 'Segnare task come completato?')) return false;
 
             try {
                 const task = tasks.find(t => t.id === id);
                 if (!task) {
                     showToast('❌ Task non trovato');
-                    return;
+                    return false;
                 }
 
                 debugLog('✅ Completing task:', task.title, 'type:', task.type);
@@ -8040,12 +8047,12 @@
                 if (rpcErr) {
                     console.error('Error completing task (rpc):', rpcErr);
                     showToast('❌ Errore nel completare il task: ' + (rpcErr.message || rpcErr));
-                    return;
+                    return false;
                 }
                 if (result?.ok === false) {
                     console.warn('task_complete ok=false:', result);
                     showToast('❌ ' + (result.error || 'Errore completamento'));
-                    return;
+                    return false;
                 }
 
                 await loadTasks();
@@ -8061,9 +8068,11 @@
                 showToast(result?.action === 'completed_late' ? '⏰ Task completato in ritardo!' : '✅ Task completato!');
                 
                 triggerFillQueue();
+                return true;
             } catch (error) {
                 console.error('Error completing task:', error);
                 showToast('❌ Errore nel completare il task');
+                return false;
             }
         }
 
@@ -9688,6 +9697,7 @@ Per attivarle:
                         </div>
                         <div class="dash-task-actions" style="display: flex; gap: 0.4rem; align-items: center;">
                             <button style="background: #00B894; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); completeTask('${task.id}')">Completa</button>
+                            ${task.type !== 'workflow' ? `<button style="background: #0E7C66; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); completaEClona('${task.id}')">✅📋 Completa e clona</button>` : ''}
                             ${task.type !== 'free_repeat' ? `<button style="background: #E74C3C; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); failTask('${task.id}')">Fallisci</button>` : ''}
                             ${(task.type === 'recurring' || task.type === 'simple_recurring' || task.type === 'multiple') ? `<button style="background: #2563EB; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); skipTask('${task.id}')">Salta</button>` : ''}
                             ${sectionColor === 'var(--danger)' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); nascondiTask('${task.id}')">🙈 Nascondi</button>` : ''}

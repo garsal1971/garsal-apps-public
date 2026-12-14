@@ -383,6 +383,17 @@ class TasksViewModel : ViewModel() {
 
     fun completa(id: String) = agisci("Completato") { TasksRepository.completa(id) }
 
+    /**
+     * ✅📋 Completa e clona — gemella di `completaEClona()` in tasks.html: prima il
+     * completamento (la stessa RPC), poi [poi] col task riletto, che apre il form
+     * della copia. Se il completamento non passa, il form non si apre.
+     */
+    fun completaEClona(id: String, poi: (TsTask, TasksState) -> Unit) =
+        agisci("Completato", dopo = {
+            val st = _state.value
+            st.task.firstOrNull { it.id == id }?.let { poi(it, st) }
+        }) { TasksRepository.completa(id) }
+
     fun salta(id: String, giorni: Int) = agisci("Saltato") { TasksRepository.salta(id, giorni) }
 
     fun fallisci(id: String) = agisci("Segnato come fallito") { TasksRepository.fallisci(id) }
@@ -407,7 +418,11 @@ class TasksViewModel : ViewModel() {
         }
     }
 
-    private fun agisci(fatto: String, azione: suspend () -> TasksRepository.Esito) {
+    private fun agisci(
+        fatto: String,
+        dopo: (() -> Unit)? = null,
+        azione: suspend () -> TasksRepository.Esito,
+    ) {
         viewModelScope.launch {
             try {
                 val esito = azione()
@@ -422,6 +437,7 @@ class TasksViewModel : ViewModel() {
                 // La prossima occorrenza la decide il server: l'unico modo di
                 // sapere com'è rimasto il task è rileggerlo.
                 ricaricaTask()
+                dopo?.invoke()
             } catch (e: Exception) {
                 Log.w(TAG, "azione non riuscita", e)
                 _state.value = _state.value.copy(
