@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.26.6</title>
+  <title>Peso e Calorie v4.26.7</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -447,7 +447,6 @@
         .grafo-nodo:first-child .gn-pos::before { left: 50%; } .grafo-nodo:last-child .gn-pos::before { right: 50%; }
         .grafo-nodo .gn-data { font-size: 11px; color: #6B7280; white-space: nowrap; }
         /* v4.21.0: giorno senza pesata, peso interpolato dal database (time = 'Interp.'). */
-        .grafo-nodo .gn-interp { font-size: 10px; color: #6C5CE7; font-style: italic; white-space: nowrap; }
         .grafo-nodo.interp .gn-cerchio { border-style: dashed; }
         .grafo-nodo.oggi .gn-data { color: #FF3366; font-weight: bold; }
         .grafo-nodo .gn-cerchio { min-width: 3.6rem; min-height: 3.6rem; padding: 4px; border-radius: 50%; box-sizing: border-box;
@@ -1902,8 +1901,8 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.26.6';
-        var BUILD_TIME  = '2026-12-13T16:00:00Z';
+        var APP_VERSION = 'v4.26.7';
+        var BUILD_TIME  = '2026-12-15T18:30:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -5982,7 +5981,7 @@
                 html += '<button type="button" class="' + cls + '" data-day="' + n.day + '" onclick="' + tocco + '">'
                       + '<span class="gn-data">' + (n.day === oggi ? 'Oggi' : GS[d.getDay()] + ' ' + n.day.slice(8, 10) + '/' + n.day.slice(5, 7)) + '</span>'
                       + '<span class="gn-pos"><span class="gn-cerchio">' + dentro + '</span></span>'
-                      + (n.interp ? '<span class="gn-interp">〰 interpolata</span>' : '') + '</button>';
+                      + '</button>';
             });
             html += '</div></div>';
             box.innerHTML = html;

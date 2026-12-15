@@ -1425,7 +1425,7 @@ qualunque lunghezza, tutto lo storico.
 - ⚠️ **Contano come pesate**: entrano nella media mobile, quindi in `ps_punti` (target del piano,
   perché `target_weight` è NULL). Oggi senza pesata non si interpola: manca la pesata dopo.
 - Il filtro delle pesate anomale le lascia passare come le manuali.
-- A schermo: «〰 interpolata» sotto il nodo del grafo, nella tabella e nel dettaglio del giorno
+- A schermo: «〰 interpolata» nella tabella e nel dettaglio del giorno; **non più sotto il nodo del grafo** (web v4.26.7, APK 1.0.191)
   (`isInterpolata()` nel web, `Pesata.interpolata` nel nativo, gemelli).
 - La migration ha rifatto `total_score` degli obiettivi chiusi con le regole di oggi, contando
   fino a min(fine, giorno prima dell'inizio dell'obiettivo successivo, oggi): la data di

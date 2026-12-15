@@ -915,15 +915,6 @@ private fun NodoGiorno(n: NodoGrafo, oggi: Boolean, scelto: Boolean, onTocca: ()
                 }
             }
         }
-        if (n.interpolata && !n.nascosto) {
-            Text(
-                "〰 interpolata",
-                color = ViolaNodo,
-                fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-            )
-        }
     }
 }
 
