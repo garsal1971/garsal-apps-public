@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.33.0</title>
+    <title>Tasks v19.34.0</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -2437,8 +2437,8 @@
     </div>
 
     <script>
-        const APP_VERSION = 'v19.33.0';
-        const BUILD_TIME  = '2026-12-14T10:00:00Z';
+        const APP_VERSION = 'v19.34.0';
+        const BUILD_TIME  = '2026-12-15T11:00:00Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -8011,6 +8011,68 @@
             showToast('❌ Workflow fallito (' + (wfPts.task_failure || 0) + ' pt)');
         }
 
+        // ⋯ Altre azioni (v19.34.0): sulla scheda della Panoramica resta visibile solo «Completa»
+        // (o «Gestisci» / «👁 Mostra»); le altre stanno in un menù, perché in fila sforavano la scheda.
+        // Le voci seguono le stesse regole di prima: clona se non workflow, fallisci se non libera
+        // ripetizione, salta solo con una prossima occorrenza, nascondi ed escalation solo sugli scaduti.
+        function vociMenuTask(task, sectionColor) {
+            const v = [];
+            if (task.type !== 'workflow' && sectionColor !== 'nascosti') {
+                v.push(['completaEClona', '✅📋 Completa e clona', '#0E7C66']);
+                if (task.type !== 'free_repeat') v.push(['failTask', '❌ Fallisci', '#E74C3C']);
+                if (['recurring', 'simple_recurring', 'multiple'].includes(task.type)) v.push(['skipTask', '⏭ Salta', '#2563EB']);
+            }
+            if (sectionColor === 'var(--danger)') {
+                v.push(['nascondiTask', '🙈 Nascondi', '#6B7280']);
+                v.push(['apriEscalation', '🚨 Escalation', '#B91C1C']);
+            }
+            return v;
+        }
+
+        function pulsanteMenuTask(task, sectionColor) {
+            if (!vociMenuTask(task, sectionColor).length) return '';
+            return `<button title="Altre azioni" aria-label="Altre azioni" style="background: #E5E7EB; color: #1F2937; border: none; padding: 0.25rem 0.75rem; border-radius: 0; font-size: 1.1rem; font-weight: 900; cursor: pointer; line-height: 1;" onclick="event.stopPropagation(); apriMenuTask(this, '${task.id}', '${sectionColor}')">⋯</button>`;
+        }
+
+        function chiudiMenuTask() {
+            document.getElementById('menuAzioniTask')?.remove();
+        }
+
+        function apriMenuTask(btn, id, sectionColor) {
+            const giaAperto = document.getElementById('menuAzioniTask');
+            chiudiMenuTask();
+            if (giaAperto && giaAperto.dataset.id === id) return;
+            const task = (typeof tasks !== 'undefined' ? tasks : []).find(t => String(t.id) === String(id)) || { id, type: '' };
+            const voci = vociMenuTask(task, sectionColor);
+            const m = document.createElement('div');
+            m.id = 'menuAzioniTask';
+            m.dataset.id = id;
+            m.style.cssText = 'position: fixed; z-index: 3000; background: white; box-shadow: 0 6px 20px rgba(0,0,0,0.25); display: flex; flex-direction: column; min-width: 12rem; max-width: 90vw;';
+            m.innerHTML = voci.map(([fn, testo, colore]) =>
+                `<button data-fn="${fn}" style="background: white; color: ${colore}; border: none; border-left: 4px solid ${colore}; text-align: left; padding: 0.7rem 1rem; font-size: 1rem; font-weight: 600; cursor: pointer; min-height: 2.75rem;">${testo}</button>`).join('');
+            m.addEventListener('click', e => {
+                e.stopPropagation();
+                const b = e.target.closest('button[data-fn]');
+                if (!b) return;
+                chiudiMenuTask();
+                window[b.dataset.fn](id);
+            });
+            document.body.appendChild(m);
+            const r = btn.getBoundingClientRect();
+            const w = m.offsetWidth, h = m.offsetHeight;
+            let left = Math.min(r.left, window.innerWidth - w - 8);
+            let top = r.bottom + 4;
+            if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+            m.style.left = Math.max(8, left) + 'px';
+            m.style.top = top + 'px';
+        }
+
+        document.addEventListener('click', e => {
+            if (!e.target.closest('#menuAzioniTask')) chiudiMenuTask();
+        });
+        window.addEventListener('scroll', chiudiMenuTask, true);
+        window.addEventListener('resize', chiudiMenuTask);
+
         // 📋 Completa e clona (v19.33.0): prima il completamento (stessa RPC), poi il popup «Clona Task».
         // Se il completamento non va a buon fine il popup non si apre.
         async function completaEClona(id) {
@@ -9673,8 +9735,7 @@ Per attivarle:
                             </div>
                             <div style="display: flex; gap: 0.4rem; align-items: center;">
                                 <button style="background: #F59E0B; color: #1F2937; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); openWorkflowPopup('${task.id}')">Gestisci</button>
-                                ${sectionColor === 'var(--danger)' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); nascondiTask('${task.id}')">🙈 Nascondi</button>` : ''}
-                                ${sectionColor === 'var(--danger)' ? `<button style="background: #B91C1C; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); apriEscalation('${task.id}')">🚨 Escalation</button>` : ''}
+                                ${pulsanteMenuTask(task, sectionColor)}
                                 ${sectionColor === 'nascosti' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); mostraTask('${task.id}')">👁 Mostra</button>` : ''}
                             </div>
                             ${sectionColor === 'nascosti' ? `<div class="dash-task-meta" style="margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted);">🙈 Nascosto fino al ${task.nascosto_fino.split('-').reverse().join('/')}</div>` : ''}
@@ -9697,11 +9758,7 @@ Per attivarle:
                         </div>
                         <div class="dash-task-actions" style="display: flex; gap: 0.4rem; align-items: center;">
                             <button style="background: #00B894; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); completeTask('${task.id}')">Completa</button>
-                            ${task.type !== 'workflow' ? `<button style="background: #0E7C66; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); completaEClona('${task.id}')">✅📋 Completa e clona</button>` : ''}
-                            ${task.type !== 'free_repeat' ? `<button style="background: #E74C3C; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); failTask('${task.id}')">Fallisci</button>` : ''}
-                            ${(task.type === 'recurring' || task.type === 'simple_recurring' || task.type === 'multiple') ? `<button style="background: #2563EB; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); skipTask('${task.id}')">Salta</button>` : ''}
-                            ${sectionColor === 'var(--danger)' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); nascondiTask('${task.id}')">🙈 Nascondi</button>` : ''}
-                                ${sectionColor === 'var(--danger)' ? `<button style="background: #B91C1C; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); apriEscalation('${task.id}')">🚨 Escalation</button>` : ''}
+                            ${pulsanteMenuTask(task, sectionColor)}
                             ${sectionColor === 'nascosti' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); mostraTask('${task.id}')">👁 Mostra</button>` : ''}
                         </div>
                         ${sectionColor === 'nascosti' ? `<div class="dash-task-meta" style="margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted);">🙈 Nascosto fino al ${task.nascosto_fino.split('-').reverse().join('/')}</div>` : ''}
