@@ -14,6 +14,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -46,7 +54,8 @@ import com.garsal.appsphere.core.larghezzaPulsanti
  * **Completa** sempre, **Fallisci** su tutto tranne i `free_repeat`, **Salta**
  * solo su `recurring`, `simple_recurring` e `multiple` — sono gli unici tipi
  * che hanno una prossima occorrenza a cui saltare, e su un `single`
- * `task_skip` chiederebbe di quanti giorni spostarlo.
+ * `task_skip` chiederebbe di quanti giorni spostarlo. In vista resta solo
+ * **Completa** (e 👁 Mostra sui nascosti): le altre stanno nel menù ⋯, come sul web.
  *
  * Le file della scheda — segno e data, etichette, titolo, pulsanti —
  * stanno **ognuna su una riga sola** e non vanno a capo: coi caratteri di
@@ -75,7 +84,7 @@ fun VistaPanoramica(
     }
 
     val azioni = AzioniScheda(onApri, onCompleta, onCompletaEClona, onFallisci, onSalta, onNascondi, onMostra, onEscalation, onFermaEscalation)
-    val larghezzaPulsanti = larghezzaPulsanti(listOf(COMPLETA, COMPLETA_CLONA, FALLISCI, SALTA, NASCONDI, MOSTRA, ESCALATION))
+    val larghezzaPulsanti = larghezzaPulsanti(listOf(COMPLETA, MOSTRA))
 
     LazyColumn(
         contentPadding = PaddingValues(10.dp, 6.dp, 10.dp, 88.dp),
@@ -283,25 +292,49 @@ private fun SchedaTask(
             )
         }
 
-        RigaScorrevole(Arrangement.spacedBy(8.dp)) {
+        // Gemella di pulsanteMenuTask() / vociMenuTask() in tasks.html (v19.34.0): in vista resta
+        // solo Completa (e 👁 Mostra sui nascosti), le altre azioni stanno nel menù ⋯, perché in
+        // fila sforavano la scheda. Le voci seguono le stesse regole di prima.
+        val voci = buildList<Triple<String, Color, () -> Unit>> {
+            if (task.tipo != "workflow" && modo != Modo.NASCOSTO) {
+                add(Triple(COMPLETA_CLONA, Color(0xFF0E7C66), { azioni.completaEClona(task) }))
+                if (task.tipo != "free_repeat") add(Triple(FALLISCI, Palette.danger, { azioni.fallisci(task) }))
+                if (task.tipo in TIPI_CON_SALTA) add(Triple(SALTA, Palette.accent, { azioni.salta(task) }))
+            }
+            if (modo == Modo.SCADUTO) {
+                add(Triple(NASCONDI, Palette.muted, { azioni.nascondi(task) }))
+                add(Triple(ESCALATION, Palette.danger, { azioni.escalation(task) }))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Pillola(COMPLETA, Palette.success, larghezzaPulsanti) { azioni.completa(task) }
-            // ✅📋 Completa e clona: come sul web, non sui workflow (si chiudono dagli step).
-            if (task.tipo != "workflow") {
-                Pillola(COMPLETA_CLONA, Color(0xFF0E7C66), larghezzaPulsanti) { azioni.completaEClona(task) }
+            if (modo == Modo.NASCOSTO) {
+                Pillola(MOSTRA, Palette.muted, larghezzaPulsanti) { azioni.mostra(task) }
             }
-            if (task.tipo != "free_repeat") {
-                Pillola(FALLISCI, Palette.danger, larghezzaPulsanti) { azioni.fallisci(task) }
-            }
-            if (task.tipo in TIPI_CON_SALTA) {
-                Pillola(SALTA, Palette.accent, larghezzaPulsanti) { azioni.salta(task) }
-            }
-            when (modo) {
-                Modo.SCADUTO -> {
-                    Pillola(NASCONDI, Palette.muted, larghezzaPulsanti) { azioni.nascondi(task) }
-                    Pillola(ESCALATION, Palette.danger, larghezzaPulsanti) { azioni.escalation(task) }
+            if (voci.isNotEmpty()) {
+                var aperto by remember { mutableStateOf(false) }
+                Box {
+                    Text(
+                        text = "⋯",
+                        color = Palette.dark,
+                        fontWeight = FontWeight.Black,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xFFE5E7EB))
+                            .clickable { aperto = true }
+                            .semantics { contentDescription = "Altre azioni" }
+                            .padding(horizontal = 18.dp, vertical = 10.dp),
+                    )
+                    DropdownMenu(expanded = aperto, onDismissRequest = { aperto = false }) {
+                        voci.forEach { (testo, colore, azione) ->
+                            DropdownMenuItem(
+                                text = { Text(testo, color = colore, fontWeight = FontWeight.SemiBold) },
+                                onClick = { aperto = false; azione() },
+                            )
+                        }
+                    }
                 }
-                Modo.NASCOSTO -> Pillola(MOSTRA, Palette.muted, larghezzaPulsanti) { azioni.mostra(task) }
-                Modo.NORMALE -> Unit
             }
         }
 
