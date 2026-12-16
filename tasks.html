@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.34.0</title>
+    <title>Tasks v19.35.0</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -2437,8 +2437,8 @@
     </div>
 
     <script>
-        const APP_VERSION = 'v19.34.0';
-        const BUILD_TIME  = '2026-12-15T11:00:00Z';
+        const APP_VERSION = 'v19.35.0';
+        const BUILD_TIME  = '2026-12-16T11:00:00Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -8029,10 +8029,46 @@
             return v;
         }
 
+        // v19.35.0: le voci stanno anche sulla scheda, in fila dopo «Completa»/«Gestisci». Quelle che
+        // non ci stanno le nasconde adattaAzioniTask() partendo dall'ultima, e il ⋯ mostra solo quelle.
         function pulsanteMenuTask(task, sectionColor) {
-            if (!vociMenuTask(task, sectionColor).length) return '';
-            return `<button title="Altre azioni" aria-label="Altre azioni" style="background: #E5E7EB; color: #1F2937; border: none; padding: 0.25rem 0.75rem; border-radius: 0; font-size: 1.1rem; font-weight: 900; cursor: pointer; line-height: 1;" onclick="event.stopPropagation(); apriMenuTask(this, '${task.id}', '${sectionColor}')">⋯</button>`;
+            const voci = vociMenuTask(task, sectionColor);
+            if (!voci.length) return '';
+            const extra = voci.map(([fn, testo, colore]) =>
+                `<button class="dash-azione-extra" data-fn="${fn}" style="background: ${colore}; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap; flex-shrink: 0;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); ${fn}('${task.id}')">${testo}</button>`).join('');
+            return extra + `<button class="dash-azione-altre" title="Altre azioni" aria-label="Altre azioni" style="background: #E5E7EB; color: #1F2937; border: none; padding: 0.25rem 0.75rem; border-radius: 0; font-size: 1.1rem; font-weight: 900; cursor: pointer; line-height: 1; flex-shrink: 0;" onclick="event.stopPropagation(); apriMenuTask(this, '${task.id}', '${sectionColor}')">⋯</button>`;
         }
+
+        // Mostra sulla riga tutti i pulsanti che ci stanno; quelli che sforano restano nel ⋯.
+        // «Completa» (o «Gestisci») resta sempre. Senza voci fuori, il ⋯ sparisce.
+        function adattaRigaAzioni(riga) {
+            if (!riga.clientWidth) return;
+            const extra = [...riga.querySelectorAll('.dash-azione-extra')];
+            const altre = riga.querySelector('.dash-azione-altre');
+            if (!altre) return;
+            extra.forEach(b => b.style.display = 'flex');
+            altre.style.display = 'none';
+            if (riga.scrollWidth <= riga.clientWidth) return;
+            altre.style.display = '';
+            for (let i = extra.length - 1; i >= 0 && riga.scrollWidth > riga.clientWidth; i--) {
+                extra[i].style.display = 'none';
+            }
+        }
+
+        const osservaAzioniTask = typeof ResizeObserver !== 'undefined'
+            ? new ResizeObserver(voci => voci.forEach(v => adattaRigaAzioni(v.target)))
+            : null;
+
+        function adattaAzioniTask() {
+            const righe = document.querySelectorAll('.dash-task-actions');
+            if (osservaAzioniTask) {
+                osservaAzioniTask.disconnect();
+                righe.forEach(r => osservaAzioniTask.observe(r));
+            } else {
+                righe.forEach(adattaRigaAzioni);
+            }
+        }
+        window.addEventListener('resize', () => document.querySelectorAll('.dash-task-actions').forEach(adattaRigaAzioni));
 
         function chiudiMenuTask() {
             document.getElementById('menuAzioniTask')?.remove();
@@ -8043,7 +8079,10 @@
             chiudiMenuTask();
             if (giaAperto && giaAperto.dataset.id === id) return;
             const task = (typeof tasks !== 'undefined' ? tasks : []).find(t => String(t.id) === String(id)) || { id, type: '' };
-            const voci = vociMenuTask(task, sectionColor);
+            const riga = btn.closest('.dash-task-actions');
+            const nascoste = riga ? [...riga.querySelectorAll('.dash-azione-extra')].filter(b => b.style.display === 'none').map(b => b.dataset.fn) : null;
+            const voci = vociMenuTask(task, sectionColor).filter(([fn]) => !nascoste || nascoste.includes(fn));
+            if (!voci.length) return;
             const m = document.createElement('div');
             m.id = 'menuAzioniTask';
             m.dataset.id = id;
@@ -9733,7 +9772,7 @@ Per attivarle:
                             <div style="margin-bottom: 0.5rem;">
                                 <h3 class="dash-task-title" style="margin: 0; font-size: var(--dash-title-size); color: #1F2937; font-weight: 400; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${task.title}</h3>
                             </div>
-                            <div style="display: flex; gap: 0.4rem; align-items: center;">
+                            <div class="dash-task-actions" style="display: flex; flex-wrap: nowrap; overflow: hidden; gap: 0.4rem; align-items: center;">
                                 <button style="background: #F59E0B; color: #1F2937; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); openWorkflowPopup('${task.id}')">Gestisci</button>
                                 ${pulsanteMenuTask(task, sectionColor)}
                                 ${sectionColor === 'nascosti' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); mostraTask('${task.id}')">👁 Mostra</button>` : ''}
@@ -9756,7 +9795,7 @@ Per attivarle:
                         <div onclick="viewTask('${task.id}')" style="cursor: pointer; margin-bottom: 0.5rem;">
                             <h3 class="dash-task-title" style="margin: 0; font-size: var(--dash-title-size); color: #1F2937; font-weight: 400; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${task.title}</h3>
                         </div>
-                        <div class="dash-task-actions" style="display: flex; gap: 0.4rem; align-items: center;">
+                        <div class="dash-task-actions" style="display: flex; flex-wrap: nowrap; overflow: hidden; gap: 0.4rem; align-items: center;">
                             <button style="background: #00B894; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); completeTask('${task.id}')">Completa</button>
                             ${pulsanteMenuTask(task, sectionColor)}
                             ${sectionColor === 'nascosti' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); mostraTask('${task.id}')">👁 Mostra</button>` : ''}
@@ -9920,6 +9959,7 @@ Per attivarle:
             html += `</div>`; // chiude dash-sections-grid
 
             container.innerHTML = html;
+            adattaAzioniTask();
         }
 
         function renderWeekView() {
