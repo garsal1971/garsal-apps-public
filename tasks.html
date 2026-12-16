@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.36.0</title>
+    <title>Tasks v19.36.1</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -2437,8 +2437,8 @@
     </div>
 
     <script>
-        const APP_VERSION = 'v19.36.0';
-        const BUILD_TIME  = '2026-12-16T12:40:00Z';
+        const APP_VERSION = 'v19.36.1';
+        const BUILD_TIME  = '2026-12-16T13:00:00Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -9808,7 +9808,7 @@ Per attivarle:
                         </div>
                         <div class="dash-task-actions" style="display: flex; flex-wrap: nowrap; overflow: hidden; width: 0; min-width: 100%; gap: 0.4rem; align-items: center;">
                             ${pulsantePrimaTask(task, sectionColor)}
-                            <button style="background: #00B894; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); completeTask('${task.id}')">Completa</button>
+                            <button style="background: #00B894; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); completeTask('${task.id}')">✅ Completa</button>
                             ${pulsanteMenuTask(task, sectionColor)}
                             ${sectionColor === 'nascosti' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); mostraTask('${task.id}')">👁 Mostra</button>` : ''}
                         </div>
