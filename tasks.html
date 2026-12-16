@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.35.1</title>
+    <title>Tasks v19.36.0</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -2437,8 +2437,8 @@
     </div>
 
     <script>
-        const APP_VERSION = 'v19.35.1';
-        const BUILD_TIME  = '2026-12-16T12:10:00Z';
+        const APP_VERSION = 'v19.36.0';
+        const BUILD_TIME  = '2026-12-16T12:40:00Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -8017,25 +8017,33 @@
         // ripetizione, salta solo con una prossima occorrenza, nascondi ed escalation solo sugli scaduti.
         function vociMenuTask(task, sectionColor) {
             const v = [];
+            if (sectionColor === 'var(--danger)') v.push(['nascondiTask', '🙈 Nascondi', '#6B7280']);
             if (task.type !== 'workflow' && sectionColor !== 'nascosti') {
                 v.push(['completaEClona', '✅📋 Completa e clona', '#0E7C66']);
                 if (task.type !== 'free_repeat') v.push(['failTask', '❌ Fallisci', '#E74C3C']);
                 if (['recurring', 'simple_recurring', 'multiple'].includes(task.type)) v.push(['skipTask', '⏭ Salta', '#2563EB']);
             }
-            if (sectionColor === 'var(--danger)') {
-                v.push(['nascondiTask', '🙈 Nascondi', '#6B7280']);
-                v.push(['apriEscalation', '🚨 Escalation', '#B91C1C']);
-            }
+            if (sectionColor === 'var(--danger)') v.push(['apriEscalation', '🚨 Escalation', '#B91C1C']);
             return v;
         }
 
         // v19.35.0: le voci stanno anche sulla scheda, in fila dopo «Completa»/«Gestisci». Quelle che
         // non ci stanno le nasconde adattaAzioniTask() partendo dall'ultima, e il ⋯ mostra solo quelle.
+        // v19.36.0: l'ordine sulla scheda è 🙈 Nascondi, Completa (o Gestisci), Completa e clona,
+        // Fallisci, Salta, Escalation. Nascondi sta PRIMA di Completa: lo disegna pulsantePrimaTask.
+        // Restando la prima dei pulsanti in più, è l'ultima a finire nel ⋯.
+        const AZIONI_PRIMA = ['nascondiTask'];
+        function pulsanteExtraTask(task, [fn, testo, colore]) {
+            return `<button class="dash-azione-extra" data-fn="${fn}" style="background: ${colore}; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap; flex-shrink: 0;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); ${fn}('${task.id}')">${testo}</button>`;
+        }
+        function pulsantePrimaTask(task, sectionColor) {
+            return vociMenuTask(task, sectionColor).filter(([fn]) => AZIONI_PRIMA.includes(fn)).map(v => pulsanteExtraTask(task, v)).join('');
+        }
         function pulsanteMenuTask(task, sectionColor) {
-            const voci = vociMenuTask(task, sectionColor);
-            if (!voci.length) return '';
-            const extra = voci.map(([fn, testo, colore]) =>
-                `<button class="dash-azione-extra" data-fn="${fn}" style="background: ${colore}; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap; flex-shrink: 0;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); ${fn}('${task.id}')">${testo}</button>`).join('');
+            const tutte = vociMenuTask(task, sectionColor);
+            if (!tutte.length) return '';
+            const voci = tutte.filter(([fn]) => !AZIONI_PRIMA.includes(fn));
+            const extra = voci.map(v => pulsanteExtraTask(task, v)).join('');
             return extra + `<button class="dash-azione-altre" title="Altre azioni" aria-label="Altre azioni" style="background: #E5E7EB; color: #1F2937; border: none; padding: 0.25rem 0.75rem; border-radius: 0; font-size: 1.1rem; font-weight: 900; cursor: pointer; line-height: 1; flex-shrink: 0;" onclick="event.stopPropagation(); apriMenuTask(this, '${task.id}', '${sectionColor}')">⋯</button>`;
         }
 
@@ -9775,6 +9783,7 @@ Per attivarle:
                                 <h3 class="dash-task-title" style="margin: 0; font-size: var(--dash-title-size); color: #1F2937; font-weight: 400; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${task.title}</h3>
                             </div>
                             <div class="dash-task-actions" style="display: flex; flex-wrap: nowrap; overflow: hidden; width: 0; min-width: 100%; gap: 0.4rem; align-items: center;">
+                                ${pulsantePrimaTask(task, sectionColor)}
                                 <button style="background: #F59E0B; color: #1F2937; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); openWorkflowPopup('${task.id}')">Gestisci</button>
                                 ${pulsanteMenuTask(task, sectionColor)}
                                 ${sectionColor === 'nascosti' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); mostraTask('${task.id}')">👁 Mostra</button>` : ''}
@@ -9798,6 +9807,7 @@ Per attivarle:
                             <h3 class="dash-task-title" style="margin: 0; font-size: var(--dash-title-size); color: #1F2937; font-weight: 400; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${task.title}</h3>
                         </div>
                         <div class="dash-task-actions" style="display: flex; flex-wrap: nowrap; overflow: hidden; width: 0; min-width: 100%; gap: 0.4rem; align-items: center;">
+                            ${pulsantePrimaTask(task, sectionColor)}
                             <button style="background: #00B894; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); completeTask('${task.id}')">Completa</button>
                             ${pulsanteMenuTask(task, sectionColor)}
                             ${sectionColor === 'nascosti' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); mostraTask('${task.id}')">👁 Mostra</button>` : ''}
