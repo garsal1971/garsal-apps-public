@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ClasseViva v1.5.1</title>
+<title>ClasseViva v1.5.2</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* Layout: colonna unica — sincronizza, poi le schede (Voti / Assenze / Agenda / Lezioni / Insegnanti) */
@@ -133,8 +133,8 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
 
 <script src="scuola-ada.js"></script>
 <script>
-var APP_VERSION = 'v1.5.1';
-var BUILD_TIME  = '2026-12-17T11:00:00Z';
+var APP_VERSION = 'v1.5.2';
+var BUILD_TIME  = '2026-12-17T12:00:00Z';
 console.log('%c CLASSEVIVA ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
   'background:#D4145A;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
   'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -327,6 +327,7 @@ const TIPO_ASS = { ABA0: ['assenza', 'Assenza'], ABR0: ['ritardo', 'Ritardo'], A
 // (evtHPos) in poi, secondo l'orario di quel giorno della settimana. Uscita senza ora = metà delle
 // ore di quel giorno, stimata. Un giorno senza orario (domenica) vale la media ore sett. / 6. I ritardi non contano.
 const GIORNI_ANNO = 200;
+const LIMITE_PCT = 25; // oltre il 25 % di assenze l'anno non è valido
 function percAssenze() {
   if (!S.orario || !S.orario.length) return null;
   const oreSett = S.orario.reduce((t, o) => t + (Number(o.durata) || 0), 0);
@@ -344,7 +345,7 @@ function percAssenze() {
     if (h >= 1) ore += Math.max(0, tot - (h - 1));
     else { ore += tot / 2; nStima++; }
   });
-  return { ore, anno, pct: ore / anno * 100, nAss, nUsc, nStima };
+  return { ore, anno, pct: ore / anno * 100, restano: anno * LIMITE_PCT / 100 - ore, nAss, nUsc, nStima };
 }
 function vistaAssenze() {
   if (!S.assenze.length) return `<p class="hint">${S.letto.assenze ? 'Nessuna assenza quest\'anno.' : 'Nessuna assenza salvata: tocca 🔄 Sincronizza dall\'app (serve AppSfera Web 1.2.12 o successiva).'}</p>`;
@@ -356,7 +357,7 @@ function vistaAssenze() {
   const kpi = (n, t) => `<div><span class="big">${n}</span> <span class="hint">${t}</span></div>`;
   const lista = S.assenze.slice().sort((a, b) => (b.evtDate || '').localeCompare(a.evtDate || ''));
   const p = percAssenze();
-  const pctHtml = p ? `${kpi(num(p.pct) + '%', 'dell\'anno')}` : '';
+  const pctHtml = p ? `${kpi(num(p.pct) + '%', 'dell\'anno')}${p.restano >= 0 ? kpi(num(p.restano), 'ore prima del ' + LIMITE_PCT + '%') : kpi('<span style="color:var(--danger)">' + num(-p.restano) + '</span>', 'ore oltre il ' + LIMITE_PCT + '%')}` : '';
   const pctNota = p ? `<p class="hint" style="margin:8px 0 0">📊 ${num(p.ore)} ore perse su ${num(p.anno)} (${GIORNI_ANNO} giorni × ${num(p.anno / GIORNI_ANNO)} ore): ${p.nAss} assenze e ${p.nUsc} uscite, ritardi esclusi.${p.nStima ? ` ${p.nStima === 1 ? 'Un\'uscita senza ora è contata' : p.nStima + ' uscite senza ora sono contate'} come metà delle ore del suo giorno (stima).` : ''}</p>`
     : '<p class="hint" style="margin:8px 0 0">📊 Percentuale sull\'anno non disponibile: manca l\'orario settimanale.</p>';
   return `<div class="card"><div class="kpi">${pctHtml}${kpi(conta('assenza'), 'assenze')}${kpi(conta('ritardo'), 'ritardi')}${kpi(conta('uscita'), 'uscite')}${kpi(daGiust, 'da giustificare')}${nAppr ? kpi(nAppr, 'in approvazione') : ''}</div>${pctNota}</div>
