@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ClasseViva v1.5.0</title>
+<title>ClasseViva v1.5.1</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* Layout: colonna unica — sincronizza, poi le schede (Voti / Assenze / Agenda / Lezioni / Insegnanti) */
@@ -133,8 +133,8 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
 
 <script src="scuola-ada.js"></script>
 <script>
-var APP_VERSION = 'v1.5.0';
-var BUILD_TIME  = '2026-12-17T10:00:00Z';
+var APP_VERSION = 'v1.5.1';
+var BUILD_TIME  = '2026-12-17T11:00:00Z';
 console.log('%c CLASSEVIVA ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
   'background:#D4145A;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
   'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -323,9 +323,9 @@ document.addEventListener('click', e => {
 // ABR0 ritardo, ABR1 ritardo breve, ABU0 uscita anticipata.
 const TIPO_ASS = { ABA0: ['assenza', 'Assenza'], ABR0: ['ritardo', 'Ritardo'], ABR1: ['ritardo', 'Ritardo breve'], ABU0: ['uscita', 'Uscita anticipata'] };
 // 📊 Percentuale delle assenze sull'anno: 200 giorni di scuola, un giorno = ore settimanali / 6.
-// Un'assenza (ABA0) vale un giorno; un'uscita (ABU0) le ore del suo giorno dall'ora d'uscita
-// (evtHPos) in poi, secondo l'orario di quel giorno della settimana. Uscita senza ora = mezza
-// giornata, stimata. I ritardi non contano.
+// Un'assenza (ABA0) vale le ore del suo giorno della settimana (lunedì = ore del lunedì…); un'uscita (ABU0) le ore del suo giorno dall'ora d'uscita
+// (evtHPos) in poi, secondo l'orario di quel giorno della settimana. Uscita senza ora = metà delle
+// ore di quel giorno, stimata. Un giorno senza orario (domenica) vale la media ore sett. / 6. I ritardi non contano.
 const GIORNI_ANNO = 200;
 function percAssenze() {
   if (!S.orario || !S.orario.length) return null;
@@ -335,14 +335,14 @@ function percAssenze() {
   const oreDi = g => S.orario.filter(o => Number(o.giorno) === g).reduce((t, o) => t + (Number(o.durata) || 0), 0);
   let ore = 0, nAss = 0, nUsc = 0, nStima = 0;
   S.assenze.forEach(a => {
-    if (a.evtCode === 'ABA0') { ore += giorno; nAss++; return; }
-    if (a.evtCode !== 'ABU0') return;
+    if (a.evtCode !== 'ABA0' && a.evtCode !== 'ABU0') return;
+    const gs = a.evtDate ? new Date(a.evtDate.slice(0, 10) + 'T12:00:00').getDay() : 0; // 1-6 = lun-sab
+    const tot = (gs >= 1 && gs <= 6 ? oreDi(gs) : 0) || giorno;
+    if (a.evtCode === 'ABA0') { ore += tot; nAss++; return; }
     nUsc++;
     const h = Number(a.evtHPos);
-    const gs = a.evtDate ? new Date(a.evtDate.slice(0, 10) + 'T12:00:00').getDay() : 0; // 1-6 = lun-sab
-    const tot = gs >= 1 && gs <= 6 ? oreDi(gs) : 0;
-    if (h >= 1 && tot) ore += Math.max(0, tot - (h - 1));
-    else { ore += giorno / 2; nStima++; }
+    if (h >= 1) ore += Math.max(0, tot - (h - 1));
+    else { ore += tot / 2; nStima++; }
   });
   return { ore, anno, pct: ore / anno * 100, nAss, nUsc, nStima };
 }
@@ -357,7 +357,7 @@ function vistaAssenze() {
   const lista = S.assenze.slice().sort((a, b) => (b.evtDate || '').localeCompare(a.evtDate || ''));
   const p = percAssenze();
   const pctHtml = p ? `${kpi(num(p.pct) + '%', 'dell\'anno')}` : '';
-  const pctNota = p ? `<p class="hint" style="margin:8px 0 0">📊 ${num(p.ore)} ore perse su ${num(p.anno)} (${GIORNI_ANNO} giorni × ${num(p.anno / GIORNI_ANNO)} ore): ${p.nAss} assenze e ${p.nUsc} uscite, ritardi esclusi.${p.nStima ? ` ${p.nStima === 1 ? 'Un\'uscita senza ora è contata' : p.nStima + ' uscite senza ora sono contate'} come mezza giornata (stima).` : ''}</p>`
+  const pctNota = p ? `<p class="hint" style="margin:8px 0 0">📊 ${num(p.ore)} ore perse su ${num(p.anno)} (${GIORNI_ANNO} giorni × ${num(p.anno / GIORNI_ANNO)} ore): ${p.nAss} assenze e ${p.nUsc} uscite, ritardi esclusi.${p.nStima ? ` ${p.nStima === 1 ? 'Un\'uscita senza ora è contata' : p.nStima + ' uscite senza ora sono contate'} come metà delle ore del suo giorno (stima).` : ''}</p>`
     : '<p class="hint" style="margin:8px 0 0">📊 Percentuale sull\'anno non disponibile: manca l\'orario settimanale.</p>';
   return `<div class="card"><div class="kpi">${pctHtml}${kpi(conta('assenza'), 'assenze')}${kpi(conta('ritardo'), 'ritardi')}${kpi(conta('uscita'), 'uscite')}${kpi(daGiust, 'da giustificare')}${nAppr ? kpi(nAppr, 'in approvazione') : ''}</div>${pctNota}</div>
     <div class="card giorno" style="margin-top:12px">${lista.map(a => { const [c, t] = tipo(a), app = inAppr(a), id = esc(a.evtId);
