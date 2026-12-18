@@ -1,7 +1,9 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "1.6.0";
+const VERSION = "1.6.1";
+// Scoperto concesso sul Conto Spese Personali, tolto dal saldo letto dalla banca.
+const SCOPERTO_CONTO = 10000;
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -376,7 +378,9 @@ serve(async (req) => {
       try { v = st?.value ? JSON.parse(st.value) : null; } catch { v = null; }
       if (v && Number.isFinite(Number(v.importo)) && v.conto) {
         const { data: bc } = await supabase.from("cm_bank_connections").select("user_id").eq("id", v.conto).maybeSingle();
-        if (bc?.user_id) { contoSal = Number(v.importo); contoSalUser = bc.user_id; }
+        // Al netto dello scoperto concesso (SCOPERTO_CONTO, lo stesso di finanza.html e
+        // spese-personali.html): il saldo della banca lo comprende.
+        if (bc?.user_id) { contoSal = Number(v.importo) - SCOPERTO_CONTO; contoSalUser = bc.user_id; }
       }
     } catch (e) {
       log("WARN", "Saldo Spese Personali non letto", { message: (e as Error).message });
