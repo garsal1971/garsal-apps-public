@@ -3166,6 +3166,11 @@ dello snapshot resta con la liquidità dei fondi dentro, per non spezzare la ser
 chiave nuova in `details`. Dal 27 novembre 2026 la serie di patrimonio e asset fa un gradino pari
 al saldo.
 
+⚠️ **Il saldo del conto personale si mostra al netto di 10.000 € di scoperto** (Spese Personali
+v1.3.1, Finanza v1.48.3, save-snapshot v1.6.1): `SCOPERTO_CONTO`, scritto in tre posti da cambiare
+insieme. `cm_settings.sal_saldo` resta il saldo della banca; lo scoperto si toglie leggendolo
+(dal 18 dicembre 2026 la serie di patrimonio fa un gradino di −10.000).
+
 ### 🏠 Tre tipi di debito (Finanza v1.37.0, save-snapshot v1.6.0)
 
 `fnz_loans.type` ammette `MUTUO`, `PERSONALE` e `PRESTITO` (`20261128100000_fnz_loans_tipo_personale.sql`).
