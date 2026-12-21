@@ -98,9 +98,10 @@ object Notifiche {
         completa: Boolean,
         annulla: Boolean,
         silenziosa: Boolean = false,
+        app: String = "",
     ) {
         creaCanale(context)
-        archivia(context, queueId, titolo, testo, completa, annulla)
+        archivia(context, queueId, titolo, testo, completa, annulla, app)
 
         val apri = PendingIntent.getActivity(
             context,
@@ -188,6 +189,8 @@ object Notifiche {
         val annulla: Boolean,
         /** Quando è arrivata la prima volta (millisecondi). */
         val ricevuta: Long,
+        /** L'app della riga di coda (`scuola`, `tasks`…); vuota per quelle arrivate prima. */
+        val app: String = "",
     )
 
     /** Cresce a ogni cambio dell'archivio: la schermata lo osserva per rileggerlo. */
@@ -196,7 +199,7 @@ object Notifiche {
 
     private fun archivia(
         context: Context, queueId: String, titolo: String, testo: String,
-        completa: Boolean, annulla: Boolean,
+        completa: Boolean, annulla: Boolean, app: String,
     ) {
         // ⚠️ L'ora di arrivo si tiene quella della PRIMA volta: rimostrarla
         // all'apertura dell'app non la fa diventare una notifica di adesso.
@@ -205,7 +208,7 @@ object Notifiche {
             ?.takeIf { it > 0 }
         val voce = JSONObject()
             .put("titolo", titolo).put("testo", testo)
-            .put("completa", completa).put("annulla", annulla)
+            .put("completa", completa).put("annulla", annulla).put("app", app)
             .put("ricevuta", prima ?: System.currentTimeMillis())
         prefs(context).edit().putString(queueId, voce.toString()).apply()
         _cambiamenti.update { it + 1 }
@@ -228,6 +231,7 @@ object Notifiche {
                 completa = voce.optBoolean("completa", false),
                 annulla  = voce.optBoolean("annulla", true),
                 ricevuta = voce.optLong("ricevuta", 0L),
+                app      = voce.optString("app", ""),
             )
         }.sortedByDescending { it.ricevuta }
 
@@ -264,6 +268,7 @@ object Notifiche {
                 completa = voce.optBoolean("completa", false),
                 annulla  = voce.optBoolean("annulla", true),
                 silenziosa = true,
+                app      = voce.optString("app", ""),
             )
         }
     }
