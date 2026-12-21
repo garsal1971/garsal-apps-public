@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.36.1</title>
+    <title>Tasks v19.37.0</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -2437,8 +2437,8 @@
     </div>
 
     <script>
-        const APP_VERSION = 'v19.36.1';
-        const BUILD_TIME  = '2026-12-16T13:00:00Z';
+        const APP_VERSION = 'v19.37.0';
+        const BUILD_TIME  = '2026-12-21T14:00:00Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -2612,6 +2612,10 @@
         // anticipi, come il telefono, e senza pulsanti.
         let browserEnabled         = false;
         let browserReminders       = [];
+        // Gli anticipi dell'ultimo canale toccato (v19.37.0): accendendo un canale coi suoi
+        // anticipi ancora vuoti si parte da questi, così non si riscelgono uguali tre volte.
+        // Gemello: `TaskForm` del nativo (Telegram ↔ Telefono).
+        let ultimiAnticipi         = [];
         let currentReminderTab     = 'telegram'; // Tab attivo nel pannello promemoria
         let sbDeviceToken = null; // Token dispositivo Android (caricato da cm_user_notification_settings)
         let notificationRulesMap = {}; // entity_id → { presetIds: number[], telegramCompleteButton: bool }
@@ -5583,6 +5587,7 @@
             androidReminders       = [];
             browserEnabled         = false;
             browserReminders       = [];
+            ultimiAnticipi         = [];
             currentReminderTab     = 'telegram';
             console.log('🟢 reminders reset to:', reminders);
             yearlyDates = []; // Reset date annuali
@@ -5720,6 +5725,7 @@
             androidReminders       = [];
             browserEnabled         = false;
             browserReminders       = [];
+            ultimiAnticipi         = [];
             currentReminderTab     = 'telegram';
             try {
                 if (reminderPresets.length === 0) await loadReminderPresets();
@@ -7146,7 +7152,7 @@
                 <!-- Contenuto tab Telegram -->
                 <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:8px;cursor:pointer;">
                     <input type="checkbox" ${telegramEnabled ? 'checked' : ''}
-                           onchange="telegramEnabled=this.checked;renderReminders()"
+                           onchange="accendiCanale('telegram', this.checked)"
                            style="width:15px;height:15px;accent-color:var(--accent);">
                     <span style="font-size:0.85rem;font-weight:600;color:var(--dark);">Attiva notifiche Telegram</span>
                 </label>
@@ -7168,7 +7174,7 @@
                 <!-- Contenuto tab Telefono (push sull'APK nativo) -->
                 <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:8px;cursor:pointer;">
                     <input type="checkbox" ${androidEnabled ? 'checked' : ''}
-                           onchange="androidEnabled=this.checked;renderReminders()"
+                           onchange="accendiCanale('android', this.checked)"
                            style="width:15px;height:15px;accent-color:var(--success);">
                     <span style="font-size:0.85rem;font-weight:600;color:var(--dark);">Attiva notifiche sul telefono</span>
                 </label>
@@ -7182,7 +7188,7 @@
                 <!-- Contenuto tab Browser (Web Push sui PC abbonati) -->
                 <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:8px;cursor:pointer;">
                     <input type="checkbox" ${browserEnabled ? 'checked' : ''}
-                           onchange="browserEnabled=this.checked;renderReminders()"
+                           onchange="accendiCanale('browser', this.checked)"
                            style="width:15px;height:15px;accent-color:var(--warning);">
                     <span style="font-size:0.85rem;font-weight:600;color:var(--dark);">Attiva notifiche nel browser</span>
                 </label>
@@ -7214,6 +7220,7 @@
             if (!reminders.includes(value)) {
                 reminders.push(value);
                 if (reminders.length === 1) telegramCompleteButton = true; // reset default al primo reminder
+                ricordaAnticipi(reminders);
                 renderReminders();
             }
         }
@@ -7224,6 +7231,7 @@
             if (index > -1) {
                 reminders.splice(index, 1);
                 if (reminders.length === 0) telegramCompleteButton = false;
+                ricordaAnticipi(reminders);
                 renderReminders();
             }
         }
@@ -7233,6 +7241,7 @@
         function selectAndroidReminderInline(value) {
             if (!androidReminders.includes(value)) {
                 androidReminders.push(value);
+                ricordaAnticipi(androidReminders);
                 renderReminders();
             }
         }
@@ -7241,6 +7250,7 @@
             const index = androidReminders.indexOf(value);
             if (index > -1) {
                 androidReminders.splice(index, 1);
+                ricordaAnticipi(androidReminders);
                 renderReminders();
             }
         }
@@ -7248,6 +7258,7 @@
         function selectBrowserReminderInline(value) {
             if (!browserReminders.includes(value)) {
                 browserReminders.push(value);
+                ricordaAnticipi(browserReminders);
                 renderReminders();
             }
         }
@@ -7256,8 +7267,31 @@
             const index = browserReminders.indexOf(value);
             if (index > -1) {
                 browserReminders.splice(index, 1);
+                ricordaAnticipi(browserReminders);
                 renderReminders();
             }
+        }
+
+        function ricordaAnticipi(lista) {
+            if (lista.length) ultimiAnticipi = lista.slice();
+        }
+
+        // La spunta «Attiva notifiche…» di un canale: accendendolo coi suoi anticipi vuoti,
+        // prende quelli dell'ultimo canale toccato. Restano suoi: toglierne uno qui non
+        // tocca gli altri canali, e un canale che ha già i suoi non si riscrive.
+        function accendiCanale(canale, acceso) {
+            const parti = ultimiAnticipi.length ? ultimiAnticipi.slice() : null;
+            if (canale === 'telegram') {
+                telegramEnabled = acceso;
+                if (acceso && !reminders.length && parti) { reminders = parti; telegramCompleteButton = true; }
+            } else if (canale === 'android') {
+                androidEnabled = acceso;
+                if (acceso && !androidReminders.length && parti) androidReminders = parti;
+            } else if (canale === 'browser') {
+                browserEnabled = acceso;
+                if (acceso && !browserReminders.length && parti) browserReminders = parti;
+            }
+            renderReminders();
         }
 
         function switchReminderTab(tab) {
