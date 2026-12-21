@@ -46,6 +46,7 @@ private const val FATTO    = "✅ Fatto"
 private const val RINVIA   = "⏸ Rinvia"
 private const val CANCELLA = "🗑 Cancella"
 private const val DISATTIVA = "🔕 Disattiva"
+private const val CANCELLA_TUTTE = "🗑 Cancella tutte"
 
 /**
  * 🔔 Le notifiche ricevute e non ancora gestite: è l'archivio di [Notifiche]
@@ -65,6 +66,27 @@ fun NotificheScreen(onIndietro: () -> Unit) {
     val larghezza = larghezzaPulsanti(listOf(FATTO, RINVIA, CANCELLA, DISATTIVA))
     val scope = rememberCoroutineScope()
     var chiediDisattiva by remember { mutableStateOf(false) }
+    var chiediTutte by remember { mutableStateOf(false) }
+
+    // 🗑 Cancella tutte: lo stesso 🗑 di ogni scheda, su tutte. È solo locale —
+    // toglie le notifiche dalla tendina e dall'elenco, il server non lo sa.
+    if (chiediTutte) {
+        AlertDialog(
+            onDismissRequest = { chiediTutte = false },
+            title = { Text("🗑 Cancella tutte le notifiche") },
+            text = { Text("Tolgo dall'elenco e dalla tendina tutte le ${voci.size} notifiche in sospeso. Task e promemoria non cambiano.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    chiediTutte = false
+                    voci.forEach {
+                        Notifiche.chiudi(context, it.queueId)
+                        Notifiche.dimentica(context, it.queueId)
+                    }
+                }) { Text("Cancella tutte") }
+            },
+            dismissButton = { TextButton(onClick = { chiediTutte = false }) { Text("Annulla") } },
+        )
+    }
 
     // 🔕 Spegne per il solo Salvatore le notifiche delle fasce di studio di Ada,
     // e toglie dall'elenco quelle già arrivate. Si riaccendono dal ☰ della home.
@@ -121,11 +143,16 @@ fun NotificheScreen(onIndietro: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                Text(
-                    "${voci.size} in sospeso",
-                    color = Palette.muted,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "${voci.size} in sospeso",
+                        color = Palette.muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Pillola(CANCELLA_TUTTE, Palette.danger, larghezzaPulsanti(listOf(CANCELLA_TUTTE))) {
+                        chiediTutte = true
+                    }
+                }
             }
             items(voci, key = { it.queueId }) { voce ->
                 SchedaNotifica(
