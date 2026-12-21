@@ -22,7 +22,7 @@
 // v1 — 2026-08-03
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { ENABLE_BANKING_API_BASE, createEnableBankingJWT, decodeSupabaseJwtSub, psuHeaders, pick } from '../_shared/enable-banking.ts';
+import { ENABLE_BANKING_API_BASE, createEnableBankingJWT, utenteVerificato, psuHeaders, pick } from '../_shared/enable-banking.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -117,7 +117,7 @@ Deno.serve(async (req) => {
   }
 
   const authHeader = req.headers.get('authorization') || '';
-  const userId = decodeSupabaseJwtSub(authHeader.replace(/^Bearer\s+/i, ''));
+  const userId = await utenteVerificato(authHeader.replace(/^Bearer\s+/i, ''));
   if (!userId) return json({ error: { message: 'Utente non autenticato.' } }, 401);
 
   let body: { fundId?: string; preview?: boolean; excludeExternalIds?: string[] };

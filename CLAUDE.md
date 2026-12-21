@@ -64,6 +64,9 @@ soli file di oggi ripuliti.
 - **I secrets di GitHub sono stati copiati** dalla vecchia repo con un workflow una tantum (i
   secrets non si rileggono, si possono solo riscrivere da un job che li riceve) — keystore delle
   APK compreso, quindi le APK nuove si installano sopra le vecchie. Il workflow è stato tolto.
+- **Gli User Test sono stati TOLTI** (21 dicembre 2026): `test-dashboard.html`, `tests/` e
+  `user-tests.yml`. Chiamavano GitHub con un token personale scritto **in chiaro nella pagina**,
+  cioè pubblicato nella repo e su `garsal.men`. Un token non va mai nel codice di una pagina.
 - **Modifiche e Comandi sono stati TOLTI** (6 ottobre 2026): `modifiche.html`,
   `comandi.html`, `oauth-callback-modifiche.html`, l'APK Modifiche col suo progetto e workflow, e
   la Edge Function `modifiche-issue`. Su una repo pubblica una issue con le schermate di Finanza
@@ -2788,11 +2791,18 @@ Le migration vengono applicate **automaticamente** al push su `claude/**` tramit
 Le Edge Functions stanno in `supabase/functions/<nome>/index.ts` (Deno + TypeScript) e vengono
 deployate **automaticamente** al push su `claude/**`: il workflow deploya solo le funzioni toccate
 dal commit. ⚠️ **Il codice comune sta in `supabase/functions/_shared/`** (dal 21/11/2026): `enable-banking.ts`
-(JWT di Enable Banking, `psuHeaders`, `pick`, `decodeSupabaseJwtSub`), `ia.ts` (i quattro motori IA di
+(JWT di Enable Banking, `psuHeaders`, `pick`, `utenteVerificato`), `ia.ts` (i quattro motori IA di
 `pv-ai`, `ia-tunnel`, `af-ai`: `chiediIA`, `FORNITORI`, `ErroreIA`) e `auth.ts` (`utenteLoggato`). Un commit che
 tocca un file di `_shared` fa ridistribuire da `deploy.yml` **tutte** le funzioni che lo importano
 (cercate con `grep` su `_shared/<file>`): senza, resterebbero con la copia vecchia impacchettata dentro. I job periodici sono `pg_cron` + `net.http_post`, creati da migration con la service
 role key letta dal vault (vedi `20260724320000_ca_revolut_auto_categorize_cron.sql` come modello).
+
+⚠️ **Con `verify_jwt = false` il token lo controlla la funzione, chiedendolo a Supabase.** Le
+bancarie (`enable-banking-connect`, `-sync`, `-fondo-sync`, `-refresh-accounts`, `-transactions`)
+fino al 21 dicembre 2026 leggevano l'id utente dal payload (`decodeSupabaseJwtSub`) senza
+verificarne la firma: bastava un token scritto a mano per leggere i movimenti di un conto altrui,
+perché poi scrivono con la service key. Ora passano da `utenteVerificato` (`/auth/v1/user`), come
+le IA passano da `utenteLoggato`. **Mai più leggere il `sub` da un token non verificato.**
 
 | Funzione | Job | Cosa fa |
 |---|---|---|
