@@ -306,11 +306,17 @@ fun TaskForm(
                 val canali = listOf("📱 Telegram", "📲 Telefono", "🔐 Smart Block")
                 val larghezzaCanali = larghezzaPulsanti(canali)
                 RigaScorrevole(Arrangement.spacedBy(8.dp)) {
+                    // Accendendo un canale coi suoi anticipi vuoti, prende quelli dell'altro
+                    // (APK 1.0.193): gemello di `accendiCanale` in `tasks.html`.
                     Pillola(canali[0], b.telegram, true, Palette.accent, larghezzaCanali) {
-                        b = b.copy(telegram = !b.telegram)
+                        b = if (!b.telegram && b.anticipiTelegram.isEmpty() && b.anticipiTelefono.isNotEmpty())
+                            b.copy(telegram = true, anticipiTelegram = b.anticipiTelefono)
+                        else b.copy(telegram = !b.telegram)
                     }
                     Pillola(canali[1], b.telefono, true, Palette.accent, larghezzaCanali) {
-                        b = b.copy(telefono = !b.telefono)
+                        b = if (!b.telefono && b.anticipiTelefono.isEmpty() && b.anticipiTelegram.isNotEmpty())
+                            b.copy(telefono = true, anticipiTelefono = b.anticipiTelegram)
+                        else b.copy(telefono = !b.telefono)
                     }
                     Pillola(canali[2], b.smartBlock, true, Palette.secondary, larghezzaCanali) {
                         b = b.copy(smartBlock = !b.smartBlock)
