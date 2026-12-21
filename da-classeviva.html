@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ClasseViva v1.5.2</title>
+<title>ClasseViva v1.5.3</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* Layout: colonna unica — sincronizza, poi le schede (Voti / Assenze / Agenda / Lezioni / Insegnanti) */
@@ -133,8 +133,8 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
 
 <script src="scuola-ada.js"></script>
 <script>
-var APP_VERSION = 'v1.5.2';
-var BUILD_TIME  = '2026-12-17T12:00:00Z';
+var APP_VERSION = 'v1.5.3';
+var BUILD_TIME  = '2026-12-21T23:46:00Z';
 console.log('%c CLASSEVIVA ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
   'background:#D4145A;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
   'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -179,15 +179,26 @@ async function carica() {
 // ⚠️ Ogni tipo deve stare nel CHECK di sc_classeviva.tipo.
 const TIPI = ['voti', 'agenda', 'lezioni', 'insegnanti', 'assenze'];
 const OPZ = ['base', 'ua', 'apikey'];
-// Indirizzi di prova di partenza: candidati per lo stato «in approvazione» delle giustificazioni.
-const SONDE_DEFAULT = ['/students/{id}/absences/details', '/students/{id}/absences', '/students/{id}/absences/justifications',
+// Indirizzo di prova di partenza. ⚠️ Gli altri sette candidati per lo stato «in approvazione»
+// (absences, absences/justification(s), justifications, absences/web, absences/webjustifications,
+// absences/details/justifications) sono stati provati e rispondono 404 «wrong uri»: tolti
+// dall'elenco, e tolti anche da una lista salvata (SONDE_INESISTENTI).
+const SONDE_DEFAULT = '/students/{id}/absences/details';
+const SONDE_INESISTENTI = ['/students/{id}/absences', '/students/{id}/absences/justifications',
   '/students/{id}/absences/justification', '/students/{id}/justifications', '/students/{id}/absences/web',
-  '/students/{id}/absences/webjustifications', '/students/{id}/absences/details/justifications'].join('\n');
+  '/students/{id}/absences/webjustifications', '/students/{id}/absences/details/justifications'];
+function sondeSalvate() {
+  const v = ls.get('cv_sonde');
+  if (!v) return '';
+  const pulite = v.split('\n').map(r => r.trim()).filter(r => r && !SONDE_INESISTENTI.includes(r)).join('\n');
+  if (pulite !== v) ls.set('cv_sonde', pulite);
+  return pulite;
+}
 let conSonde = false;
 function preparaSync() {
   OPZ.forEach(k => { const el = document.getElementById('o-' + k); el.value = ls.get('cv_' + k) || ''; el.onchange = () => ls.set('cv_' + k, el.value.trim()); });
   const so = document.getElementById('o-sonde');
-  so.value = ls.get('cv_sonde') || SONDE_DEFAULT; so.onchange = () => ls.set('cv_sonde', so.value.trim());
+  so.value = sondeSalvate() || SONDE_DEFAULT; so.onchange = () => ls.set('cv_sonde', so.value.trim());
   const b = ponte();
   document.getElementById('sync-web').hidden = !!b;
   document.getElementById('avanzate').hidden = !b;
