@@ -30,7 +30,7 @@
 //   cm_sync_log, che serviva solo a distinguere quei due casi.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { ENABLE_BANKING_API_BASE, base64url, createEnableBankingJWT, decodeSupabaseJwtSub, psuHeaders } from '../_shared/enable-banking.ts';
+import { ENABLE_BANKING_API_BASE, base64url, createEnableBankingJWT, utenteVerificato, psuHeaders } from '../_shared/enable-banking.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
 
   const authHeader = req.headers.get('authorization') || '';
   const userToken = authHeader.replace(/^Bearer\s+/i, '');
-  const userId = decodeSupabaseJwtSub(userToken);
+  const userId = await utenteVerificato(userToken);
   if (!userId) {
     return new Response(
       JSON.stringify({ error: { message: 'Utente non autenticato.' } }),

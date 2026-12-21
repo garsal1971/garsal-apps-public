@@ -15,7 +15,7 @@
 // v1 — 2026-08-06 · v2 — 2026-11-28: la lettura sta in _shared/eb-movimenti.ts, comune con sal-sync
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { createEnableBankingJWT, decodeSupabaseJwtSub, psuHeaders } from '../_shared/enable-banking.ts';
+import { createEnableBankingJWT, utenteVerificato, psuHeaders } from '../_shared/enable-banking.ts';
 import { leggiMovimenti } from '../_shared/eb-movimenti.ts';
 
 const corsHeaders = {
@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
     return json({ error: { message: 'Configurazione mancante (secrets Enable Banking o Supabase).' } }, 500);
   }
 
-  const userId = decodeSupabaseJwtSub((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''));
+  const userId = await utenteVerificato((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''));
   if (!userId) return json({ error: { message: 'Utente non autenticato.' } }, 401);
 
   let body: { bankConnectionId?: string; dateFrom?: string; dateTo?: string };

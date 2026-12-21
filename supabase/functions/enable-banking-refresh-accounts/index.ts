@@ -13,7 +13,7 @@
 //   era la whitelist in restricted mode, che in quel JSON non compare.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { ENABLE_BANKING_API_BASE, createEnableBankingJWT, decodeSupabaseJwtSub, psuHeaders } from '../_shared/enable-banking.ts';
+import { ENABLE_BANKING_API_BASE, createEnableBankingJWT, utenteVerificato, psuHeaders } from '../_shared/enable-banking.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
     return json({ error: { message: 'Configurazione mancante (secrets Enable Banking o Supabase).' } }, 500);
   }
 
-  const userId = decodeSupabaseJwtSub((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''));
+  const userId = await utenteVerificato((req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''));
   if (!userId) return json({ error: { message: 'Utente non autenticato.' } }, 401);
 
   let body: { bankConnectionId?: string };

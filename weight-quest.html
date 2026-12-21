@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.26.7</title>
+  <title>Peso e Calorie v4.26.8</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -1901,8 +1901,10 @@
            numero è uno solo, e riparte da v4.0.0 — il maggiore sale perché la pagina non
            è più quella di prima (sette voci invece di tre, e `calorie.html` che rimanda
            qui), non perché si contino le funzioni aggiunte. */
-        var APP_VERSION = 'v4.26.7';
-        var BUILD_TIME  = '2026-12-15T18:30:00Z';
+function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+        var APP_VERSION = 'v4.26.8';
+        var BUILD_TIME  = '2026-12-21T23:32:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -7106,7 +7108,7 @@
                 var blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
                 var url  = URL.createObjectURL(blob);
                 var a    = document.createElement('a');
-                var fileName = 'pesate_' + new Date().toISOString().slice(0, 10) + '.csv';
+                var fileName = 'pesate_' + isoLocaleData(new Date()) + '.csv';
                 a.href = url;
                 a.download = fileName;
                 document.body.appendChild(a);
@@ -8117,7 +8119,7 @@
             // Filtra periodi: solo ultimi 2 anni
             var dueAnniFA = new Date();
             dueAnniFA.setFullYear(dueAnniFA.getFullYear() - 2);
-            var dueAnniFAStr = dueAnniFA.toISOString().slice(0, 10);
+            var dueAnniFAStr = isoLocaleData(dueAnniFA);
             var periodiFiltrati = (analisi.periods || []).filter(function(p) {
                 return p.from >= dueAnniFAStr;
             });

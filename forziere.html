@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>🔐 Forziere v1.6.4</title>
+<title>🔐 Forziere v1.6.5</title>
 <!-- ⚠️ QUESTA PAGINA NON CARICA NIENTE DA TERZI, e non è pignoleria: mentre è aperta
      tiene in memoria le 24 parole, quindi QUALUNQUE script che gira qui dentro può
      leggerle e spedirle senza che niente lo dica. Un `<script>` servito da un CDN è
@@ -311,8 +311,10 @@ textarea{resize:vertical;line-height:1.45}
 // ============================================================
 // FORZIERE — versione
 // ============================================================
-var APP_VERSION = 'v1.6.4';
-var BUILD_TIME  = '2026-10-06T21:40:00Z';
+function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+var APP_VERSION = 'v1.6.5';
+var BUILD_TIME  = '2026-12-21T23:32:00Z';
 console.log('%c FORZIERE ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
   'background:#1F2937;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
   'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -1960,7 +1962,7 @@ async function esporta(bottone, password){
     nomi.push('LEGGIMI.txt');
 
     avanzamento('barraEx','statoEx', 0.86, 'Costruisco l\'archivio…');
-    var uscita = 'forziere-' + new Date().toISOString().slice(0,10) + '.7z';
+    var uscita = 'forziere-' + isoLocaleData(new Date()) + '.7z';
     z.callMain(['a', '-t7z', '-mhe=on', '-p' + pw, uscita].concat(nomi));
     var out = z.FS.readFile(uscita);
 

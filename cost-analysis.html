@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Analisi Costi v1.0.80</title>
+    <title>Analisi Costi v1.0.81</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <!-- Le regole dei totali di Spese Famiglia (SF), condivise con finanza.html e situazione-teresa.html -->
@@ -926,8 +926,10 @@
     // ==========================================
     // VERSION
     // ==========================================
-    var APP_VERSION = 'v1.0.80';
-    var BUILD_TIME  = '2026-10-14T12:00:00Z';
+function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+    var APP_VERSION = 'v1.0.81';
+    var BUILD_TIME  = '2026-12-21T23:32:00Z';
     console.log('%c Analisi Costi ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
         'background:#FF3366;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
         'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -1237,7 +1239,7 @@
                 const sortedItems = [...items].sort((a, b) => b.date.localeCompare(a.date));
                 return `<div class="mgmt-group-card">
                     <div class="mgmt-group-header">
-                        <div class="mgmt-group-title" style="font-size:1rem;">${title} <span style="font-weight:400;color:var(--muted);font-size:.8rem;">× ${items.length}</span></div>
+                        <div class="mgmt-group-title" style="font-size:1rem;">${escAttr(title)} <span style="font-weight:400;color:var(--muted);font-size:.8rem;">× ${items.length}</span></div>
                         <span class="mono ${total < 0 ? 'pts-neg' : 'pts-pos'}" style="font-weight:700;">${fmtEUR(total)}</span>
                     </div>
                     <div class="mgmt-group-body">
@@ -1917,7 +1919,7 @@
             container.innerHTML = '<div class="empty-state"><div class="empty-icon">🏦</div><p>Nessun conto destinato a Spese Famiglia.<br><a href="finanza.html">Collegalo e battezzalo da Finanza → Banche e Conti</a>.</p></div>';
             return;
         }
-        const todayIso = new Date().toISOString().slice(0, 10);
+        const todayIso = isoLocaleData(new Date());
         container.innerHTML = list.map(bc => {
             const owner = people.find(p => p.id === bc.owner_person_id);
             let statusBadge = '<span class="chip" style="cursor:default;border-color:var(--muted);">Nessuna scadenza impostata</span>';
@@ -2089,7 +2091,7 @@
                 <input type="checkbox" checked data-idx="${i}" style="margin-top:.3rem;">
                 <span style="flex:1;">
                     <span style="display:flex;justify-content:space-between;gap:.5rem;">
-                        <strong>${it.description || '(senza descrizione)'}</strong>
+                        <strong>${escAttr(it.description || '(senza descrizione)')}</strong>
                         <span class="mono ${it.amount < 0 ? 'pts-neg' : 'pts-pos'}">${fmtEUR(it.amount)}</span>
                     </span>
                     <span class="tx-meta">${formatDateIt(it.date)} ${it.type ? '· ' + it.type : ''} · ${it.action === 'merge' ? '🔗 collega/aggiorna una transazione già presente (CSV o pending→booked)' : '🆕 nuova'}</span>
@@ -2648,8 +2650,8 @@
                     <input type="checkbox" id="review-chk-${i}" style="margin-top:4px;">
                     <div style="flex:1;">
                         <div style="font-size:.78rem;color:var(--muted);margin-bottom:4px;">${formatDateIt(c.item.date)} · ${fmtEUR(c.item.amount)}</div>
-                        <div style="font-weight:700;">${c.item.description || ''}</div>
-                        <div style="font-size:.8rem;color:var(--muted);margin-top:.3rem;">Già presente: ${c.matches.map(m => m.description || '').join(', ')}</div>
+                        <div style="font-weight:700;">${escAttr(c.item.description || '')}</div>
+                        <div style="font-size:.8rem;color:var(--muted);margin-top:.3rem;">Già presente: ${escAttr(c.matches.map(m => m.description || '').join(', '))}</div>
                     </div>
                 </label>
             </div>`).join('');
@@ -2877,7 +2879,7 @@
         return `
         <div class="tx-row">
             <div class="tx-top">
-                <span class="tx-desc">${t.description || '(senza descrizione)'}</span>
+                <span class="tx-desc">${escAttr(t.description || '(senza descrizione)')}</span>
                 <span class="tx-amount mono ${t.amount < 0 ? 'pts-neg' : 'pts-pos'}">${fmtEUR(t.amount)}</span>
             </div>
             <div class="tx-meta">${formatDateIt(t.date)} ${t.type ? '· ' + t.type : ''}</div>
@@ -3058,7 +3060,7 @@
                 <input type="checkbox" checked data-idx="${i}" style="margin-top:.3rem;">
                 <span style="flex:1;">
                     <span style="display:flex;justify-content:space-between;gap:.5rem;">
-                        <strong>${t.description || '(senza descrizione)'}</strong>
+                        <strong>${escAttr(t.description || '(senza descrizione)')}</strong>
                         <span class="mono ${t.amount < 0 ? 'pts-neg' : 'pts-pos'}">${fmtEUR(t.amount)}</span>
                     </span>
                     <span class="tx-meta">${formatDateIt(t.date)}</span>
@@ -3145,7 +3147,7 @@
             const sortedItems = [...items].sort((a, b) => b.date.localeCompare(a.date));
             return `
             <div class="tx-group">
-                <div class="tx-group-header">${title} <span class="tx-group-count">× ${items.length}</span></div>
+                <div class="tx-group-header">${escAttr(title)} <span class="tx-group-count">× ${items.length}</span></div>
                 ${sortedItems.map(renderTxRow).join('')}
             </div>`;
         }).join('');
@@ -3171,11 +3173,11 @@
     }
 
     function renderTransactionsSummaryGroup(title, rows, total, sign) {
-        if (!rows.length) return `<div class="mgmt-group-card"><div class="mgmt-group-title" style="font-size:1rem;">${title}</div><p class="form-hint">Nessuna transazione.</p></div>`;
+        if (!rows.length) return `<div class="mgmt-group-card"><div class="mgmt-group-title" style="font-size:1rem;">${escAttr(title)}</div><p class="form-hint">Nessuna transazione.</p></div>`;
         const max = Math.max(...rows.map(r => r.val));
         return `<div class="mgmt-group-card">
             <div class="mgmt-group-header">
-                <div class="mgmt-group-title" style="font-size:1rem;">${title}</div>
+                <div class="mgmt-group-title" style="font-size:1rem;">${escAttr(title)}</div>
                 <span class="mono" style="font-weight:700;">${fmtEUR(total)}</span>
             </div>
             <div class="mgmt-group-body">
@@ -3370,7 +3372,7 @@
                 <input type="checkbox" checked data-idx="${i}" style="margin-top:.3rem;">
                 <span style="flex:1;">
                     <span style="display:flex;justify-content:space-between;gap:.5rem;">
-                        <strong>${t.description || '(senza descrizione)'}</strong>
+                        <strong>${escAttr(t.description || '(senza descrizione)')}</strong>
                         <span class="mono ${t.amount < 0 ? 'pts-neg' : 'pts-pos'}">${fmtEUR(t.amount)}</span>
                     </span>
                     <span class="tx-meta">${formatDateIt(t.date)}</span>
@@ -3454,7 +3456,7 @@
             const sugP = people.find(p => p.id === c.suggestedPersonId);
             return `<div class="card">
                 <div style="font-size:.78rem;color:var(--muted);margin-bottom:4px;">${formatDateIt(c.date)} · ${fmtEUR(c.amount)}</div>
-                <div style="font-weight:700;margin-bottom:.5rem;">${c.description || ''}</div>
+                <div style="font-weight:700;margin-bottom:.5rem;">${escAttr(c.description || '')}</div>
                 <div style="font-size:.85rem;margin-bottom:.6rem;">Attuale: <strong>${curP ? curP.name : '—'}</strong> · Suggerita: <strong>${sugP ? sugP.name : '—'}</strong></div>
                 <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
                     <button class="btn btn-small btn-primary" onclick="applyPersonConflict(${i})">Riassegna a ${sugP ? sugP.name : '—'}</button>
@@ -4139,7 +4141,7 @@
                 <input type="checkbox" checked data-idx="${i}" style="margin-top:.3rem;">
                 <span style="flex:1;">
                     <span style="display:flex;justify-content:space-between;gap:.5rem;">
-                        <strong>${it.description || '(senza descrizione)'}</strong>
+                        <strong>${escAttr(it.description || '(senza descrizione)')}</strong>
                         <span class="mono ${it.amount < 0 ? 'pts-neg' : 'pts-pos'}">${fmtEUR(it.amount)}</span>
                     </span>
                     <span class="tx-meta">${formatDateIt(it.date)}${it.alreadyCorrect ? ' · ✅ già in questa categoria' : (it.hadOtherCategory ? ' · ⚠️ categoria esistente verrebbe sostituita' : '')}</span>

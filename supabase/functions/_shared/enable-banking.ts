@@ -43,12 +43,19 @@ export async function createEnableBankingJWT(appId: string, privateKeyPem: strin
   return `${signingInput}.${base64url(signature)}`;
 }
 
-// Il sub del JWT Supabase, letto senza verificarne la firma: la verifica la fa la
-// piattaforma (verify_jwt) o la query successiva sotto RLS.
-export function decodeSupabaseJwtSub(token: string): string | null {
+// Chi chiama, verificato da Supabase. Queste funzioni girano con verify_jwt = false,
+// quindi la firma del token non la controlla nessun altro: leggere il `sub` dal payload
+// (com'era decodeSupabaseJwtSub) voleva dire fidarsi di un token scritto a mano, e la
+// service key con cui le funzioni scrivono non ha nessuna RLS a fare da rete.
+export async function utenteVerificato(token: string): Promise<string | null> {
+  if (!token) return null;
   try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return payload.sub || null;
+    const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/user`, {
+      headers: { Authorization: `Bearer ${token}`, apikey: Deno.env.get('SUPABASE_ANON_KEY') ?? '' },
+    });
+    if (!r.ok) return null;
+    const u = await r.json();
+    return u?.id || null;
   } catch {
     return null;
   }
