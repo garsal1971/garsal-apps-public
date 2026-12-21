@@ -1,6 +1,7 @@
 package com.garsal.appsphere.calorie
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -74,7 +74,10 @@ internal fun VistaDiario(stato: CalorieState, vm: CalorieViewModel) {
         item { NavigazioneGiorno(stato, vm) }
 
         item {
-            Riquadro {
+            // La spiegazione del target sta dietro la ℹ️ del titolo; gli avvisi restano a vista.
+            Riquadro(titolo = "Calorie giornaliere", info = if (!target.ok) null else ({
+                SpiegazioneTarget(target, stato, onRicalcola = { chiedeRicalcolo = true })
+            })) {
                 Valore(
                     etichetta = "Target",
                     valore = kcalIt(target.kcal),
@@ -96,32 +99,77 @@ internal fun VistaDiario(stato: CalorieState, vm: CalorieViewModel) {
                     else "kg" + (target.pesoPiano?.let { " · piano ${kgIt(it)}" } ?: ""),
                 )
                 BarraTarget(quota, colore)
-                SpiegazioneTarget(target, stato, onRicalcola = { chiedeRicalcolo = true })
+                AvvisiTarget(target)
             }
         }
 
-        // ⚠️ «Ricopia da ieri» compare **solo se ieri ha davvero qualcosa**, col
-        // conteggio sul pulsante: uno che c'è sempre e quasi mai fa qualcosa si
-        // smette di guardarlo. Resta offerto anche se oggi ha già delle righe —
-        // mangiare due volte la stessa cosa capita — ma allora AGGIUNGE, e la
-        // conferma lo dice invece di lasciarlo scoprire dal totale.
+        // 🍽️ Giornata di digiuno e 🤷 «Ho perso il conto» — gemelle di
+        // `renderDigiuno()` nel web. Lo stato si legge dal piano di `al_conto`:
+        // fuori dall'arco della dieta i flag non contano niente, e lì il
+        // riquadro non serve. I due flag si escludono (lo fanno le RPC).
+        // I pasti, la loro ℹ️ (il testo del digiuno) e i due bottoni in fondo stanno in una
+        // casella sola, come `weight-quest.html` v4.26.4.
+        val delPiano = stato.piano.giorni.firstOrNull { it.giorno == giorno }
+        val oggiIso = java.time.LocalDate.now().toString()
         val ieri = vm.righeDiIeri()
-        if (ieri.isNotEmpty()) {
-            item {
-                RigaScorrevole(Arrangement.Start) {
-                    Pillola("📋 Ricopia da ieri (${ieri.size})", Palette.accent) { chiedeRicopia = true }
+        item {
+            Riquadro(titolo = "I pasti", info = if (delPiano == null || giorno > oggiIso) null else ({
+                    val presunte = target.kcal?.let { kcalIt(Math.round(it * 1.1).toDouble()) }
+                    val kcalTxt = presunte?.let { " ($it kcal)" } ?: ""
+                    Text(
+                        when {
+                            delPiano.persoConto -> "🤷 Hai perso il conto: nel conto vale il 110 % del target" +
+                                kcalTxt + (if (righe.isNotEmpty()) ", o le righe se sono di più." else ".")
+                            delPiano.digiuno && righe.isNotEmpty() ->
+                                "🍽️ Segnata come digiuno, ma ha delle righe: nel conto valgono le righe."
+                            delPiano.digiuno -> "🍽️ Giornata di digiuno: nel conto vale 0 kcal."
+                            righe.isNotEmpty() -> "Non sai più quanto hai mangiato? Segnalo: nel conto varrà " +
+                                "il 110 % del target$kcalTxt, o le righe se sono di più."
+                            giorno < oggiIso -> "Giornata non segnata: nel conto vale il 110 % del target" +
+                                kcalTxt + ". Se hai digiunato, segnalo."
+                            else -> "Se oggi resta vuota, da domani nel conto varrà il 110 % del target. " +
+                                "Se stai digiunando, segnalo."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.muted,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Palette.inputBg)
+                            .padding(10.dp),
+                    )
+            })) {
+                // ⚠️ «Ricopia da ieri» compare solo se ieri ha davvero qualcosa, col conteggio
+                // sul pulsante; con righe già segnate AGGIUNGE, e la conferma lo dice.
+                if (ieri.isNotEmpty()) {
+                    RigaScorrevole(Arrangement.Start) {
+                        Pillola("📋 Ricopia da ieri (${ieri.size})", Palette.accent) { chiedeRicopia = true }
+                    }
+                }
+                stato.pastiDelGiorno().forEach { pasto ->
+                    RiquadroPasto(
+                        pasto = pasto,
+                        righe = righe.filter { it.meal == pasto.id },
+                        onCambia = { rigaDaCambiare = it },
+                        onTogli = { rigaDaTogliere = it },
+                    )
+                }
+                if (delPiano != null && giorno <= oggiIso) {
+                    RigaScorrevole(Arrangement.spacedBy(8.dp)) {
+                        when {
+                            delPiano.persoConto ->
+                                Pillola("Togli «ho perso il conto»", Palette.muted) { vm.impostaPersoConto(giorno, false) }
+                            delPiano.digiuno ->
+                                Pillola("Togli il digiuno", Palette.muted) { vm.impostaDigiuno(giorno, false) }
+                            else -> {
+                                if (righe.isEmpty())
+                                    Pillola("🍽️ Giornata di digiuno", Palette.accent) { vm.impostaDigiuno(giorno, true) }
+                                Pillola("🤷 Ho perso il conto", Palette.accent) { vm.impostaPersoConto(giorno, true) }
+                            }
+                        }
+                    }
                 }
             }
-        }
-
-        items(stato.pastiDelGiorno(), key = { it.id }) { pasto ->
-            val delPasto = righe.filter { it.meal == pasto.id }
-            RiquadroPasto(
-                pasto = pasto,
-                righe = delPasto,
-                onCambia = { rigaDaCambiare = it },
-                onTogli = { rigaDaTogliere = it },
-            )
         }
 
         if (righe.isNotEmpty()) {
@@ -248,10 +296,7 @@ private fun SpiegazioneTarget(
     stato: CalorieState,
     onRicalcola: () -> Unit,
 ) {
-    if (!target.ok) {
-        Nota("Il target di oggi non si può calcolare: ${spiegaMotivo(target.motivo)}.", Palette.warning)
-        return
-    }
+    if (!target.ok) return
 
     val testo = when (target.motivo) {
         CalorieRegole.Motivo.MANTENIMENTO ->
@@ -270,8 +315,6 @@ private fun SpiegazioneTarget(
     }
     Nota(testo + if (target.motivo == CalorieRegole.Motivo.OBIETTIVO) spiegaDeficit(target) else "")
 
-    target.avvisi.forEach { Nota("⚠️ $it", RossoCalorie) }
-
     // Il ricalcolo si offre solo dove c'è davvero qualcosa di congelato da
     // sostituire, e passa da una conferma: di qui si riscrive un giudizio già dato.
     if (target.congelato) {
@@ -279,6 +322,16 @@ private fun SpiegazioneTarget(
             Pillola("🔄 Ricalcola questa giornata", Palette.muted, onClick = onRicalcola)
         }
     }
+}
+
+/** Gli avvisi del target restano a vista, fuori dalla ℹ️. */
+@Composable
+private fun AvvisiTarget(target: CalorieRegole.Target) {
+    if (!target.ok) {
+        Nota("Il target di oggi non si può calcolare: ${spiegaMotivo(target.motivo)}.", Palette.warning)
+        return
+    }
+    target.avvisi.forEach { Nota("⚠️ $it", RossoCalorie) }
 }
 
 /**
@@ -294,21 +347,15 @@ private fun spiegaDeficit(t: CalorieRegole.Target): String {
             "(${kgIt(t.pesoFinale)} kg) spalmati sui ${t.giorniRimasti} giorni che restano."
     }
     val settimana = seg.kgAlGiorno * 7
-    var testo = "\n\nIl deficit viene da due cose. Il tratto ${seg.numero} di ${seg.quanti} del piano " +
+    var testo = "\n\nIl deficit viene dal tratto ${seg.numero} di ${seg.quanti} del piano " +
         "(${dataBreve(seg.inizio)} → ${dataBreve(seg.fine)}) chiede ${ritmoIt(settimana)} kg a settimana, " +
         "cioè ${kcalIt(t.deficitPiano)} kcal al giorno"
+    // ⚠️ Lo scarto di peso non corregge più il target (APK 1.0.186): lo si dice e basta.
+    testo += "."
     val scarto = t.scartoKg
-    testo += if (scarto == null || kotlin.math.abs(scarto) < 0.05) {
-        "; sei esattamente sulla curva del piano, quindi non c'è niente da recuperare."
-    } else {
-        val indietro = scarto > 0
-        ". Sei ${if (indietro) "indietro" else "avanti"} di ${kgIt(kotlin.math.abs(scarto))} kg sulla curva: " +
-            "${if (indietro) "+" else "−"}${kcalIt(kotlin.math.abs(t.recupero ?: 0.0))} kcal per " +
-            "${if (indietro) "recuperarli" else "tenerne conto"}, spalmati sui ${t.giorniRimasti} giorni " +
-            "che restano fino alla fine — non su quelli del tratto, o a ridosso di un traguardo il " +
-            "recupero diventerebbe feroce."
-    }
-    if (t.deficit == 0.0) testo += " Con questo vantaggio il deficit si ferma a zero: oggi basta il mantenimento."
+    if (scarto != null && kotlin.math.abs(scarto) >= 0.05)
+        testo += " Sei ${if (scarto > 0) "indietro" else "avanti"} di ${kgIt(kotlin.math.abs(scarto))} kg " +
+            "sulla curva: il target non lo recupera, conta solo il saldo delle calorie."
     return testo
 }
 
@@ -320,7 +367,14 @@ private fun RiquadroPasto(
     onTogli: (RigaDiario) -> Unit,
 ) {
     val kcal = righe.sumOf { it.kcalRiga }
-    Riquadro {
+    // Sta dentro la casella «I pasti»: bordo sottile e non una seconda Card bianca su bianco.
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, Palette.border, RoundedCornerShape(10.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(pasto.etichetta, fontWeight = FontWeight.Bold, color = Palette.dark)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,6 +33,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,7 +56,8 @@ import com.garsal.appsphere.core.larghezzaPulsanti
  * **Completa** sempre, **Fallisci** su tutto tranne i `free_repeat`, **Salta**
  * solo su `recurring`, `simple_recurring` e `multiple` — sono gli unici tipi
  * che hanno una prossima occorrenza a cui saltare, e su un `single`
- * `task_skip` chiederebbe di quanti giorni spostarlo.
+ * `task_skip` chiederebbe di quanti giorni spostarlo. In vista restano
+ * i pulsanti che entrano nella scheda (✅ Completa sempre); gli altri stanno nel menù ⋯, come sul web.
  *
  * Le file della scheda — segno e data, etichette, titolo, pulsanti —
  * stanno **ognuna su una riga sola** e non vanno a capo: coi caratteri di
@@ -59,6 +70,7 @@ fun VistaPanoramica(
     stato: TasksState,
     onApri: (TsTask) -> Unit,
     onCompleta: (TsTask) -> Unit,
+    onCompletaEClona: (TsTask) -> Unit,
     onFallisci: (TsTask) -> Unit,
     onSalta: (TsTask) -> Unit,
     onNascondi: (TsTask) -> Unit,
@@ -73,8 +85,8 @@ fun VistaPanoramica(
         return
     }
 
-    val azioni = AzioniScheda(onApri, onCompleta, onFallisci, onSalta, onNascondi, onMostra, onEscalation, onFermaEscalation)
-    val larghezzaPulsanti = larghezzaPulsanti(listOf(COMPLETA, FALLISCI, SALTA, NASCONDI, MOSTRA, ESCALATION))
+    val azioni = AzioniScheda(onApri, onCompleta, onCompletaEClona, onFallisci, onSalta, onNascondi, onMostra, onEscalation, onFermaEscalation)
+    val larghezzaPulsanti = larghezzaPulsanti(listOf(COMPLETA, MOSTRA))
 
     LazyColumn(
         contentPadding = PaddingValues(10.dp, 6.dp, 10.dp, 88.dp),
@@ -120,6 +132,7 @@ fun VistaPanoramica(
 private data class AzioniScheda(
     val apri: (TsTask) -> Unit,
     val completa: (TsTask) -> Unit,
+    val completaEClona: (TsTask) -> Unit,
     val fallisci: (TsTask) -> Unit,
     val salta: (TsTask) -> Unit,
     val nascondi: (TsTask) -> Unit,
@@ -281,21 +294,73 @@ private fun SchedaTask(
             )
         }
 
-        RigaScorrevole(Arrangement.spacedBy(8.dp)) {
-            Pillola(COMPLETA, Palette.success, larghezzaPulsanti) { azioni.completa(task) }
-            if (task.tipo != "free_repeat") {
-                Pillola(FALLISCI, Palette.danger, larghezzaPulsanti) { azioni.fallisci(task) }
+        // Gemella di vociMenuTask() / pulsanteMenuTask() / adattaRigaAzioni() in tasks.html
+        // (v19.36.1): ordine 🙈 Nascondi, ✅ Completa, Completa e clona, Fallisci, Salta, Escalation.
+        // In fila ci stanno quelli che entrano nella larghezza della scheda (misurati col testo vero,
+        // quindi col fontScale), gli altri finiscono nel ⋯ partendo dalla coda: Nascondi è l'ultimo a
+        // uscire e ✅ Completa resta sempre. Senza voci fuori, il ⋯ non c'è.
+        val voci = buildList<Triple<String, Color, () -> Unit>> {
+            if (modo == Modo.SCADUTO) add(Triple(NASCONDI, Color(0xFF6B7280), { azioni.nascondi(task) }))
+            if (task.tipo != "workflow" && modo != Modo.NASCOSTO) {
+                add(Triple(COMPLETA_CLONA, Color(0xFF0E7C66), { azioni.completaEClona(task) }))
+                if (task.tipo != "free_repeat") add(Triple(FALLISCI, Color(0xFFE74C3C), { azioni.fallisci(task) }))
+                if (task.tipo in TIPI_CON_SALTA) add(Triple(SALTA, Color(0xFF2563EB), { azioni.salta(task) }))
             }
-            if (task.tipo in TIPI_CON_SALTA) {
-                Pillola(SALTA, Palette.accent, larghezzaPulsanti) { azioni.salta(task) }
+            if (modo == Modo.SCADUTO) add(Triple(ESCALATION, Color(0xFFB91C1C), { azioni.escalation(task) }))
+        }
+        val misuratore = rememberTextMeasurer()
+        val stilePillola = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+        val stileAltre = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Black)
+        val densita = LocalDensity.current
+        val larghezzeVoci = voci.map { (testo, _, _) ->
+            with(densita) { misuratore.measure(testo, stilePillola).size.width.toDp() } + 28.dp
+        }
+        val larghezzaAltre = with(densita) { misuratore.measure("⋯", stileAltre).size.width.toDp() } + 36.dp
+        val passo = 8.dp
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val fisse = larghezzaPulsanti + if (modo == Modo.NASCOSTO) passo + larghezzaPulsanti else 0.dp
+            // Quante voci (dall'inizio) stanno in fila: la più lunga fila che entra.
+            var quante = 0
+            for (k in voci.size downTo 0) {
+                val totale = fisse + larghezzeVoci.take(k).fold(0.dp) { t, l -> t + passo + l } +
+                    (if (k < voci.size) passo + larghezzaAltre else 0.dp)
+                if (totale <= maxWidth) { quante = k; break }
             }
-            when (modo) {
-                Modo.SCADUTO -> {
-                    Pillola(NASCONDI, Palette.muted, larghezzaPulsanti) { azioni.nascondi(task) }
-                    Pillola(ESCALATION, Palette.danger, larghezzaPulsanti) { azioni.escalation(task) }
+            val inFila = voci.take(quante).zip(larghezzeVoci.take(quante))
+            val fuori = voci.drop(quante)
+            Row(horizontalArrangement = Arrangement.spacedBy(passo), verticalAlignment = Alignment.CenterVertically) {
+                inFila.filter { it.first.first == NASCONDI }.forEach { (v, l) -> Pillola(v.first, v.second, l) { v.third() } }
+                Pillola(COMPLETA, Palette.success, larghezzaPulsanti) { azioni.completa(task) }
+                if (modo == Modo.NASCOSTO) {
+                    Pillola(MOSTRA, Palette.muted, larghezzaPulsanti) { azioni.mostra(task) }
                 }
-                Modo.NASCOSTO -> Pillola(MOSTRA, Palette.muted, larghezzaPulsanti) { azioni.mostra(task) }
-                Modo.NORMALE -> Unit
+                inFila.filter { it.first.first != NASCONDI }.forEach { (v, l) -> Pillola(v.first, v.second, l) { v.third() } }
+                if (fuori.isNotEmpty()) {
+                    var aperto by remember { mutableStateOf(false) }
+                    Box {
+                        Text(
+                            text = "⋯",
+                            color = Palette.dark,
+                            fontWeight = FontWeight.Black,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0xFFE5E7EB))
+                                .clickable { aperto = true }
+                                .semantics { contentDescription = "Altre azioni" }
+                                .padding(horizontal = 18.dp, vertical = 10.dp),
+                        )
+                        DropdownMenu(expanded = aperto, onDismissRequest = { aperto = false }) {
+                            fuori.forEach { (testo, colore, azione) ->
+                                DropdownMenuItem(
+                                    text = { Text(testo, color = colore, fontWeight = FontWeight.SemiBold) },
+                                    onClick = { aperto = false; azione() },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -325,9 +390,10 @@ private fun SchedaTask(
 /** Gli unici tipi su cui il web offre **Salta**: hanno una prossima occorrenza. */
 private val TIPI_CON_SALTA = setOf("recurring", "simple_recurring", "multiple")
 
-private const val COMPLETA = "Completa"
-private const val FALLISCI = "Fallisci"
-private const val SALTA = "Salta"
+private const val COMPLETA = "✅ Completa"
+private const val COMPLETA_CLONA = "✅📋 Completa e clona"
+private const val FALLISCI = "❌ Fallisci"
+private const val SALTA = "⏭ Salta"
 private const val NASCONDI = "🙈 Nascondi"
 private const val MOSTRA = "👁 Mostra"
 

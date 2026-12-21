@@ -1,5 +1,7 @@
 package com.garsal.appsphere.calorie
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -216,21 +218,41 @@ private fun SelettoreVista(scelta: Vista, onScegli: (Vista) -> Unit) {
    I PEZZI COMUNI ALLE DUE VISTE
    ═══════════════════════════════════════════════════════════════════════ */
 
-/** Un riquadro bianco col suo titolo, l'equivalente della `.card` del CSS. */
+/**
+ * Un riquadro bianco col suo titolo, l'equivalente della `.card` del CSS.
+ *
+ * Con `info` il titolo porta una ℹ️ che apre e chiude la spiegazione sotto di lui: è il
+ * `titoloInfo()` di `weight-quest.html` (APK 1.0.188).
+ */
 @Composable
 internal fun Riquadro(
     titolo: String? = null,
     modifier: Modifier = Modifier,
+    info: (@Composable ColumnScope.() -> Unit)? = null,
     contenuto: @Composable ColumnScope.() -> Unit,
 ) {
+    var infoAperta by remember { mutableStateOf(false) }
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Palette.cardBg),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             titolo?.let {
-                Text(it, fontWeight = FontWeight.Bold, color = Palette.dark)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(it, fontWeight = FontWeight.Bold, color = Palette.dark)
+                    if (info != null) {
+                        Text(
+                            "ℹ️",
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { infoAperta = !infoAperta }
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .semantics { contentDescription = "Spiegazione" },
+                        )
+                    }
+                }
             }
+            if (info != null && infoAperta) info()
             contenuto()
         }
     }

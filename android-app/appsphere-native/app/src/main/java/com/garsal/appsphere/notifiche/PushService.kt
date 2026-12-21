@@ -53,6 +53,7 @@ class PushService : FirebaseMessagingService() {
             // come "true"/"false" e si rileggono così.
             completa = dati["completa"] == "true",
             annulla  = dati["annulla"] != "false",
+            app      = dati["app"].orEmpty(),
         )
     }
 

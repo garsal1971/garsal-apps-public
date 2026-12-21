@@ -1,5 +1,5 @@
 // ============================================================
-// sc-promemoria v1.1.0 — le notifiche delle fasce di studio di Ada
+// sc-promemoria v1.2.0 — le notifiche delle fasce di studio di Ada
 // Frequenza: ogni 5 minuti (pg_cron 'sc-promemoria', vedi 20261112130000_sc_promemoria.sql)
 //
 // Le fasce sono quelle di impostazioni-ada.html (sc_impostazioni.fasce, ora di Roma).
@@ -163,6 +163,9 @@ Deno.serve(async (req) => {
     if (eu) throw eu
     const ospiti = await leggi(sb.from('cm_guest_access').select('email').in('page', PAGINE_SCUOLA))
     const email = new Set([OWNER_EMAIL, ...ospiti.map(o => String(o.email).toLowerCase())])
+    // 🔕 Salvatore le può spegnere per sé (pulsante nell'APK nativa): Ada continua a riceverle.
+    const { data: spento } = await sb.from('cm_settings').select('value').eq('key', 'sc_promemoria_salvatore').maybeSingle()
+    try { if (JSON.parse(String(spento?.value ?? '{}'))?.spento === true) email.delete(OWNER_EMAIL) } catch { /* illeggibile = acceso */ }
     const ids = utenti.users.filter(u => email.has((u.email || '').toLowerCase())).map(u => u.id)
     const disp = await leggi(sb.from('cm_push_devices').select('user_id,platform').eq('enabled', true).in('user_id', ids))
     const canali: Array<{ user_id: string; channel: string }> = []

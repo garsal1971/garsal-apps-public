@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.32.0</title>
+    <title>Tasks v19.37.0</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -2437,8 +2437,8 @@
     </div>
 
     <script>
-        const APP_VERSION = 'v19.32.0';
-        const BUILD_TIME  = '2026-11-21T22:30:00Z';
+        const APP_VERSION = 'v19.37.0';
+        const BUILD_TIME  = '2026-12-21T14:00:00Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -2612,6 +2612,10 @@
         // anticipi, come il telefono, e senza pulsanti.
         let browserEnabled         = false;
         let browserReminders       = [];
+        // Gli anticipi dell'ultimo canale toccato (v19.37.0): accendendo un canale coi suoi
+        // anticipi ancora vuoti si parte da questi, così non si riscelgono uguali tre volte.
+        // Gemello: `TaskForm` del nativo (Telegram ↔ Telefono).
+        let ultimiAnticipi         = [];
         let currentReminderTab     = 'telegram'; // Tab attivo nel pannello promemoria
         let sbDeviceToken = null; // Token dispositivo Android (caricato da cm_user_notification_settings)
         let notificationRulesMap = {}; // entity_id → { presetIds: number[], telegramCompleteButton: bool }
@@ -5583,6 +5587,7 @@
             androidReminders       = [];
             browserEnabled         = false;
             browserReminders       = [];
+            ultimiAnticipi         = [];
             currentReminderTab     = 'telegram';
             console.log('🟢 reminders reset to:', reminders);
             yearlyDates = []; // Reset date annuali
@@ -5720,6 +5725,7 @@
             androidReminders       = [];
             browserEnabled         = false;
             browserReminders       = [];
+            ultimiAnticipi         = [];
             currentReminderTab     = 'telegram';
             try {
                 if (reminderPresets.length === 0) await loadReminderPresets();
@@ -7146,7 +7152,7 @@
                 <!-- Contenuto tab Telegram -->
                 <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:8px;cursor:pointer;">
                     <input type="checkbox" ${telegramEnabled ? 'checked' : ''}
-                           onchange="telegramEnabled=this.checked;renderReminders()"
+                           onchange="accendiCanale('telegram', this.checked)"
                            style="width:15px;height:15px;accent-color:var(--accent);">
                     <span style="font-size:0.85rem;font-weight:600;color:var(--dark);">Attiva notifiche Telegram</span>
                 </label>
@@ -7168,7 +7174,7 @@
                 <!-- Contenuto tab Telefono (push sull'APK nativo) -->
                 <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:8px;cursor:pointer;">
                     <input type="checkbox" ${androidEnabled ? 'checked' : ''}
-                           onchange="androidEnabled=this.checked;renderReminders()"
+                           onchange="accendiCanale('android', this.checked)"
                            style="width:15px;height:15px;accent-color:var(--success);">
                     <span style="font-size:0.85rem;font-weight:600;color:var(--dark);">Attiva notifiche sul telefono</span>
                 </label>
@@ -7182,7 +7188,7 @@
                 <!-- Contenuto tab Browser (Web Push sui PC abbonati) -->
                 <label style="display:flex;align-items:center;gap:0.5rem;margin-bottom:8px;cursor:pointer;">
                     <input type="checkbox" ${browserEnabled ? 'checked' : ''}
-                           onchange="browserEnabled=this.checked;renderReminders()"
+                           onchange="accendiCanale('browser', this.checked)"
                            style="width:15px;height:15px;accent-color:var(--warning);">
                     <span style="font-size:0.85rem;font-weight:600;color:var(--dark);">Attiva notifiche nel browser</span>
                 </label>
@@ -7214,6 +7220,7 @@
             if (!reminders.includes(value)) {
                 reminders.push(value);
                 if (reminders.length === 1) telegramCompleteButton = true; // reset default al primo reminder
+                ricordaAnticipi(reminders);
                 renderReminders();
             }
         }
@@ -7224,6 +7231,7 @@
             if (index > -1) {
                 reminders.splice(index, 1);
                 if (reminders.length === 0) telegramCompleteButton = false;
+                ricordaAnticipi(reminders);
                 renderReminders();
             }
         }
@@ -7233,6 +7241,7 @@
         function selectAndroidReminderInline(value) {
             if (!androidReminders.includes(value)) {
                 androidReminders.push(value);
+                ricordaAnticipi(androidReminders);
                 renderReminders();
             }
         }
@@ -7241,6 +7250,7 @@
             const index = androidReminders.indexOf(value);
             if (index > -1) {
                 androidReminders.splice(index, 1);
+                ricordaAnticipi(androidReminders);
                 renderReminders();
             }
         }
@@ -7248,6 +7258,7 @@
         function selectBrowserReminderInline(value) {
             if (!browserReminders.includes(value)) {
                 browserReminders.push(value);
+                ricordaAnticipi(browserReminders);
                 renderReminders();
             }
         }
@@ -7256,8 +7267,31 @@
             const index = browserReminders.indexOf(value);
             if (index > -1) {
                 browserReminders.splice(index, 1);
+                ricordaAnticipi(browserReminders);
                 renderReminders();
             }
+        }
+
+        function ricordaAnticipi(lista) {
+            if (lista.length) ultimiAnticipi = lista.slice();
+        }
+
+        // La spunta «Attiva notifiche…» di un canale: accendendolo coi suoi anticipi vuoti,
+        // prende quelli dell'ultimo canale toccato. Restano suoi: toglierne uno qui non
+        // tocca gli altri canali, e un canale che ha già i suoi non si riscrive.
+        function accendiCanale(canale, acceso) {
+            const parti = ultimiAnticipi.length ? ultimiAnticipi.slice() : null;
+            if (canale === 'telegram') {
+                telegramEnabled = acceso;
+                if (acceso && !reminders.length && parti) { reminders = parti; telegramCompleteButton = true; }
+            } else if (canale === 'android') {
+                androidEnabled = acceso;
+                if (acceso && !androidReminders.length && parti) androidReminders = parti;
+            } else if (canale === 'browser') {
+                browserEnabled = acceso;
+                if (acceso && !browserReminders.length && parti) browserReminders = parti;
+            }
+            renderReminders();
         }
 
         function switchReminderTab(tab) {
@@ -8011,14 +8045,132 @@
             showToast('❌ Workflow fallito (' + (wfPts.task_failure || 0) + ' pt)');
         }
 
-        async function completeTask(id) {
-            if (!await customConfirm('Segnare task come completato?')) return;
+        // ⋯ Altre azioni (v19.34.0): sulla scheda della Panoramica resta visibile solo «Completa»
+        // (o «Gestisci» / «👁 Mostra»); le altre stanno in un menù, perché in fila sforavano la scheda.
+        // Le voci seguono le stesse regole di prima: clona se non workflow, fallisci se non libera
+        // ripetizione, salta solo con una prossima occorrenza, nascondi ed escalation solo sugli scaduti.
+        function vociMenuTask(task, sectionColor) {
+            const v = [];
+            if (sectionColor === 'var(--danger)') v.push(['nascondiTask', '🙈 Nascondi', '#6B7280']);
+            if (task.type !== 'workflow' && sectionColor !== 'nascosti') {
+                v.push(['completaEClona', '✅📋 Completa e clona', '#0E7C66']);
+                if (task.type !== 'free_repeat') v.push(['failTask', '❌ Fallisci', '#E74C3C']);
+                if (['recurring', 'simple_recurring', 'multiple'].includes(task.type)) v.push(['skipTask', '⏭ Salta', '#2563EB']);
+            }
+            if (sectionColor === 'var(--danger)') v.push(['apriEscalation', '🚨 Escalation', '#B91C1C']);
+            return v;
+        }
+
+        // v19.35.0: le voci stanno anche sulla scheda, in fila dopo «Completa»/«Gestisci». Quelle che
+        // non ci stanno le nasconde adattaAzioniTask() partendo dall'ultima, e il ⋯ mostra solo quelle.
+        // v19.36.0: l'ordine sulla scheda è 🙈 Nascondi, Completa (o Gestisci), Completa e clona,
+        // Fallisci, Salta, Escalation. Nascondi sta PRIMA di Completa: lo disegna pulsantePrimaTask.
+        // Restando la prima dei pulsanti in più, è l'ultima a finire nel ⋯.
+        const AZIONI_PRIMA = ['nascondiTask'];
+        function pulsanteExtraTask(task, [fn, testo, colore]) {
+            return `<button class="dash-azione-extra" data-fn="${fn}" style="background: ${colore}; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap; flex-shrink: 0;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); ${fn}('${task.id}')">${testo}</button>`;
+        }
+        function pulsantePrimaTask(task, sectionColor) {
+            return vociMenuTask(task, sectionColor).filter(([fn]) => AZIONI_PRIMA.includes(fn)).map(v => pulsanteExtraTask(task, v)).join('');
+        }
+        function pulsanteMenuTask(task, sectionColor) {
+            const tutte = vociMenuTask(task, sectionColor);
+            if (!tutte.length) return '';
+            const voci = tutte.filter(([fn]) => !AZIONI_PRIMA.includes(fn));
+            const extra = voci.map(v => pulsanteExtraTask(task, v)).join('');
+            return extra + `<button class="dash-azione-altre" title="Altre azioni" aria-label="Altre azioni" style="background: #E5E7EB; color: #1F2937; border: none; padding: 0.25rem 0.75rem; border-radius: 0; font-size: 1.1rem; font-weight: 900; cursor: pointer; line-height: 1; flex-shrink: 0;" onclick="event.stopPropagation(); apriMenuTask(this, '${task.id}', '${sectionColor}')">⋯</button>`;
+        }
+
+        // ⚠️ La riga ha width:0 + min-width:100% (v19.35.1): così non allarga la colonna della griglia
+        // (1fr = minmax(auto,1fr) cresce fino al contenuto) e la scheda resta larga quanto lo schermo.
+        // Mostra sulla riga tutti i pulsanti che ci stanno; quelli che sforano restano nel ⋯.
+        // «Completa» (o «Gestisci») resta sempre. Senza voci fuori, il ⋯ sparisce.
+        function adattaRigaAzioni(riga) {
+            if (!riga.clientWidth) return;
+            const extra = [...riga.querySelectorAll('.dash-azione-extra')];
+            const altre = riga.querySelector('.dash-azione-altre');
+            if (!altre) return;
+            extra.forEach(b => b.style.display = 'flex');
+            altre.style.display = 'none';
+            if (riga.scrollWidth <= riga.clientWidth) return;
+            altre.style.display = '';
+            for (let i = extra.length - 1; i >= 0 && riga.scrollWidth > riga.clientWidth; i--) {
+                extra[i].style.display = 'none';
+            }
+        }
+
+        const osservaAzioniTask = typeof ResizeObserver !== 'undefined'
+            ? new ResizeObserver(voci => voci.forEach(v => adattaRigaAzioni(v.target)))
+            : null;
+
+        function adattaAzioniTask() {
+            const righe = document.querySelectorAll('.dash-task-actions');
+            if (osservaAzioniTask) {
+                osservaAzioniTask.disconnect();
+                righe.forEach(r => osservaAzioniTask.observe(r));
+            } else {
+                righe.forEach(adattaRigaAzioni);
+            }
+        }
+        window.addEventListener('resize', () => document.querySelectorAll('.dash-task-actions').forEach(adattaRigaAzioni));
+
+        function chiudiMenuTask() {
+            document.getElementById('menuAzioniTask')?.remove();
+        }
+
+        function apriMenuTask(btn, id, sectionColor) {
+            const giaAperto = document.getElementById('menuAzioniTask');
+            chiudiMenuTask();
+            if (giaAperto && giaAperto.dataset.id === id) return;
+            const task = (typeof tasks !== 'undefined' ? tasks : []).find(t => String(t.id) === String(id)) || { id, type: '' };
+            const riga = btn.closest('.dash-task-actions');
+            const nascoste = riga ? [...riga.querySelectorAll('.dash-azione-extra')].filter(b => b.style.display === 'none').map(b => b.dataset.fn) : null;
+            const voci = vociMenuTask(task, sectionColor).filter(([fn]) => !nascoste || nascoste.includes(fn));
+            if (!voci.length) return;
+            const m = document.createElement('div');
+            m.id = 'menuAzioniTask';
+            m.dataset.id = id;
+            m.style.cssText = 'position: fixed; z-index: 3000; background: white; box-shadow: 0 6px 20px rgba(0,0,0,0.25); display: flex; flex-direction: column; min-width: 12rem; max-width: 90vw;';
+            m.innerHTML = voci.map(([fn, testo, colore]) =>
+                `<button data-fn="${fn}" style="background: white; color: ${colore}; border: none; border-left: 4px solid ${colore}; text-align: left; padding: 0.7rem 1rem; font-size: 1rem; font-weight: 600; cursor: pointer; min-height: 2.75rem;">${testo}</button>`).join('');
+            m.addEventListener('click', e => {
+                e.stopPropagation();
+                const b = e.target.closest('button[data-fn]');
+                if (!b) return;
+                chiudiMenuTask();
+                window[b.dataset.fn](id);
+            });
+            document.body.appendChild(m);
+            const r = btn.getBoundingClientRect();
+            const w = m.offsetWidth, h = m.offsetHeight;
+            let left = Math.min(r.left, window.innerWidth - w - 8);
+            let top = r.bottom + 4;
+            if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 4);
+            m.style.left = Math.max(8, left) + 'px';
+            m.style.top = top + 'px';
+        }
+
+        document.addEventListener('click', e => {
+            if (!e.target.closest('#menuAzioniTask')) chiudiMenuTask();
+        });
+        window.addEventListener('scroll', chiudiMenuTask, true);
+        window.addEventListener('resize', chiudiMenuTask);
+
+        // 📋 Completa e clona (v19.33.0): prima il completamento (stessa RPC), poi il popup «Clona Task».
+        // Se il completamento non va a buon fine il popup non si apre.
+        async function completaEClona(id) {
+            const ok = await completeTask(id, { conferma: 'Completare il task e poi clonarlo?' });
+            if (ok) cloneTask(id);
+        }
+
+        async function completeTask(id, opzioni = {}) {
+            if (!await customConfirm(opzioni.conferma || 'Segnare task come completato?')) return false;
 
             try {
                 const task = tasks.find(t => t.id === id);
                 if (!task) {
                     showToast('❌ Task non trovato');
-                    return;
+                    return false;
                 }
 
                 debugLog('✅ Completing task:', task.title, 'type:', task.type);
@@ -8040,12 +8192,12 @@
                 if (rpcErr) {
                     console.error('Error completing task (rpc):', rpcErr);
                     showToast('❌ Errore nel completare il task: ' + (rpcErr.message || rpcErr));
-                    return;
+                    return false;
                 }
                 if (result?.ok === false) {
                     console.warn('task_complete ok=false:', result);
                     showToast('❌ ' + (result.error || 'Errore completamento'));
-                    return;
+                    return false;
                 }
 
                 await loadTasks();
@@ -8061,9 +8213,11 @@
                 showToast(result?.action === 'completed_late' ? '⏰ Task completato in ritardo!' : '✅ Task completato!');
                 
                 triggerFillQueue();
+                return true;
             } catch (error) {
                 console.error('Error completing task:', error);
                 showToast('❌ Errore nel completare il task');
+                return false;
             }
         }
 
@@ -9662,10 +9816,10 @@ Per attivarle:
                             <div style="margin-bottom: 0.5rem;">
                                 <h3 class="dash-task-title" style="margin: 0; font-size: var(--dash-title-size); color: #1F2937; font-weight: 400; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${task.title}</h3>
                             </div>
-                            <div style="display: flex; gap: 0.4rem; align-items: center;">
+                            <div class="dash-task-actions" style="display: flex; flex-wrap: nowrap; overflow: hidden; width: 0; min-width: 100%; gap: 0.4rem; align-items: center;">
+                                ${pulsantePrimaTask(task, sectionColor)}
                                 <button style="background: #F59E0B; color: #1F2937; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); openWorkflowPopup('${task.id}')">Gestisci</button>
-                                ${sectionColor === 'var(--danger)' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); nascondiTask('${task.id}')">🙈 Nascondi</button>` : ''}
-                                ${sectionColor === 'var(--danger)' ? `<button style="background: #B91C1C; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); apriEscalation('${task.id}')">🚨 Escalation</button>` : ''}
+                                ${pulsanteMenuTask(task, sectionColor)}
                                 ${sectionColor === 'nascosti' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); mostraTask('${task.id}')">👁 Mostra</button>` : ''}
                             </div>
                             ${sectionColor === 'nascosti' ? `<div class="dash-task-meta" style="margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted);">🙈 Nascosto fino al ${task.nascosto_fino.split('-').reverse().join('/')}</div>` : ''}
@@ -9686,12 +9840,10 @@ Per attivarle:
                         <div onclick="viewTask('${task.id}')" style="cursor: pointer; margin-bottom: 0.5rem;">
                             <h3 class="dash-task-title" style="margin: 0; font-size: var(--dash-title-size); color: #1F2937; font-weight: 400; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${task.title}</h3>
                         </div>
-                        <div class="dash-task-actions" style="display: flex; gap: 0.4rem; align-items: center;">
-                            <button style="background: #00B894; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); completeTask('${task.id}')">Completa</button>
-                            ${task.type !== 'free_repeat' ? `<button style="background: #E74C3C; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); failTask('${task.id}')">Fallisci</button>` : ''}
-                            ${(task.type === 'recurring' || task.type === 'simple_recurring' || task.type === 'multiple') ? `<button style="background: #2563EB; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); skipTask('${task.id}')">Salta</button>` : ''}
-                            ${sectionColor === 'var(--danger)' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); nascondiTask('${task.id}')">🙈 Nascondi</button>` : ''}
-                                ${sectionColor === 'var(--danger)' ? `<button style="background: #B91C1C; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); apriEscalation('${task.id}')">🚨 Escalation</button>` : ''}
+                        <div class="dash-task-actions" style="display: flex; flex-wrap: nowrap; overflow: hidden; width: 0; min-width: 100%; gap: 0.4rem; align-items: center;">
+                            ${pulsantePrimaTask(task, sectionColor)}
+                            <button style="background: #00B894; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); completeTask('${task.id}')">✅ Completa</button>
+                            ${pulsanteMenuTask(task, sectionColor)}
                             ${sectionColor === 'nascosti' ? `<button style="background: #6B7280; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'" onclick="event.stopPropagation(); mostraTask('${task.id}')">👁 Mostra</button>` : ''}
                         </div>
                         ${sectionColor === 'nascosti' ? `<div class="dash-task-meta" style="margin-top: 0.4rem; font-size: 0.85rem; color: var(--muted);">🙈 Nascosto fino al ${task.nascosto_fino.split('-').reverse().join('/')}</div>` : ''}
@@ -9853,6 +10005,7 @@ Per attivarle:
             html += `</div>`; // chiude dash-sections-grid
 
             container.innerHTML = html;
+            adattaAzioniTask();
         }
 
         function renderWeekView() {

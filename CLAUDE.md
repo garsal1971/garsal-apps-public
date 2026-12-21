@@ -1425,7 +1425,7 @@ qualunque lunghezza, tutto lo storico.
 - ⚠️ **Contano come pesate**: entrano nella media mobile, quindi in `ps_punti` (target del piano,
   perché `target_weight` è NULL). Oggi senza pesata non si interpola: manca la pesata dopo.
 - Il filtro delle pesate anomale le lascia passare come le manuali.
-- A schermo: «〰 interpolata» sotto il nodo del grafo, nella tabella e nel dettaglio del giorno
+- A schermo: «〰 interpolata» nella tabella e nel dettaglio del giorno; **non più sotto il nodo del grafo** (web v4.26.7, APK 1.0.191)
   (`isInterpolata()` nel web, `Pesata.interpolata` nel nativo, gemelli).
 - La migration ha rifatto `total_score` degli obiettivi chiusi con le regole di oggi, contando
   fino a min(fine, giorno prima dell'inizio dell'obiettivo successivo, oggi): la data di
@@ -1546,7 +1546,7 @@ o dopo la fine non sono storico di quell'obiettivo. Il filtro è di sola lettura
 `PesoRegole.storico`, mentre `tabella()` resta dalla più recente perché la leggono anche grafico e
 badge.
 
-⚠️ **Dal 26 ottobre 2026 le tre schede non ci sono più: c'è il 🔵🟢🔴 grafo dei giorni** (web v4.19.0 `renderPesate` / `grafoNodo` / `grafoDettaglio`, APK 1.0.148 `PesoState.grafo` / `dettaglio` + `GrafoGiorni` in `PesoScreen.kt`, gemelli): un nodo per giorno dall'inizio alla fine dell'obiettivo, centrato su oggi e da trascinare col dito. Dentro il nodo il valore — **pesata reale o media mobile, con uno switch** (`localStorage.wq_grafo_valore`, preferenza `grafo_reale` nel nativo; di partenza la media) — e nei giorni che contano il target: 🟢 valore ≤ target (a un decimale), 🔴 sopra **o giorno che contava passato senza pesata** (malus), 🔵 giorno che non conta col solo valore, futuro tratteggiato col solo target. ⚠️ I punti restano sulla media mobile: col valore reale i colori sono indicativi e la pagina lo dice. Toccando un nodo, sotto compare il dettaglio di quel giorno (pesata, media, target, mancano, calorie); su oggi che conta il ❓ resta, e finché non è toccato il nodo mostra ❓. ⚠️ **Le calorie del giorno scelto non stanno nel dettaglio ma in tre scudetti sotto Kg alla fine / Punteggio / Punti oggi** (web v4.19.1 `scudettiCalorie`, APK 1.0.150 `RiquadriCalorie`, gemelli): Fabbisogno, Kcal da piano, Kcal con andamento. ⚠️ **Nel web il riquadro del giorno toccato non c'è più** (v4.19.2): sotto il grafo resta il solo ❓ di oggi finché non è scoperto, e gli scudetti delle calorie seguono il nodo toccato. Tolte anche la legenda dei colori e la nota «Colori indicativi» (web v4.19.4); lo stesso in nativo dall'APK 1.0.151. ⚠️ **Il bottone «Com'è andata? Tocca per scoprirlo» non c'è più** (web v4.20.0 `grafoToccaOggi`, APK 1.0.153): si tocca il **cerchio di oggi**, che mostra «--» finché non ci si pesa (il tocco dice «Pesati prima») e «❓» dopo la pesata; scoperto l'esito torna il valore col colore. Quel che segue è la storia delle schede.
+⚠️ **Dal 26 ottobre 2026 le tre schede non ci sono più: c'è il 🔵🟢🔴 grafo dei giorni** (web v4.19.0 `renderPesate` / `grafoNodo` / `grafoDettaglio`, APK 1.0.148 `PesoState.grafo` / `dettaglio` + `GrafoGiorni` in `PesoScreen.kt`, gemelli): un nodo per giorno dall'inizio alla fine dell'obiettivo, centrato su oggi e da trascinare col dito. Dentro il nodo il valore — **pesata reale o media mobile, con uno switch** (`localStorage.wq_grafo_valore`, preferenza `grafo_reale` nel nativo; di partenza la media) — e nei giorni che contano il target: 🟢 valore ≤ target (a un decimale), 🔴 sopra **o giorno che contava passato senza pesata** (malus), 🔵 giorno che non conta col solo valore, futuro tratteggiato col solo target. ⚠️ I punti restano sulla media mobile: col valore reale i colori sono indicativi e la pagina lo dice. Toccando un nodo, sotto compare il dettaglio di quel giorno (pesata, media, target, mancano, calorie); su oggi che conta il ❓ resta, e finché non è toccato il nodo mostra ❓. ⚠️ **Le calorie del giorno NON stanno più nella pagina del peso** (web v4.24.0, APK 1.0.184: tolti `scudettiCalorie` e `RiquadriCalorie`, che erano tre scudetti sotto Kg alla fine / Punteggio / Punti oggi): si leggono nel 📓 Diario e nella 📊 Dashboard. ⚠️ **Nel web il riquadro del giorno toccato non c'è più** (v4.19.2): sotto il grafo resta il solo ❓ di oggi finché non è scoperto, e gli scudetti delle calorie seguono il nodo toccato. Tolte anche la legenda dei colori e la nota «Colori indicativi» (web v4.19.4); lo stesso in nativo dall'APK 1.0.151. ⚠️ **Il bottone «Com'è andata? Tocca per scoprirlo» non c'è più** (web v4.20.0 `grafoToccaOggi`, APK 1.0.153): si tocca il **cerchio di oggi**, che mostra «--» finché non ci si pesa (il tocco dice «Pesati prima») e «❓» dopo la pesata; scoperto l'esito torna il valore col colore. Quel che segue è la storia delle schede.
 
 ⚠️ **I tre riquadri «Minimo oggi / Target oggi / Mancano al target» non ci sono più**: al loro
 posto **tre schede** (`renderPesate`, web v4.14.0): la **precedente** pesata dell'obiettivo, la
@@ -1642,6 +1642,38 @@ del giorno (`al_conto_per`). ⚠️ Le due RPC `_per` (`20261206120000_al_per_ut
 service_role) impostano l'utente come se fosse il login e chiamano `al_congela_giorno` / `al_conto`:
 nessuna seconda regola. Valori letti da un'etichetta = `verified: true`; stimati da una
 descrizione = `false`, e Claude lo dice.
+
+🍽️ **Giornata non segnata = 110 % del target, giornata di digiuno = 0** (10 dicembre 2026,
+`20261210100000_al_digiuno_110.sql`, web v4.22.0, APK 1.0.182). In `al_conto`, un giorno **passato**
+(prima di oggi) dell'arco della dieta senza righe vale `round(target × 1,10)` (riga `presunto`), a meno
+che `al_days.digiuno` sia acceso: allora vale 0. Un giorno con righe vale le righe; oggi resta com'era
+(solo lo sforo). Entra in saldo, media, «dentro il target», grafico (colonna arancione) e giorno per
+giorno. Il flag si scrive **solo** con `al_imposta_digiuno(p_giorno, p_digiuno)`, che prima congela il
+target (`kcal_target NOT NULL`), dal riquadro sotto la barra del 📓 Diario (`renderDigiuno` nel web,
+`VistaDiario` nel nativo, gemelli). ⚠️ Sostituisce la regola «un giorno non segnato non entra nel saldo»
+scritta più sotto e nelle sezioni della Dashboard.
+
+🤷 **«Ho perso il conto»** (12 dicembre 2026, `20261212100000_al_perso_il_conto.sql`, web v4.26.0,
+APK 1.0.187): flag `al_days.perso_conto`, scritto **solo** da `al_imposta_perso_conto`. In `al_conto` il
+giorno (passato **o oggi**) vale `greatest(righe, round(target × 1,10))`, riga `persoConto`. Il bottone sta
+nel riquadro sotto la barra del 📓 Diario su ogni giorno fino a oggi, **anche con righe**; il digiuno resta
+offerto solo senza righe. ⚠️ I due flag si escludono: `al_imposta_perso_conto` e `al_imposta_digiuno`
+spengono l'altro. Colonna arancione come i giorni presunti. Gemelle: `renderDigiuno` nel web, `VistaDiario`
+nel nativo.
+
+⚖️ **Niente recupero dello scarto di peso** (11 dicembre 2026, `20261211140000_al_senza_recupero_peso.sql`,
+web v4.25.2, APK 1.0.186): il deficit del giorno è il **solo ritmo del tratto** (mai sotto zero).
+`scartoKg` resta nella risposta solo per dirlo a schermo, `recupero` torna NULL. Si recupera solo il
+**saldo delle calorie**, spalmato da `al_conto`. I target già congelati in `al_days` restano com'erano.
+⚠️ Dove più sotto si parla di «deficit in due addendi» e di «recupero dello scarto», vale questo.
+
+⚖️ **Giornate incoerenti: target ≤ 0** (10 dicembre 2026, `20261210120000_al_incoerenze.sql`, web
+v4.23.0, APK 1.0.183). Un piano che chiede più di quanto si possa fare dà un target zero o negativo:
+`al_conto` marca la riga `incoerente`, la tiene **fuori da saldo e fetta spalmata**, e in un terzo
+giro (dal fondo) le dà come `target` quello del **primo giorno coerente dopo di lui** e, se è passato
+o è oggi, `kcal` uguale (colonna **grigia** al 100 %). Le calorie segnate davvero restano in
+`kcalVero`. Vale anche per giorni con righe e per i futuri (lì senza colonna). Le app escludono le
+righe `incoerente` da media e «dentro il target».
 
 ⚠️ **I dati anagrafici stanno in `cm_profile` e da qui si leggono soltanto.** Chiederli di nuovo
 in ogni app che ne ha bisogno vuol dire due altezze diverse il giorno che una delle due si
@@ -2370,8 +2402,9 @@ compiti di una lezione si fanno **il pomeriggio prima**, domenica per il lunedì
   - 📊 **Voti per materia o cronologici** e 🚫 **Assenze** (v1.2.0, APK 1.2.12, `20261122140000_sc_classeviva_assenze.sql` allarga il CHECK di `tipo`): l'interruttore *Per materia / Cronologico* sta nella scheda Voti (`localStorage.cv_ordine_voti`); le assenze vengono da `/students/{id}/absences/details` (`events`; `evtCode` ABA0 assenza, ABR0/ABR1 ritardo, ABU0 uscita) e la scheda mostra i totali, quante da giustificare (`isJustified`) e l'elenco dal più recente. ⚠️ I tipi salvati stanno in `TIPI` nella pagina: aggiungendone uno, va aggiunto anche al CHECK.
   - 🔎 **Prova di indirizzi** (v1.3.0, APK 1.2.13): in «Impostazioni avanzate» un elenco di percorsi (`{id}` = studente, al più 15, `localStorage.cv_sonde`) che l'APK legge in GET durante la sincronizzazione (`opz.sonde` → `sonde` nel risultato) e la pagina mostra grezzi, senza salvarli. Serve a cercare dati nuovi senza un'APK nuova — nato per lo stato «in approvazione» delle giustificazioni, che `absences/details` non espone (`isJustified` resta `false` finché il docente non approva).
   - ⏳ **In approvazione** (v1.4.0): l'API non lo espone (provato con la 🔎 prova di indirizzi: `absences/details` lascia `isJustified: false` e `webJustifStatus` vale 1 anche sulle approvate; gli altri percorsi danno «wrong uri»). Su ogni assenza da giustificare c'è «⏳ L'ho giustificata», che scrive in `cm_settings` chiave `cv_giustificate` (`{"<evtId>": "AAAA-MM-GG"}`): l'assenza si mostra gialla e si conta a parte, e la spunta si toglie da sé quando ClasseViva la dà giustificata (`caricaGiust`). ⚠️ `cm_settings` è del solo Salvatore (`is_garsal()`): da Ada non si legge, e lì le assenze restano «da giustificare» senza pulsante.
+  - 📊 **Percentuale delle assenze** (v1.5.0, `percAssenze`): ore perse / (200 giorni × ore settimanali di `sc_orario` / 6). Assenza (ABA0) = le ore del suo giorno della settimana (v1.5.1); uscita (ABU0) = ore del suo giorno della settimana dall'ora `evtHPos` in poi; uscita senza ora = metà delle ore del suo giorno (stima, detta a schermo); giorno senza orario = ore sett. / 6; ritardi esclusi. Accanto, le ore che restano prima del 25 % (`LIMITE_PCT`, v1.5.2; oltre, in rosso le ore di troppo). Senza orario la percentuale non c'è e lo dice.
   - ⚠️ **Si salva solo quel che è stato letto**: un tipo finito in `errori` non sovrascrive con un elenco vuoto l'ultima copia buona.
-- 🔔 **Notifiche delle fasce** (`20261112130000_sc_promemoria.sql`, Edge Function `sc-promemoria`, `scuola-ada.js` v1.6.0): un job pg_cron ogni 5 minuti legge le fasce di oggi (ora di Roma) e a **inizio fascia** manda «📚 Inizio studio» col piano di oggi (se c'è qualcosa), a **fine fascia** «⏰ Fine fascia» solo se resta qualcosa di aperto: compiti non spuntati, o argomenti con meno minuti cronometrati in `sc_sessioni` di quanti il piano gliene dà oggi. Va a Salvatore e agli ospiti delle pagine della scuola, sui canali `browser` e `android` dove hanno un dispositivo acceso, come righe di `cm_notification_queue` (app `scuola`, regole **spente** solo per il `rule_id`; il CHECK di `cm_notification_rules.app` ammette ora `scuola`), poi chiama `send-notifications`. ⚠️ Il piano **non è copiato**: la funzione scarica `scuola-ada.js` dal sito e valuta la porzione fra `const pIso` e `window.SC =` — non cambiare quei due segnaposto. ⚠️ Una notifica parte una volta sola: `sc_promemoria_inviati (giorno, fascia, tipo)` si scrive prima di mandare. Ada abbona il browser da ☰ → 🔔 Notifiche; su iPhone solo con la pagina aggiunta alla schermata Home. ⚠️ `sw.js` ora fa `importScripts('/sw-notifiche.js')`: index.html registra `sw.js` sullo stesso scope «/» e toglieva il gestore `push`.
+- 🔔 **Notifiche delle fasce** (`20261112130000_sc_promemoria.sql`, Edge Function `sc-promemoria`, `scuola-ada.js` v1.6.0): un job pg_cron ogni 5 minuti legge le fasce di oggi (ora di Roma) e a **inizio fascia** manda «📚 Inizio studio» col piano di oggi (se c'è qualcosa), a **fine fascia** «⏰ Fine fascia» solo se resta qualcosa di aperto: compiti non spuntati, o argomenti con meno minuti cronometrati in `sc_sessioni` di quanti il piano gliene dà oggi. Va a Salvatore e agli ospiti delle pagine della scuola, sui canali `browser` e `android` dove hanno un dispositivo acceso, come righe di `cm_notification_queue` (app `scuola`, regole **spente** solo per il `rule_id`; il CHECK di `cm_notification_rules.app` ammette ora `scuola`), poi chiama `send-notifications`. ⚠️ Il piano **non è copiato**: la funzione scarica `scuola-ada.js` dal sito e valuta la porzione fra `const pIso` e `window.SC =` — non cambiare quei due segnaposto. ⚠️ Una notifica parte una volta sola: `sc_promemoria_inviati (giorno, fascia, tipo)` si scrive prima di mandare. Ada abbona il browser da ☰ → 🔔 Notifiche; su iPhone solo con la pagina aggiunta alla schermata Home. 🔕 **Salvatore le può spegnere per sé** (APK 1.0.194, `sc-promemoria` v1.2.0): «🔕 Disattiva» sulle schede della scuola in 🔔 Notifiche scrive `cm_settings.sc_promemoria_salvatore = {"spento": true}` e la funzione lo toglie dai destinatari (Ada le riceve ancora); si riaccendono dal ☰ della home («🔔 Notifiche scuola: riattiva», visibile solo se spente). `notifiche/PromemoriaScuola.kt`; l'archivio delle notifiche salva ora anche `app`. 🗑 **Cancella tutte** (APK 1.0.195) in cima alla schermata 🔔 Notifiche: con conferma, il 🗑 di ogni scheda su tutte (solo locale, il server non lo sa). ⚠️ `sw.js` ora fa `importScripts('/sw-notifiche.js')`: index.html registra `sw.js` sullo stesso scope «/» e toglieva il gestore `push`.
 - ⚠️ Dalla v1.0.1 di `scuola-ada.js` Ada entra nelle due pagine anche col `sb_token` di AppSphere
   (se autorizzata), senza il login separato.
 
@@ -2776,7 +2809,7 @@ role key letta dal vault (vedi `20260724320000_ca_revolut_auto_categorize_cron.s
 | `spese-in-giro-foto` | manuale (dall'APK Spese in giro) | Gli scontrini di «Spese in giro»: carica una foto, ne firma l'URL per un'ora e la cancella. ⚠️ È il **solo** ponte fra un'APK senza login e lo Storage: risolve il token del telefono con `vg_viaggio_del_token` (eseguibile dal solo service role) e scrive dentro la cartella di **quel** viaggio, `<viaggio_id>/…`. Per leggere si passa l'id della **voce**, mai il percorso: dove sta quella foto lo dice il database |
 | `save-snapshot` | `fnz-save-snapshot`, 21:00 UTC, e da `finanza.html` | Chiama `get-prices`, poi calcola e salva lo snapshot del patrimonio in `fnz_dashboard_snapshots` per ogni utente che ha dati di Finanza. Chiamata col JWT di un utente (Finanza all'apertura e dal 💾) scrive il **suo solo** snapshot e non aggiorna i prezzi; la chiave anon riceve 401. È l'**unica** a scrivere lo snapshot |
 | `sc-promemoria` | `sc-promemoria`, ogni 5 minuti | Le notifiche di inizio e fine fascia di studio di Ada (vedi *Scuola di Ada*). Solo service role |
-| `lotto-rialzi` | `lotto-rialzi`, ogni 30 min nei feriali (13:03-21:33 UTC) | Avvisa su Telegram e telefono quando un titolo di `cm_settings.lotto_rialzi` (`{tickers, soglia, passo}`, scritta a mano: la repo è pubblica) sale di almeno `soglia`% sulla chiusura di ieri (Yahoo chart API). Solo a borsa USA aperta (lo dice Yahoo, ora legale e festività comprese), la prima volta e poi a ogni `passo` punti in più sull'ultimo avviso (di partenza 0,5: +2 → +2,5 → +3; `cm_settings.lotto_rialzi_stato`). Regola spenta `app = 'spese'`, entità `5a100000-…-000000000010`. ⚠️ Dalla v1.2.0 una notifica per titolo: un nuovo avviso dello stesso titolo cancella i precedenti (Telegram: `deleteMessage`; telefono: `metadata.sostituisce`, che `send-notifications` passa all'APK nativa ≥ 1.0.182 e `PushService` chiude), e un titolo che non sta più in nessun dossier (`fnz_posizioni`) non si segnala. Solo service role |
+| `lotto-rialzi` | `lotto-rialzi`, ogni 30 min nei feriali (13:03-21:33 UTC) | Avvisa su Telegram e telefono quando un titolo di `cm_settings.lotto_rialzi` (`{tickers, soglia, passo}`, scritta a mano: la repo è pubblica) sale di almeno `soglia`% sulla chiusura di ieri (Yahoo chart API). Solo a borsa USA aperta (lo dice Yahoo, ora legale e festività comprese), la prima volta e poi a ogni `passo` punti in più sull'ultimo avviso (di partenza 0,5: +2 → +2,5 → +3; `cm_settings.lotto_rialzi_stato`). Regola spenta `app = 'spese'`, entità `5a100000-…-000000000010`. ⚠️ Dalla v1.2.0 una notifica per titolo: un nuovo avviso dello stesso titolo cancella i precedenti (Telegram: `deleteMessage`; telefono: `metadata.sostituisce`, che `send-notifications` passa all'APK nativa ≥ 1.0.196 e `PushService` chiude), e un titolo che non sta più in nessun dossier (`fnz_posizioni`) non si segnala. Solo service role |
 | `azure-speech-token` | manuale (dall'APK Pronuncia) | Il token di Azure Speech (10 minuti, reso per 9 e tenuto in cache). Il JWT si verifica contro Supabase e passa il solo `PRONUNCIA_EMAIL` (di partenza garsal1971@gmail.com). Secrets: `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`. ⚠️ La chiave Azure non sta mai nell'APK |
 
 ### ⚠️ Un prezzo può essere insieme plausibile e sbagliato
@@ -3132,6 +3165,11 @@ tasse), e il confronto col giorno prima toglie `details.portfolios[].cash` dello
 dello snapshot resta con la liquidità dei fondi dentro, per non spezzare la serie, e nessuna
 chiave nuova in `details`. Dal 27 novembre 2026 la serie di patrimonio e asset fa un gradino pari
 al saldo.
+
+⚠️ **Il saldo del conto personale si mostra al netto di 10.000 € di scoperto** (Spese Personali
+v1.3.1, Finanza v1.48.3, save-snapshot v1.6.1): `SCOPERTO_CONTO`, scritto in tre posti da cambiare
+insieme. `cm_settings.sal_saldo` resta il saldo della banca; lo scoperto si toglie leggendolo
+(dal 18 dicembre 2026 la serie di patrimonio fa un gradino di −10.000).
 
 ### 🏠 Tre tipi di debito (Finanza v1.37.0, save-snapshot v1.6.0)
 
@@ -6956,6 +6994,7 @@ l'ancora, con `#diario` come ripiego.
   delle calorie, obiettivo). ⚠️ **📈 Andamento non esiste più**: il suo contenuto — i quattro KPI,
   le colonne delle calorie contro la linea del target, il peso con la curva del piano e il giorno
   per giorno — è dentro la Dashboard.
+- ⚠️ **Dal 10 dicembre 2026 (web v4.25.0, APK 1.0.185) la Dashboard non mostra più il peso**: tolte la sezione «⚖️ Le pesate» e (solo web) il grafico «Peso e curva del piano»; il peso resta nelle colonne di tratti e giorno per giorno. Quel che segue descrive com'era.
 - La **📊 Dashboard** è in cinque sezioni, nell'ordine delle domande che ci si fa aprendo l'app:
   ⚖️ **le pesate** (peso minimo di oggi, peso che il piano chiede oggi, quanto manca al peso
   finale), 🔥 **le calorie di oggi** (target, mangiate, restano), 📐 **le calorie per tratto**,

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.48.2</title>
+  <title>GarsalFinanza v1.48.3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -631,8 +631,8 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.48.2';
-const APP_BUILD   = '2026-12-05T11:30:00Z';
+const APP_VERSION = 'v1.48.3';
+const APP_BUILD   = '2026-12-18T22:20:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -2106,7 +2106,7 @@ function renderDashboard() {
                 </tr>`).join('')}
               <tr>
                 <td class="fw-600">💳 Conto Spese Personali${S.salSaldo?.data ? `<br><span class="text-muted" style="font-size:.72rem;font-weight:400">saldo al ${fmtDate(S.salSaldo.data)} · <a href="spese-personali.html">aggiorna</a></span>` : `<br><span class="text-muted" style="font-size:.72rem;font-weight:400">saldo non ancora letto · <a href="spese-personali.html">leggilo</a></span>`}</td>
-                <td class="text-right mono fw-600 pos">${S.salSaldo ? fmtEUR(salImp) : '—'}</td>
+                <td class="text-right mono fw-600 ${salImp < 0 ? 'neg' : 'pos'}">${S.salSaldo ? fmtEUR(salImp) : '—'}</td>
               </tr>
             </tbody>
           </table>
@@ -2426,12 +2426,17 @@ function openSaldoModal(portfolioId, productId = null) {
    `sal_saldo` ({importo, valuta, data, tipo, conto, letto_il}) quando lo legge dalla banca.
    Si legge da sé, senza far aspettare il resto della pagina, e se arriva dopo il primo disegno
    ridisegna le viste del cumulativo. undefined = non ancora letto, null = non c'è. */
+// Lo scoperto concesso sul conto personale: il saldo della banca lo comprende, e qui si toglie
+// (importo = netto, importoBanca = quello letto). ⚠️ Stesso numero in spese-personali.html e
+// in save-snapshot: cambiandolo, cambialo in tutt'e tre.
+const SCOPERTO_CONTO = 10000;
 async function leggiSaldoSal() {
   try {
     const rows = await sbQ('cm_settings', 'key=eq.sal_saldo&select=value');
     let v = rows?.[0]?.value ?? null;
     if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } }
-    S.salSaldo = v && typeof v === 'object' && Number.isFinite(Number(v.importo)) ? v : null;
+    S.salSaldo = v && typeof v === 'object' && Number.isFinite(Number(v.importo))
+      ? { ...v, importoBanca: Number(v.importo), importo: Number(v.importo) - SCOPERTO_CONTO } : null;
   } catch { S.salSaldo = null; }
   if (['dashboard', 'portafogli', 'portafoglio-cumulativo', 'titolo-cumulativo'].includes(S.view)) render();
 }

@@ -29,7 +29,12 @@ import com.garsal.appsphere.inoltro.SezioneInoltro
  * coi caratteri di sistema grandi l'etichetta andrebbe tagliata. Il cassetto scorre in verticale.
  */
 @Composable
-fun MenuHome(onVersione: () -> Unit, onSezione: (String) -> Unit) {
+fun MenuHome(
+    onVersione: () -> Unit,
+    onSezione: (String) -> Unit,
+    /** Non null solo quando le notifiche dello studio di Ada sono spente per Salvatore. */
+    onRiattivaScuola: (() -> Unit)? = null,
+) {
     ModalDrawerSheet {
         Column(
             Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
@@ -41,6 +46,9 @@ fun MenuHome(onVersione: () -> Unit, onSezione: (String) -> Unit) {
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
             Voce("📱 Versione e aggiornamento", onClick = onVersione)
+            if (onRiattivaScuola != null) {
+                Voce("🔔 Notifiche scuola: riattiva", onClick = onRiattivaScuola)
+            }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text(
                 "📨 Inoltro messaggi",
