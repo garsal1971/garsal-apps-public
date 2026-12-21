@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.widget.Toast
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -22,6 +25,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +45,7 @@ import java.util.Locale
 private const val FATTO    = "✅ Fatto"
 private const val RINVIA   = "⏸ Rinvia"
 private const val CANCELLA = "🗑 Cancella"
+private const val DISATTIVA = "🔕 Disattiva"
 
 /**
  * 🔔 Le notifiche ricevute e non ancora gestite: è l'archivio di [Notifiche]
@@ -56,7 +62,44 @@ fun NotificheScreen(onIndietro: () -> Unit) {
     val voci = remember(cambiamenti) { Notifiche.archivio(context) }
     // Tutte le etichette che la riga può mostrare, anche quelle che una data
     // scheda non ha: la larghezza non deve ballare fra una scheda e l'altra.
-    val larghezza = larghezzaPulsanti(listOf(FATTO, RINVIA, CANCELLA))
+    val larghezza = larghezzaPulsanti(listOf(FATTO, RINVIA, CANCELLA, DISATTIVA))
+    val scope = rememberCoroutineScope()
+    var chiediDisattiva by remember { mutableStateOf(false) }
+
+    // 🔕 Spegne per il solo Salvatore le notifiche delle fasce di studio di Ada,
+    // e toglie dall'elenco quelle già arrivate. Si riaccendono dal ☰ della home.
+    if (chiediDisattiva) {
+        AlertDialog(
+            onDismissRequest = { chiediDisattiva = false },
+            title = { Text("🔕 Notifiche dello studio di Ada") },
+            text = {
+                Text(
+                    "Non riceverai più «📚 Inizio studio» e «⏰ Fine fascia». " +
+                        "Ada continua a riceverle. Si riattivano dal ☰ della home.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    chiediDisattiva = false
+                    scope.launch {
+                        val ok = runCatching { PromemoriaScuola.imposta(true) }.isSuccess
+                        if (ok) {
+                            Notifiche.archivio(context).filter { PromemoriaScuola.eDellaScuola(it) }.forEach {
+                                Notifiche.chiudi(context, it.queueId)
+                                Notifiche.dimentica(context, it.queueId)
+                            }
+                        }
+                        Toast.makeText(
+                            context,
+                            if (ok) "🔕 Notifiche dello studio disattivate" else "Non sono riuscito a disattivarle: riprova",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }) { Text("Disattiva") }
+            },
+            dismissButton = { TextButton(onClick = { chiediDisattiva = false }) { Text("Annulla") } },
+        )
+    }
 
     Scaffold(
         topBar = { GarsalTopBar(titolo = "🔔 Notifiche", onIndietro = onIndietro) },
@@ -85,7 +128,10 @@ fun NotificheScreen(onIndietro: () -> Unit) {
                 )
             }
             items(voci, key = { it.queueId }) { voce ->
-                SchedaNotifica(voce, larghezza) { azione, minuti ->
+                SchedaNotifica(
+                    voce, larghezza,
+                    onDisattiva = if (PromemoriaScuola.eDellaScuola(voce)) ({ chiediDisattiva = true }) else null,
+                ) { azione, minuti ->
                     Notifiche.esegui(context, voce.queueId, azione, minuti)
                 }
             }
@@ -97,6 +143,7 @@ fun NotificheScreen(onIndietro: () -> Unit) {
 private fun SchedaNotifica(
     voce: Notifiche.Archiviata,
     larghezza: Dp,
+    onDisattiva: (() -> Unit)? = null,
     onAzione: (azione: String, minuti: Int?) -> Unit,
 ) {
     var menuRinvio by remember { mutableStateOf(false) }
@@ -144,6 +191,9 @@ private fun SchedaNotifica(
             }
             Pillola(CANCELLA, Palette.danger, larghezza) {
                 onAzione(AzioniNotifica.AZIONE_CANCELLA, null)
+            }
+            if (onDisattiva != null) {
+                Pillola(DISATTIVA, Palette.muted, larghezza) { onDisattiva() }
             }
         }
     }

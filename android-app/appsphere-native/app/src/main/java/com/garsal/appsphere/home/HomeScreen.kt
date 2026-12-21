@@ -46,7 +46,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.launch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import com.garsal.appsphere.notifiche.PromemoriaScuola
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -177,6 +182,10 @@ fun HomeScreen(
     val direzione = LocalLayoutDirection.current
     BackHandler(enabled = cassetto.isOpen) { scopeMenu.launch { cassetto.close() } }
     fun dalMenu(azione: () -> Unit) { scopeMenu.launch { cassetto.close() }; azione() }
+    val contestoMenu = LocalContext.current
+    val scuolaSpenta by PromemoriaScuola.spento.collectAsState()
+    // Si rilegge a ogni apertura del ☰: la scelta può essere cambiata dalla schermata 🔔 Notifiche.
+    LaunchedEffect(cassetto.isOpen) { if (cassetto.isOpen) PromemoriaScuola.leggi() }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
     ModalNavigationDrawer(
@@ -188,6 +197,18 @@ fun HomeScreen(
                 MenuHome(
                     onVersione = { dalMenu { mostraVersione = true } },
                     onSezione = { rotta -> dalMenu { onApriApp(rotta) } },
+                    onRiattivaScuola = if (scuolaSpenta == true) ({
+                        dalMenu {
+                            scopeMenu.launch {
+                                val ok = runCatching { PromemoriaScuola.imposta(false) }.isSuccess
+                                Toast.makeText(
+                                    contestoMenu,
+                                    if (ok) "🔔 Notifiche dello studio riattivate" else "Non sono riuscito a riattivarle: riprova",
+                                    Toast.LENGTH_LONG,
+                                ).show()
+                            }
+                        }
+                    }) else null,
                 )
             }
         },
