@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AppSphere v1.21.0</title>
+<title>AppSphere v1.21.1</title>
 <meta name="theme-color" content="#0081C8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2313,8 +2313,10 @@ const OLYMPIC = ['#0081C8','#FCB131','#1A1A1A','#00A651','#EE334E'];
 const PAD = 12;
 const GAP = 8; // minimum gap between circles
 
-const APP_VERSION = 'v1.21.0';
-const BUILD_TIME  = '2026-11-22T10:00:00Z';
+function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+const APP_VERSION = 'v1.21.1';
+const BUILD_TIME  = '2026-12-21T23:32:00Z';
 
 // ── COOKIE helpers (per refresh_token persistente su mobile) ──────────────────
 function setCookie(name, value, days) {
@@ -3689,7 +3691,7 @@ async function loadHomeAlertPortfolioTotal(headers) {
 // spunta di oggi non è ancora stata fatta.
 async function loadHomeAlertSpuntiamola(headers) {
   try {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = isoLocaleData(new Date());
     const stRes = await fetch(
       `${SUPABASE_URL}/rest/v1/sp_settings?select=goal,emoji,start_date,end_date,skip_weekend&limit=1`,
       { headers }

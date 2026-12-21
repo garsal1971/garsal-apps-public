@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Conto Risparmio Teresa v1.3.0</title>
+  <title>Conto Risparmio Teresa v1.3.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -224,7 +224,11 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v1.3.0';
+const escH = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+    const APP_VERSION = 'v1.3.1';
     const APP_BUILD   = '2026-11-27T18:00:00Z';
     // Aperta dentro finanza.html (voce «🏡 conto risparmio») invece che da sola.
     const EMBED = document.documentElement.classList.contains('embed');
@@ -386,7 +390,7 @@
             <td class="mono text-sm">${fmtDate(t.data)}</td>
             <td class="text-muted">${catName(t)}</td>
             <td class="text-right mono fw-600">${fmtEUR(t.importo_voce)}</td>
-            <td><span class="fw-600">${t.descrizione}</span>${t.note ? '<br><span class="text-muted text-sm">' + t.note + '</span>' : ''}</td>
+            <td><span class="fw-600">${escH(t.descrizione)}</span>${t.note ? '<br><span class="text-muted text-sm">' + escH(t.note) + '</span>' : ''}</td>
             <td class="text-right">
               <button class="btn btn-sm" onclick="openModal('${t.id}')">✏️</button>
               <button class="btn btn-sm" style="color:var(--c-danger)" onclick="deleteTx('${t.id}')">🗑️</button>
@@ -585,7 +589,7 @@
           document.getElementById('modal-title').textContent = 'Modifica Movimento';
         }
       } else {
-        form.data.value = new Date().toISOString().slice(0, 10);
+        form.data.value = isoLocaleData(new Date());
       }
       document.getElementById('modal-overlay').classList.remove('hidden');
     }
@@ -887,7 +891,7 @@
               <div class="form-row" style="gap:14px">
                 <div>
                   <div style="font-size:.68rem;text-transform:uppercase;color:var(--c-muted);margin-bottom:2px">Nuovo (dal file)</div>
-                  <div style="font-weight:600">${c.item.descrizione}</div>
+                  <div style="font-weight:600">${escH(c.item.descrizione)}</div>
                 </div>
                 <div>
                   <div style="font-size:.68rem;text-transform:uppercase;color:var(--c-muted);margin-bottom:2px">Già presente</div>
@@ -1057,7 +1061,7 @@
       }
 
       // Also store saldo
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = isoLocaleData(new Date());
 
       let saldoMsg = '';
       if (saldoDisponibile) {
@@ -1165,7 +1169,7 @@
       }
 
       // Also store saldo
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = isoLocaleData(new Date());
       let saldoMsg = '';
       if (saldoDisponibile) {
         try {

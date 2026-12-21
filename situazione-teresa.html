@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Situazione Teresa v1.9.6</title>
+  <title>Situazione Teresa v1.9.7</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -326,8 +326,8 @@
   </div>
 
   <script>
-    const APP_VERSION = 'v1.9.6';
-    const BUILD_TIME  = '2026-11-27T18:00:00Z';
+    const APP_VERSION = 'v1.9.7';
+    const BUILD_TIME  = '2026-12-21T23:32:00Z';
     console.log('%c SITUAZIONE TERESA ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
         'background:#7c3aed;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
         'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -1113,8 +1113,8 @@
           <td class="text-muted" data-label="Categoria">${catNameRisparmio(t)}</td>
           <td class="text-right mono fw-600" data-label="Importo">${fmtEUR(t.importo_voce)}</td>
           <td data-label="Descrizione">
-            <div class="fw-600">${t.descrizione}</div>
-            ${t.note ? `<div class="text-muted text-sm">${t.note}</div>` : ''}
+            <div class="fw-600">${caEsc(t.descrizione)}</div>
+            ${t.note ? `<div class="text-muted text-sm">${caEsc(t.note)}</div>` : ''}
           </td>
         </tr>
       `).join('');
@@ -1310,8 +1310,8 @@
         <div class="summary-row"><span>Tipo</span>${badgeTipoSpese(t.tipo)}</div>
         <div class="summary-row"><span>Data</span><span class="mono">${fmtDate(t.data)}</span></div>
         <div class="summary-row"><span>Importo</span><span class="mono fw-600">${fmtEUR(t.importo)}</span></div>
-        <div class="summary-row"><span>Causale</span><span>${t.causale || '—'}</span></div>
-        <div class="summary-row"><span>Descrizione</span><span>${t.descrizione || '—'}</span></div>
+        <div class="summary-row"><span>Causale</span><span>${caEsc(t.causale || '—')}</span></div>
+        <div class="summary-row"><span>Descrizione</span><span>${caEsc(t.descrizione || '—')}</span></div>
       `;
       document.getElementById('detail-overlay').classList.remove('hidden');
     }

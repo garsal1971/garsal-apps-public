@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.37.0</title>
+    <title>Tasks v19.37.1</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -2437,8 +2437,10 @@
     </div>
 
     <script>
-        const APP_VERSION = 'v19.37.0';
-        const BUILD_TIME  = '2026-12-21T14:00:00Z';
+function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+        const APP_VERSION = 'v19.37.1';
+        const BUILD_TIME  = '2026-12-21T23:32:00Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -7386,7 +7388,7 @@
                 const datesInput = document.getElementById('multipleDatesData').value;
                 taskData.multiple_dates = datesInput ? JSON.parse(datesInput) : [];
                 const multiTimeVal = document.getElementById('taskTime')?.value || '00:00';
-                taskData.start_date = multiTimeVal ? (new Date().toISOString().slice(0, 10) + 'T' + multiTimeVal + ':00') : taskData.start_date;
+                taskData.start_date = multiTimeVal ? (isoLocaleData(new Date()) + 'T' + multiTimeVal + ':00') : taskData.start_date;
 
                 // La prossima occorrenza è la PRIMA data della lista (ordinata), col suo
                 // orario o, se non ce l'ha, con l'orario generale.

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.48.3</title>
+  <title>GarsalFinanza v1.48.4</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -631,7 +631,9 @@
    ═══════════════════════════════════════════════════════════════ */
 'use strict';
 /* ── Config ─────────────────────────────────────────────────── */
-const APP_VERSION = 'v1.48.3';
+function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+
+const APP_VERSION = 'v1.48.4';
 const APP_BUILD   = '2026-12-18T22:20:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
@@ -883,7 +885,7 @@ async function loadAll() {
     'fnz_dashboard_snapshots',
     'select=snapshot_date,patrimonio_netto,portafogli_totali,asset_totali,debiti_totali,updated_at&order=snapshot_date.asc'
   );
-  { const _t = new Date().toISOString().slice(0,10);
+  { const _t = isoLocaleData(new Date());
     const _p = await sbQ('fnz_dashboard_snapshots', `select=snapshot_date,patrimonio_netto,portafogli_totali,details&snapshot_date=lt.${_t}&order=snapshot_date.desc&limit=1`);
     S.prevSnapshot = _p[0] || null; }
   await syncFundOwnership();
@@ -931,7 +933,7 @@ async function reload() {
     'fnz_dashboard_snapshots',
     'select=snapshot_date,patrimonio_netto,portafogli_totali,asset_totali,debiti_totali,updated_at&order=snapshot_date.asc'
   );
-  { const _t = new Date().toISOString().slice(0,10);
+  { const _t = isoLocaleData(new Date());
     const _p = await sbQ('fnz_dashboard_snapshots', `select=snapshot_date,patrimonio_netto,portafogli_totali,details&snapshot_date=lt.${_t}&order=snapshot_date.desc&limit=1`);
     S.prevSnapshot = _p[0] || null; }
   await syncFundOwnership();
@@ -1343,7 +1345,7 @@ function computeLoanValue(loan, aData) {
   } else {
     const C = parseFloat(loan.capitale);
     const i = parseFloat(loan.interesse) / 100;
-    const todayStr = today.toISOString().slice(0, 10);
+    const todayStr = isoLocaleData(today);
     const repayments = (S.loanRepayments || [])
       .filter(r => r.loan_id === loan.id && r.date <= todayStr)
       .slice()
@@ -1603,7 +1605,7 @@ function filterSnapshotsByTimeframe(snapshots, tf) {
   const daysMap = { '1w': 7, '1m': 30, '3m': 91, '6m': 183, '1y': 365, '2y': 730 };
   const days = daysMap[tf];
   if (!days) return snapshots;
-  const cutoff = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+  const cutoff = isoLocaleData(new Date(Date.now() - days * 864e5));
   return snapshots.filter(s => s.snapshot_date >= cutoff);
 }
 const CHART_SERIES_DEF = [
@@ -2253,7 +2255,7 @@ async function caricaPtfSnapshots() {
   if (S.ptfSnaps.tf === tf && S.ptfSnaps.righe) return;
   S.ptfSnaps = { tf, righe: null, errore: null, inCorso: true };
   const giorni = PTF_SNAP_GIORNI[tf];
-  const da = giorni ? new Date(Date.now() - giorni * 864e5).toISOString().slice(0, 10) : null;
+  const da = giorni ? isoLocaleData(new Date(Date.now() - giorni * 864e5)) : null;
   try {
     const righe = await sbQ('fnz_dashboard_snapshots',
       `select=snapshot_date,details${da ? `&snapshot_date=gte.${da}` : ''}&order=snapshot_date.asc`);
@@ -2537,9 +2539,9 @@ function primiAcquisti() {
 }
 // Il primo giorno di storico da leggere per il periodo scelto.
 function sparkDa(per) {
-  if (per[2] != null) return new Date(Date.now() - per[2] * 864e5).toISOString().slice(0, 10);
+  if (per[2] != null) return isoLocaleData(new Date(Date.now() - per[2] * 864e5));
   const date = [...primiAcquisti().values()];
-  return date.length ? date.reduce((a, b) => a < b ? a : b) : new Date().toISOString().slice(0, 10);
+  return date.length ? date.reduce((a, b) => a < b ? a : b) : isoLocaleData(new Date());
 }
 function sparklineHtml(symbol, storico) {
   const punti = (storico.get(symbol) || []);
@@ -2814,7 +2816,7 @@ function renderTitoloCumulativo() {
   const p = r.product;
   const per = TIT_PERIODI.find(x => x[0] === S.titPeriodo) || TIT_PERIODI[2];
   const giorni = per[2];
-  const da = giorni ? new Date(Date.now() - giorni * 864e5).toISOString().slice(0, 10) : '';
+  const da = giorni ? isoLocaleData(new Date(Date.now() - giorni * 864e5)) : '';
   // Lo storico intero di QUESTO titolo, letto a parte e a pagine: S.priceHistory ne ha
   // al più un mese (vedi caricaStorico3m).
   S.storicoTit = S.storicoTit || {};
@@ -3942,7 +3944,7 @@ function bankUseChips(c) {
   return uses.map(u => `<span class="badge badge-neutral">${BANK_USE_LABEL[u] || u}</span>`).join(' ');
 }
 function renderBankConnections() {
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = isoLocaleData(new Date());
   const consentBadge = c => {
     if (!c.consent_expires_at) return '<span class="badge badge-neutral">nessuna scadenza impostata</span>';
     const expiry = c.consent_expires_at.slice(0, 10);
@@ -5450,7 +5452,7 @@ const COVERAGE_SIDES = [
 function spostaAnni(iso, n) {
   const d = new Date(iso + 'T00:00:00');
   d.setMonth(d.getMonth() + Math.round(n * 12));
-  return d.toISOString().slice(0, 10);
+  return isoLocaleData(d);
 }
 /* ── ⏳ La macchina del tempo ────────────────────────────────────────────────
    Una barra in cima a 🛡️ Possibili soluzioni sposta il punto di osservazione di mese in mese, e
@@ -7385,8 +7387,8 @@ function openRosaBankModal() {
   // lo storico serve solo a far ricontrollare righe già viste.
   const lastDate = (S.rosaTx || []).map(t => t.date).sort().pop();
   const defaultFrom = lastDate
-    ? new Date(new Date(lastDate + 'T00:00:00').getTime() + 86400000).toISOString().slice(0, 10)
-    : new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+    ? isoLocaleData(new Date(new Date(lastDate + 'T00:00:00').getTime() + 86400000))
+    : isoLocaleData(new Date(Date.now() - 90 * 86400000));
 
   openModal('Leggi dal conto', `
     <p class="text-muted text-sm mb-12">Legge i movimenti e il saldo dal conto collegato. Niente
@@ -7543,7 +7545,7 @@ async function confirmRosaBankRead() {
         user_id: S.session.user.id,
         asset_id: assetId,
         value: balance.amount,
-        valuation_date: (balance.date ? String(balance.date).slice(0, 10) : new Date().toISOString().slice(0, 10)),
+        valuation_date: (balance.date ? String(balance.date).slice(0, 10) : isoLocaleData(new Date())),
         note: 'Saldo letto dal conto',
       });
     }
@@ -7559,7 +7561,7 @@ async function confirmRosaBankRead() {
   }
 }
 function renderPrezzi() {
-  const oggi = new Date().toISOString().slice(0, 10);
+  const oggi = isoLocaleData(new Date());
   const history = S.priceHistory;
   const products = S.products;
 
@@ -7670,7 +7672,7 @@ async function openPriceDetailModal(symbol) {
 
   const perfRows = dateRanges.map(range => {
     const refDate = range.ref || new Date(today.getTime() - range.days * 86400000);
-    const refStr = refDate.toISOString().slice(0, 10);
+    const refStr = isoLocaleData(refDate);
     const refPrice = prices.find(p => p.price_date >= refStr) || prices[0];
     const gain = lastPrice.price - refPrice.price;
     const pct = refPrice.price ? (gain / refPrice.price) * 100 : 0;
@@ -8085,7 +8087,7 @@ function cablaValuta({ cambioFisso = false } = {}) {
     if (v === 'EUR' || aMano) { aggiornaNota(); proponi(); return; }
     const mio = ++richiesta;
     nota.textContent = 'Leggo il cambio BCE…';
-    const r = await cambioBce(v, inD?.value || new Date().toISOString().slice(0, 10));
+    const r = await cambioBce(v, inD?.value || isoLocaleData(new Date()));
     if (mio !== richiesta || selV.value !== v || aMano) return;
     if (r) { inC.value = r.cambio; fonte = r.data; }
     else { inC.value = ''; fonte = ''; nota.textContent = 'Cambio BCE non disponibile: scrivilo a mano.'; proponi(); return; }
@@ -8114,7 +8116,7 @@ function openNewTransactionModal(prePortfolioId = null, preProductId = null, pre
   const pfTx = S.portfolios.filter(p => !isSaldi(p));
   if (!pfTx.length) { alert('Crea prima un portafoglio.'); return; }
   if (!S.products.length)   { alert('Aggiungi prima almeno un prodotto nella sezione Prodotti.'); return; }
-  const today = new Date().toISOString().slice(0, 10);
+  const today = isoLocaleData(new Date());
 
   // Recupera i tipi di asset distinti dalla tabella products
   const assetTypesSet = new Set(S.products.map(p => p.asset_type || 'other'));
@@ -8423,7 +8425,7 @@ function openPositionTransactionsModal(productId) {
 
   const portfolioId = S.portfolioId;
   const txs = S.transactions.filter(t => t.portfolio_id === portfolioId && t.product_id === productId);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = isoLocaleData(new Date());
 
   openModal(`Transazioni: ${product.symbol}`, `
     <div class="text-muted text-sm" style="margin-bottom:12px">${esc(product.name)}${product.description ? `<div style="margin-top:4px">${esc(product.description)}</div>` : ''}</div>
