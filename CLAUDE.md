@@ -3317,6 +3317,21 @@ conferma. `mail_id` unico per utente: `ON CONFLICT DO NOTHING`.
   **Pagamenti** (nata da `20261204230000_fnz_pagamenti_task.sql`), e scrive `fnz_pagamenti.task_id`
   (senza FK: `ts_tasks` non sta in nessuna migration). Un task cancellato fa tornare il pulsante.
 
+### 📈 Il prezzo di un titolo in cima alle sue transazioni (v1.48.5)
+
+La finestra «Transazioni: SIMBOLO» — dal dettaglio di un portafoglio e da quello di un dossier —
+si apre col **grafico del prezzo** (`graficoPosizioneHtml` / `disegnaGraficoPosizione`): lo stesso
+`graficoPrezzoTitolo` e gli stessi periodi (`TIT_PERIODI`) del titolo del Cumulativo, ma con un
+periodo suo, `S.posTitPeriodo` (in memoria, di partenza 1 anno). I prezzi sono quelli in archivio
+(`fnz_price_history`, letti per titolo da `caricaStoricoTitolo`), quindi i buchi dell'archivio
+restano buchi.
+
+⚠️ **I carichi e gli scarichi sono pallini sulla linea** (`pallinoTransazioni`, verde/rosso), messi
+sul **prezzo in archivio** del primo giorno dalla data della transazione e non sul prezzo pagato:
+quello può essere in un'altra valuta o di un altro mercato, e un pallino staccato dalla linea
+sembrerebbe un salto del titolo. Il prezzo pagato si legge toccando il pallino, nella riga sotto
+il grafico (`pos-tx-info`): il `<title>` dell'SVG fa il fumetto col mouse ma al tocco no.
+
 ### La descrizione di un prodotto (`fnz_products.description`)
 
 Che cos'è quello strumento e, se è un fondo o un ETF, che cosa contiene. Si scrive dal form del

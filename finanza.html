@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.48.4</title>
+  <title>GarsalFinanza v1.48.5</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -633,7 +633,7 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.48.4';
+const APP_VERSION = 'v1.48.5';
 const APP_BUILD   = '2026-12-18T22:20:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
@@ -2760,7 +2760,7 @@ async function cumulativoPdf(btn) {
    prezzo da `S.priceHistory` già caricato. Il periodo vive in memoria (S.titPeriodo). */
 const TIT_PERIODI = [['1w', '1S', 7], ['1m', '1M', 31], ['3m', '3M', 92], ['6m', '6M', 183],
                      ['1y', '1A', 366], ['2y', '2A', 731], ['all', 'Da inizio', null]];
-function graficoPrezzoTitolo(punti, larghezza) {
+function graficoPrezzoTitolo(punti, larghezza, txs = []) {
   if (punti.length < 2) return '<div class="empty-sm">Pochi prezzi in archivio per questo periodo.</div>';
   // Il viewBox è largo quanto il riquadro vero, e l'SVG mantiene le proporzioni: così le
   // scritte restano della loro misura invece di stirarsi.
@@ -2780,6 +2780,7 @@ function graficoPrezzoTitolo(punti, larghezza) {
       <text x="${PL - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="#6b7280">${fmtN(v)}</text>`).join('')}
     <polygon points="${area}" fill="${col}" opacity=".08"/>
     <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    ${pallinoTransazioni(punti, txs, X, Y)}
     <text x="${PL}" y="${H - 8}" font-size="11" fill="#6b7280">${fmtDate(punti[0].d)}</text>
     <text x="${W - PR}" y="${H - 8}" text-anchor="end" font-size="11" fill="#6b7280">${fmtDate(punti[punti.length - 1].d)}</text>
   </svg>`;
@@ -2799,6 +2800,76 @@ async function caricaStoricoTitolo(sym) {
   if (S.view === 'titolo-cumulativo') renderTitoloCumulativo();
 }
 // Il grafico si disegna DOPO la pagina, sulla larghezza vera del suo riquadro.
+/* I pallini delle transazioni sulla linea del prezzo: verde un carico, rosso uno scarico.
+   ⚠️ Stanno sul PREZZO IN ARCHIVIO di quel giorno e non sul prezzo della transazione: il
+   prezzo pagato può essere in un'altra valuta o di un altro mercato, e un pallino staccato
+   dalla linea si leggerebbe come un salto del titolo che non c'è stato. Il prezzo pagato si
+   legge nel fumetto. L'asse è a indici (un punto per giorno in archivio), quindi la
+   transazione va sul primo giorno in archivio dalla sua data in poi; fuori dal periodo non
+   compare. */
+function pallinoTransazioni(punti, txs, X, Y) {
+  if (!txs?.length || punti.length < 2) return '';
+  const primo = punti[0].d, ultimo = punti[punti.length - 1].d;
+  return txs.filter(t => t.date && t.date.slice(0, 10) >= primo && t.date.slice(0, 10) <= ultimo)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(t => {
+      const g = t.date.slice(0, 10);
+      let i = punti.findIndex(x => x.d >= g);
+      if (i < 0) i = punti.length - 1;
+      const carico = t.type === 'BUY';
+      const tip = `${carico ? 'Carico' : 'Scarico'} del ${fmtDate(g)} · ${fmtNum(t.quantity)} a ${fmtEURc(t.price)}`;
+      // ⚠️ Il <title> fa il fumetto col mouse ma al tocco non compare: il tocco scrive lo
+      // stesso testo nella riga sotto il grafico (`pos-tx-info`).
+      return `<circle cx="${X(i).toFixed(1)}" cy="${Y(punti[i].v).toFixed(1)}" r="5.5" style="cursor:pointer"
+        fill="${carico ? '#16a34a' : '#dc2626'}" stroke="#fff" stroke-width="2"
+        data-action="pos-tx-info" data-tip="${esc(tip)}"><title>${esc(tip)}</title></circle>`;
+    }).join('');
+}
+/* ── Il grafico in cima alle finestre «Transazioni: SIMBOLO» (portafoglio e dossier) ──
+   Stesso grafico e stessi periodi del titolo del Cumulativo, ma un periodo suo
+   (S.posTitPeriodo, in memoria, di partenza 1 anno): sono due viste diverse, e cambiarlo
+   qui non deve spostare l'altro. Il periodo ridisegna il SOLO grafico, non la finestra. */
+function graficoPosizioneHtml(productId) {
+  const k = S.posTitPeriodo || '1y';
+  return `<div class="card mb-16">
+    <div class="card-title" id="pos-grafico-titolo">Andamento del prezzo</div>
+    <div class="tit-periodi mb-12" id="pos-periodi">${TIT_PERIODI.map(([t, l]) =>
+      `<button class="btn btn-sm ${t === k ? 'btn-primary' : 'btn-outline'}" data-action="pos-tit-periodo" data-tf="${t}" data-product-id="${productId}">${l}</button>`).join('')}</div>
+    <div id="pos-grafico"><div class="empty-sm">Carico lo storico dei prezzi…</div></div>
+    <p class="text-muted text-sm" style="margin-top:6px" id="pos-tx-info"><span style="color:#16a34a">●</span> carico · <span style="color:#dc2626">●</span> scarico · tocca un pallino per i dettagli</p>
+  </div>`;
+}
+function disegnaGraficoPosizione(productId, txs) {
+  const el = $('pos-grafico');
+  const product = S.products.find(p => p.id === productId);
+  if (!el || !product) return;
+  S.posTit = { productId, txs };
+  S.storicoTit = S.storicoTit || {};
+  const tutto = S.storicoTit[product.symbol];
+  if (!tutto) {
+    if (!(S.titInCarico ||= new Set()).has(product.symbol)) {
+      S.titInCarico.add(product.symbol);
+      caricaStoricoTitolo(product.symbol).then(() => {
+        // La finestra può essere stata chiusa, o aperta su un altro titolo, nel frattempo.
+        if (S.posTit?.productId === productId) disegnaGraficoPosizione(productId, S.posTit.txs);
+      });
+    }
+    return;
+  }
+  const k = S.posTitPeriodo || '1y';
+  const per = TIT_PERIODI.find(x => x[0] === k) || TIT_PERIODI[4];
+  const da = per[2] ? isoLocaleData(new Date(Date.now() - per[2] * 864e5)) : '';
+  const punti = tutto.filter(x => !da || x.d >= da);
+  const varPer = punti.length >= 2 && punti[0].v ? (punti[punti.length - 1].v - punti[0].v) / punti[0].v * 100 : null;
+  const tit = $('pos-grafico-titolo');
+  if (tit) tit.innerHTML = `Andamento del prezzo${varPer != null ? ` · <span class="${pnlCls(varPer)}">${fmtPct(varPer)}</span> nel periodo` : ''}`;
+  document.querySelectorAll('#pos-periodi [data-tf]').forEach(b => {
+    b.classList.toggle('btn-primary', b.dataset.tf === per[0]);
+    b.classList.toggle('btn-outline', b.dataset.tf !== per[0]);
+  });
+  el.innerHTML = tutto.length ? graficoPrezzoTitolo(punti, el.clientWidth, txs)
+                              : '<div class="empty-sm">Nessun prezzo in archivio per questo titolo.</div>';
+}
 function disegnaGraficoTitolo() {
   const el = $('tit-grafico');
   if (!el || !S.titPunti) return;
@@ -2807,7 +2878,10 @@ function disegnaGraficoTitolo() {
 let _titResize;
 window.addEventListener('resize', () => {
   clearTimeout(_titResize);
-  _titResize = setTimeout(() => { if (S.view === 'titolo-cumulativo') disegnaGraficoTitolo(); }, 150);
+  _titResize = setTimeout(() => {
+    if (S.view === 'titolo-cumulativo') disegnaGraficoTitolo();
+    if ($('pos-grafico') && S.posTit) disegnaGraficoPosizione(S.posTit.productId, S.posTit.txs);
+  }, 150);
 });
 function renderTitoloCumulativo() {
   const c = cumulativoStats();
@@ -8429,6 +8503,7 @@ function openPositionTransactionsModal(productId) {
 
   openModal(`Transazioni: ${product.symbol}`, `
     <div class="text-muted text-sm" style="margin-bottom:12px">${esc(product.name)}${product.description ? `<div style="margin-top:4px">${esc(product.description)}</div>` : ''}</div>
+    ${graficoPosizioneHtml(productId)}
     <div style="margin-bottom:16px;display:flex;gap:8px;align-items:center">
       <button class="btn btn-primary btn-sm" data-action="new-transaction" data-portfolio-id="${portfolioId}" data-product-id="${productId}">+ Nuova transazione</button>
       <button class="btn btn-outline btn-sm" data-action="reload-position-modal" data-product-id="${productId}">🔄 Aggiorna</button>
@@ -8455,6 +8530,7 @@ function openPositionTransactionsModal(productId) {
         </table></div>`
     }
   `);
+  disegnaGraficoPosizione(productId, txs);
 }
 function openDossierPositionTransactionsModal(productId) {
   const product = S.products.find(p => p.id === productId);
@@ -8465,6 +8541,7 @@ function openDossierPositionTransactionsModal(productId) {
 
   openModal(`Transazioni: ${product.symbol}`, `
     <div class="text-muted text-sm" style="margin-bottom:12px">${esc(product.name)}${product.description ? `<div style="margin-top:4px">${esc(product.description)}</div>` : ''}</div>
+    ${graficoPosizioneHtml(productId)}
     <div style="margin-bottom:16px;display:flex;gap:8px;align-items:center">
       <button class="btn btn-primary btn-sm" data-action="new-transaction" data-dossier-id="${dossierId}" data-product-id="${productId}">+ Nuova transazione</button>
       <button class="btn btn-outline btn-sm" data-action="reload-dossier-position-modal" data-product-id="${productId}">🔄 Aggiorna</button>
@@ -8491,6 +8568,7 @@ function openDossierPositionTransactionsModal(productId) {
         </table></div>`
     }
   `);
+  disegnaGraficoPosizione(productId, txs);
 }
 function openTagCatModal(catId = null) {
   const cat = catId ? S.tagCats.find(c => c.id === catId) : null;
@@ -9797,6 +9875,8 @@ document.addEventListener('click', async e => {
     case 'titolo-cumul':    navigate('titolo-cumulativo', t.dataset.id); break;
     case 'cumul-pdf':       cumulativoPdf(t); break;
     case 'tit-periodo':     S.titPeriodo = t.dataset.tf; renderTitoloCumulativo(); break;
+    case 'pos-tx-info':     { const el = $('pos-tx-info'); if (el) el.textContent = t.dataset.tip; break; }
+    case 'pos-tit-periodo': S.posTitPeriodo = t.dataset.tf; if (S.posTit) disegnaGraficoPosizione(S.posTit.productId, S.posTit.txs); break;
     case 'new-portfolio':   openNewPortfolioModal(); break;
     case 'edit-portfolio':  openNewPortfolioModal(t.dataset.id); break;
     case 'pending-confirm': confermaPending(t.dataset.id, t); break;
