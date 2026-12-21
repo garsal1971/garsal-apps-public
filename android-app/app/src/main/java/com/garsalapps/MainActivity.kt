@@ -131,6 +131,16 @@ class MainActivity : AppCompatActivity() {
     // stesso giro di `getPendingImageBase64` + `clearPendingImage`.
     private var forziereParole: String = ""
     private var openMemoAfterAuth: Boolean = false  // apri memo.html invece del launcher dopo biometrica
+    /** Il nostro sito: l'unico da cui un link verso fuori si apre nel browser. */
+    private fun sitoNostro(host: String): Boolean =
+        host == "garsal.men" || host.endsWith(".garsal.men") ||
+        host == "garsal-apps.pages.dev" || host.endsWith(".garsal-apps.pages.dev")
+
+    /** I siti che restano dentro la WebView: il nostro, Supabase e Enable Banking. */
+    private fun hostNostro(host: String): Boolean =
+        sitoNostro(host) || host.endsWith(".supabase.co") ||
+        host == "enablebanking.com" || host.endsWith(".enablebanking.com")
+
     private val MEMO_URL = "https://garsal.men/memo.html"
 
     // La seconda icona nel cassetto, «Prezzi Amazon» (activity-alias .PrezziAmazon):
@@ -664,10 +674,16 @@ class MainActivity : AppCompatActivity() {
                         return true
                     }
 
-                    // Il WebView non gestisce intent:// e market:// — li passiamo al sistema
+                    // Il WebView non gestisce intent:// e market:// — li passiamo al sistema.
+                    // L'intent letto dall'URL si spoglia di componente e selettore e si marca
+                    // BROWSABLE: così una pagina non può puntare un'Activity interna di
+                    // un'altra app (o di questa) che non sia fatta per essere aperta da un link.
                     if (uri.scheme == "intent" || uri.scheme == "market") {
                         try {
                             val intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+                            intent.addCategory(Intent.CATEGORY_BROWSABLE)
+                            intent.component = null
+                            intent.selector = null
                             startActivity(intent)
                         } catch (e: Exception) {
                             Log.w("MainActivity", "Intent.parseUri fallito: $e")
@@ -678,6 +694,31 @@ class MainActivity : AppCompatActivity() {
                                 if (launchIntent != null) startActivity(launchIntent)
                                 else Log.w("MainActivity", "Pacchetto non trovato: $pkg")
                             }
+                        }
+                        return true
+                    }
+
+                    // Una pagina che non è nostra non deve girare dentro questa WebView: qui
+                    // dentro trova AndroidBridge (Forziere, credenziali, file) come se fosse
+                    // garsal.men. Un link verso un altro sito si apre quindi nel browser di
+                    // sistema. Restano dentro Supabase, Enable Banking e i redirect. ⚠️ Si
+                    // guarda anche DA DOVE si parte: il consenso bancario passa da Enable
+                    // Banking alle pagine della banca e ci si muove dentro, e quel giro
+                    // aperto a metà nel browser non tornerebbe più qui. Una pagina esterna
+                    // ci si arriva solo da Supabase, Enable Banking o un redirect.
+                    val host = uri.host?.lowercase() ?: ""
+                    val daQui = view?.url?.let { Uri.parse(it).host?.lowercase() } ?: ""
+                    if ((uri.scheme == "http" || uri.scheme == "https") &&
+                        request?.isForMainFrame == true && request?.isRedirect != true &&
+                        !hostNostro(host) && (daQui.isEmpty() || sitoNostro(daQui))
+                    ) {
+                        try {
+                            val ext = Intent(Intent.ACTION_VIEW, uri)
+                            ext.addCategory(Intent.CATEGORY_BROWSABLE)
+                            ext.flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                            startActivity(ext)
+                        } catch (e: Exception) {
+                            Log.w("MainActivity", "Nessun browser per $host: $e")
                         }
                         return true
                     }
