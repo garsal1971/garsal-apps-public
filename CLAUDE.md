@@ -8479,8 +8479,7 @@ va messo davanti a quelli che pubblicano.
 `build-android.yml`, che ha un `if:` davanti e gira **solo** quando il keystore viene generato al
 volo, cioè mai da quando i quattro secrets ci sono. È l'unica via d'uscita per quella chiave —
 senza, l'APK sarebbe firmata con un keystore che nessuno può più recuperare, e il prossimo
-aggiornamento non si installerebbe sopra al precedente. (`user-tests.yml` carica i propri
-risultati e non c'entra: sono kilobyte.)
+aggiornamento non si installerebbe sopra al precedente.
 
 ⚠️ **`--remote` in `wrangler r2 object put` non è facoltativo**: senza, wrangler scrive nella
 copia locale simulata e il comando **riesce** senza che sul bucket vero arrivi niente — cioè un
