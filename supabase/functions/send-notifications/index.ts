@@ -64,6 +64,7 @@ interface QueueItem {
   metadata?:            {
     completion_update?:      Record<string, unknown>
     telegram_cancel_button?: boolean
+    sostituisce?:            string[]
   } | null
 }
 
@@ -255,6 +256,9 @@ async function inviaPush(
     // booleani viaggiano come "true"/"false" e l'app li rilegge così.
     completa:  item.metadata?.completion_update ? 'true' : 'false',
     annulla:   (item.metadata?.telegram_cancel_button ?? true) ? 'true' : 'false',
+    // Le notifiche che questa prende il posto di (id di riga, separati da virgola):
+    // l'APK nativa (≥ 1.0.182) le chiude. Lo usa lotto-rialzi.
+    sostituisce: Array.isArray(item.metadata?.sostituisce) ? item.metadata.sostituisce.join(',') : '',
   }
 
   const res = await fetch(

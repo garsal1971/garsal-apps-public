@@ -38,6 +38,12 @@ class PushService : FirebaseMessagingService() {
             Log.w(TAG, "push senza queue_id: non si può fare niente coi pulsanti")
             return
         }
+        // Le notifiche che questa sostituisce (stesso argomento, avviso più vecchio):
+        // si chiudono e si tolgono dall'archivio, così in tendina resta l'ultima.
+        dati["sostituisce"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.forEach { vecchia ->
+            Notifiche.chiudi(applicationContext, vecchia)
+            Notifiche.dimentica(applicationContext, vecchia)
+        }
         Notifiche.mostra(
             context  = applicationContext,
             queueId  = queueId,
