@@ -2411,6 +2411,18 @@ compiti di una lezione si fanno **il pomeriggio prima**, domenica per il lunedì
 - ⚠️ Dalla v1.0.1 di `scuola-ada.js` Ada entra nelle due pagine anche col `sb_token` di AppSphere
   (se autorizzata), senza il login separato.
 
+### 🔌 MCP di AppSphere — la pagina di consenso (`oauth-consenso.html`)
+v1.0.0, 22 dicembre 2026. È la pagina a cui l'**OAuth Server di Supabase** manda chi collega Claude:
+login Google, chi chiede, **Autorizza / Nega**. La funzione MCP (`appsphere-mcp`) **non c'è ancora**:
+prima versione prevista coi soli Tasks, promemoria compresi.
+- In Supabase: Authentication → OAuth Server acceso, *Authorization Path* `/oauth-consenso.html` (si
+  somma al Site URL), registrazione dinamica **spenta**, client registrato a mano; e
+  `https://garsal.men/oauth-consenso.html` fra i Redirect URLs.
+- ⚠️ **Il token OAuth vale come il login di Salvatore** su tutte le tabelle: a restringerlo saranno i
+  soli comandi della funzione. Per questo la pagina torna solo verso `HOST_AMMESSI` (claude.ai,
+  claude.com), chiede `is_garsal()` al database, tiene il token solo in memoria, non carica niente
+  da terzi e non si apre in un riquadro (`_headers`).
+
 ### Scorte Amazon (`amz_`)
 | Table | Purpose |
 |---|---|
