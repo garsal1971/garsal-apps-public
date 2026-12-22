@@ -5523,8 +5523,17 @@ come il web v1.36.0. In 💼 Portafogli c'è la scheda Σ CUMULATIVO (in quota d
 Totale, dettaglio del titolo coi portafogli in cui sta): `Cumulativo.da` **riaggrega le posizioni
 dello snapshot** (`current_value` e `cost_basis` × possesso, `cash` già in quota), non ricalcola prezzi. ⚠️ Il
 versato di un portafoglio a saldi si ricava da `total_cost / possesso − Σ cost_basis`. Niente
-grafici dei prezzi né variazione giornaliera: il nativo non legge `fnz_price_history`. Gemelle di
-`cumulativoStats()` / `renderDashboard` in finanza.html.
+variazione giornaliera. Gemelle di `cumulativoStats()` / `renderDashboard` in finanza.html.
+
+📈 **Il titolo col grafico del prezzo** (APK 1.0.198): toccando una posizione nel dettaglio di un
+portafoglio si apre il titolo — numeri della posizione, grafico del prezzo in archivio col periodo
+(di partenza 1 anno) e un pallino verde/rosso per ogni carico/scarico, poi le transazioni di quel
+titolo in quel portafoglio, in sola lettura. Lo stesso grafico sta nel titolo del Σ Cumulativo, coi
+pallini di tutti i portafogli (i dossier no). Gemello di `graficoPosizioneHtml` /
+`pallinoTransazioni` in finanza.html: **il pallino sta sul prezzo in archivio**, non sul prezzo
+pagato, e il prezzo pagato si legge toccandolo. ⚠️ È l'**unica lettura** di `fnz_price_history` e
+di `fnz_transactions` del nativo, e si fa solo aprendo un titolo (`storicoPrezzi`, a pagine e in
+cache per sessione; `transazioniTitolo`, ritrovando il prodotto dal simbolo dello snapshot).
 
 ⚠️ **Valori lordi, di proposito**: il netto delle tasse non c'è (lo snapshot non lo conosce, ed è
 stato chiesto così). La variazione «dal giorno prima» è contro lo snapshot precedente. Il dettaglio
