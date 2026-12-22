@@ -3190,14 +3190,20 @@ tasse), e il confronto col giorno prima toglie `details.portfolios[].cash` dello
 ⚠️ **Il saldo entra in Asset Totali e Patrimonio Netto, a schermo e nello snapshot**:
 `save-snapshot` lo legge da `cm_settings` e lo dà al **solo proprietario del conto** (`conto` →
 `cm_bank_connections.user_id`), perché `cm_settings` non ha `user_id`. `portafogli_totali`
-dello snapshot resta con la liquidità dei fondi dentro, per non spezzare la serie, e nessuna
-chiave nuova in `details`. Dal 27 novembre 2026 la serie di patrimonio e asset fa un gradino pari
+dello snapshot resta con la liquidità dei fondi dentro, per non spezzare la serie. Dal 27 novembre 2026 la serie di patrimonio e asset fa un gradino pari
 al saldo.
 
 ⚠️ **Il saldo del conto personale si mostra al netto di 10.000 € di scoperto** (Spese Personali
 v1.3.1, Finanza v1.48.3, save-snapshot v1.6.1): `SCOPERTO_CONTO`, scritto in tre posti da cambiare
 insieme. `cm_settings.sal_saldo` resta il saldo della banca; lo scoperto si toglie leggendolo
 (dal 18 dicembre 2026 la serie di patrimonio fa un gradino di −10.000).
+
+**💶 Liquidità nel dettaglio di uno snapshot** (Finanza v1.50.0, save-snapshot v1.8.0): scheda con
+`details.portfolios[].cash` e il saldo del conto, che la funzione scrive in
+`details.conto_personale` = `{saldo, data}` (già al netto dello scoperto). ⚠️ `null` = saldo non
+letto, quindi **non** sommato ai totali; chiave **assente** = conto di un altro utente o snapshot
+precedente. La liquidità dei portafogli resta compresa nel loro valore: la scheda la mostra, non la
+aggiunge. I totali non cambiano.
 
 ### 🏠 Tre tipi di debito (Finanza v1.37.0, save-snapshot v1.6.0)
 
