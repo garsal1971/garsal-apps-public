@@ -2413,8 +2413,14 @@ compiti di una lezione si fanno **il pomeriggio prima**, domenica per il lunedì
 
 ### 🔌 MCP di AppSphere — la pagina di consenso (`oauth-consenso.html`)
 v1.0.0, 22 dicembre 2026. È la pagina a cui l'**OAuth Server di Supabase** manda chi collega Claude:
-login Google, chi chiede, **Autorizza / Nega**. La funzione MCP (`appsphere-mcp`) **non c'è ancora**:
-prima versione prevista coi soli Tasks, promemoria compresi.
+login Google, chi chiede, **Autorizza / Nega**.
+- **Edge Function `appsphere-mcp`** (v1.0.0): il server MCP, JSON-RPC senza stato e senza SDK, indirizzo
+  `…/functions/v1/appsphere-mcp`. `verify_jwt = false` perché la prima chiamata arriva senza token e
+  deve ricevere il 401 che dice dove fare il login; il token si controlla a ogni richiesta
+  (`/auth/v1/user` + `is_garsal()`) e si legge **con lui**, mai con la service key. Un comando solo,
+  `tasks_elenco`, in sola lettura e senza i riservati (`tasks.ts`, ⚠️ gemella di `recapTasks()` in
+  `index.html`). Previsti: cerca, aggiungi coi promemoria, completa, salta. ⚠️ Mai comandi generici
+  (SQL, tabella a scelta).
 - In Supabase: Authentication → OAuth Server acceso, *Authorization Path* `/oauth-consenso.html` (si
   somma al Site URL), registrazione dinamica **spenta**, client registrato a mano; e
   `https://garsal.men/oauth-consenso.html` fra i Redirect URLs.

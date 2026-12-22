@@ -1,0 +1,2 @@
+[functions.appsphere-mcp]
+verify_jwt = false
