@@ -3203,7 +3203,9 @@ insieme. `cm_settings.sal_saldo` resta il saldo della banca; lo scoperto si togl
 `details.conto_personale` = `{saldo, data}` (già al netto dello scoperto). ⚠️ `null` = saldo non
 letto, quindi **non** sommato ai totali; chiave **assente** = conto di un altro utente o snapshot
 precedente. La liquidità dei portafogli resta compresa nel loro valore: la scheda la mostra, non la
-aggiunge. I totali non cambiano.
+aggiunge. I totali non cambiano. ⚠️ **La banca può non dare la data del saldo** (`sal_saldo.data`
+null): `dataSaldo()`, gemella in `finanza.html` (v1.50.1) e `save-snapshot` (v1.8.1), ripiega sul
+giorno di Roma di `letto_il`.
 
 ### 🏠 Tre tipi di debito (Finanza v1.37.0, save-snapshot v1.6.0)
 

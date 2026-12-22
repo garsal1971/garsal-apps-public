@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 // Scoperto concesso sul Conto Spese Personali, tolto dal saldo letto dalla banca.
 const SCOPERTO_CONTO = 10000;
 const CORS = {
@@ -37,6 +37,16 @@ function romeToday(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(new Date());
+}
+
+// Il giorno del saldo: quello della banca o, se la banca non lo dà (`data` null), il giorno di
+// Roma in cui è stato letto. Gemella di `dataSaldo` in finanza.html.
+function dataSaldo(v: Row): string | null {
+  if (v.data) return String(v.data).slice(0, 10);
+  const d = new Date(v.letto_il ?? NaN);
+  return isNaN(d.getTime()) ? null : new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(d);
 }
 
 // ── Logica di calcolo ──────────────────────────────────────────────────────
@@ -421,7 +431,7 @@ serve(async (req) => {
         // Al netto dello scoperto concesso (SCOPERTO_CONTO, lo stesso di finanza.html e
         // spese-personali.html): il saldo della banca lo comprende.
         if (bc?.user_id) {
-          conto = { saldo: Number(v.importo) - SCOPERTO_CONTO, data: v.data ?? null };
+          conto = { saldo: Number(v.importo) - SCOPERTO_CONTO, data: dataSaldo(v) };
           contoSalUser = bc.user_id;
         }
       }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.50.0</title>
+  <title>GarsalFinanza v1.50.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -640,8 +640,8 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.50.0';
-const APP_BUILD   = '2026-12-22T15:24:52Z';
+const APP_VERSION = 'v1.50.1';
+const APP_BUILD   = '2026-12-22T15:33:03Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -2510,13 +2510,22 @@ function openSaldoModal(portfolioId, productId = null) {
 // (importo = netto, importoBanca = quello letto). ⚠️ Stesso numero in spese-personali.html e
 // in save-snapshot: cambiandolo, cambialo in tutt'e tre.
 const SCOPERTO_CONTO = 10000;
+// Il giorno del saldo: quello della banca o, se la banca non lo dà (`data` null), il giorno di
+// Roma in cui è stato letto. Gemella di `dataSaldo` in save-snapshot.
+function dataSaldo(v) {
+  if (v.data) return String(v.data).slice(0, 10);
+  const d = new Date(v.letto_il ?? NaN);
+  return isNaN(d) ? null : new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(d);
+}
 async function leggiSaldoSal() {
   try {
     const rows = await sbQ('cm_settings', 'key=eq.sal_saldo&select=value');
     let v = rows?.[0]?.value ?? null;
     if (typeof v === 'string') { try { v = JSON.parse(v); } catch { v = null; } }
     S.salSaldo = v && typeof v === 'object' && Number.isFinite(Number(v.importo))
-      ? { ...v, importoBanca: Number(v.importo), importo: Number(v.importo) - SCOPERTO_CONTO } : null;
+      ? { ...v, data: dataSaldo(v), importoBanca: Number(v.importo), importo: Number(v.importo) - SCOPERTO_CONTO } : null;
   } catch { S.salSaldo = null; }
   if (['dashboard', 'portafogli', 'portafoglio-cumulativo', 'titolo-cumulativo'].includes(S.view)) render();
 }
