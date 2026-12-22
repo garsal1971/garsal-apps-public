@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "1.7.0";
+const VERSION = "1.8.0";
 // Scoperto concesso sul Conto Spese Personali, tolto dal saldo letto dalla banca.
 const SCOPERTO_CONTO = 10000;
 const CORS = {
@@ -205,19 +205,27 @@ function computeCreditValue(c: Row, oggi: string): number {
   return residuo * own;
 }
 
+type ContoPersonale = { saldo: number; data: string | null };
+
 type SnapshotPayload = {
   topLevel: { patrimonio_netto: number; portafogli_totali: number; asset_totali: number; debiti_totali: number };
-  details: { portfolios: Row[]; loans: Row[]; credits: Row[]; other_assets: Row[] };
+  // `conto_personale`: il saldo sommato ad asset e patrimonio. `null` = non letto (e quindi non
+  // sommato); chiave assente = il conto è di un altro utente, o snapshot prima della v1.8.0.
+  details: {
+    portfolios: Row[]; loans: Row[]; credits: Row[]; other_assets: Row[];
+    conto_personale?: ContoPersonale | null;
+  };
 };
 
 function buildSnapshotPayload(
   portfolios: Row[], positions: Row[], products: Map<string, Row>, prices: Record<string, number>,
   loans: Row[], loanRepayments: Row[], otherAssets: Row[], cashOf: Map<string, number>,
   versatoSaldi: Map<string, number> = new Map(),
-  contoSal = 0,
+  conto: ContoPersonale | null | undefined = undefined,
   credits: Row[] = [],
   oggi = romeToday(),
 ): SnapshotPayload {
+  const contoSal = conto?.saldo ?? 0;
   const stats = portfolioStats(portfolios, positions, products, prices, cashOf, versatoSaldi);
   const grandValue = stats.reduce((s, x) => s + x.totalValue, 0);
   const totalLoans = loans.reduce((s, l) => s + (computeLoanValue(l, loanRepayments) || 0), 0);
@@ -284,7 +292,10 @@ function buildSnapshotPayload(
       asset_totali: grandValue + totalOther + contoSal + totalCredits,
       debiti_totali: totalLoans,
     },
-    details: { portfolios: portfolioDetails, loans: loanDetails, credits: creditDetails, other_assets: assetDetails },
+    details: {
+      portfolios: portfolioDetails, loans: loanDetails, credits: creditDetails, other_assets: assetDetails,
+      ...(conto === undefined ? {} : { conto_personale: conto }),
+    },
   };
 }
 
@@ -400,7 +411,7 @@ serve(async (req) => {
 
     // Saldo del Conto Spese Personali: lo scrive spese-personali.html in cm_settings, che non
     // ha user_id. Va al solo proprietario del conto da cui è stato letto (`conto`), mai a tutti.
-    let contoSal = 0, contoSalUser: string | null = null;
+    let conto: ContoPersonale | null = null, contoSalUser: string | null = null;
     try {
       const { data: st } = await supabase.from("cm_settings").select("value").eq("key", "sal_saldo").maybeSingle();
       let v: Row | null = null;
@@ -409,7 +420,10 @@ serve(async (req) => {
         const { data: bc } = await supabase.from("cm_bank_connections").select("user_id").eq("id", v.conto).maybeSingle();
         // Al netto dello scoperto concesso (SCOPERTO_CONTO, lo stesso di finanza.html e
         // spese-personali.html): il saldo della banca lo comprende.
-        if (bc?.user_id) { contoSal = Number(v.importo) - SCOPERTO_CONTO; contoSalUser = bc.user_id; }
+        if (bc?.user_id) {
+          conto = { saldo: Number(v.importo) - SCOPERTO_CONTO, data: v.data ?? null };
+          contoSalUser = bc.user_id;
+        }
       }
     } catch (e) {
       log("WARN", "Saldo Spese Personali non letto", { message: (e as Error).message });
@@ -463,7 +477,7 @@ serve(async (req) => {
 
       const { topLevel, details } = buildSnapshotPayload(
         userPortfolios, userPositions, productMap, prices, userLoans, userRepayments, userAssets,
-        cashOf, versatoSaldi, userId === contoSalUser ? contoSal : 0,
+        cashOf, versatoSaldi, contoSalUser && userId !== contoSalUser ? undefined : conto,
         credits.filter((c: Row) => c.user_id === userId), snapshotDate,
       );
 

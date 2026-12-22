@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.49.0</title>
+  <title>GarsalFinanza v1.50.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -640,8 +640,8 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.49.0';
-const APP_BUILD   = '2026-12-22T13:03:38Z';
+const APP_VERSION = 'v1.50.0';
+const APP_BUILD   = '2026-12-22T15:24:52Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -8071,6 +8071,40 @@ function renderHistoricalDashboard(snap) {
       </div>
     </div>`;
 
+  // 💶 Liquidità: quella dei portafogli è già dentro il loro valore, qui si mostra soltanto.
+  // `conto_personale` c'è dalla save-snapshot v1.8.0: null = saldo non letto quella sera (e non
+  // sommato ai totali), chiave assente = non registrato a parte.
+  const conto    = d.conto_personale;
+  const conCash  = (d.portfolios || []).filter(p => p.cash != null);
+  const cashTot  = conCash.reduce((s, p) => s + Number(p.cash), 0) + (conto ? Number(conto.saldo) : 0);
+  const liqRighe = conCash.filter(p => Math.abs(p.cash) >= 0.5).map(p => `
+            <tr>
+              <td class="fw-600"><span class="portfolio-dot" style="display:inline-block;background:${p.color}"></span> ${esc(p.name)}</td>
+              <td class="text-right mono fw-600 ${p.cash < 0 ? 'neg' : 'pos'}">${fmtEUR(p.cash)}</td>
+            </tr>`).join('') + (conto === undefined ? '' : `
+            <tr>
+              <td class="fw-600">💳 Conto Spese Personali${conto?.data ? `<br><span class="text-muted" style="font-size:.72rem;font-weight:400">saldo al ${fmtDate(conto.data)}</span>` : ''}</td>
+              <td class="text-right mono fw-600 ${conto && conto.saldo < 0 ? 'neg' : 'pos'}">${conto ? fmtEUR(conto.saldo) : '—'}</td>
+            </tr>`);
+  const liqNote = [
+    conCash.length ? 'La liquidità dei portafogli è già compresa nel loro valore qui sopra.' : '',
+    conto === null ? 'Il saldo del Conto Spese Personali non era leggibile: non è compreso nei totali.' : '',
+    conto === undefined ? 'Il saldo del Conto Spese Personali non è registrato a parte in questo snapshot.' : '',
+  ].filter(Boolean).join(' ');
+  const liquiditaHtml = !conCash.length && conto === undefined ? '' : `
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-header-row"><div class="card-title">💶 Liquidità</div></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Dove</th><th class="text-right">Importo</th></tr></thead>
+          <tbody>${liqRighe}
+            <tr><td class="fw-700">Totale</td><td class="text-right mono fw-700 ${cashTot < 0 ? 'neg' : 'pos'}">${fmtEUR(cashTot)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="text-muted text-sm" style="margin-top:8px">${liqNote}</div>
+    </div>`;
+
   openHistModal(`Dashboard al ${date}`, `
     <div class="kpi-grid" style="margin-bottom:16px">
       ${kpi('Patrimonio Netto', fmtEUR(snap.patrimonio_netto), 'neutral')}
@@ -8086,6 +8120,7 @@ function renderHistoricalDashboard(snap) {
         </table>
       </div>
     </div>
+    ${liquiditaHtml}
     <div class="card" style="margin-bottom:14px">
       <div class="card-header-row"><div class="card-title">Prestiti e Mutui</div></div>
       <div class="table-wrap">
