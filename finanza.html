@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.48.5</title>
+  <title>GarsalFinanza v1.49.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -518,6 +518,11 @@
         <button class="nav-item"        data-action="nav" data-view="loans" data-tipo="PRESTITO">📄 Altri Prestiti</button>
       </div>
 
+      <div class="nav-sublabel">Crediti</div>
+      <div class="nav-group">
+        <button class="nav-item"        data-action="nav" data-view="credits">🤝 Crediti Personali</button>
+      </div>
+
       <div class="nav-sublabel">Conti</div>
       <div class="nav-group">
         <button class="nav-item"        data-action="nav" data-view="conto-risparmio">🏡 Conto Risparmio</button>
@@ -580,6 +585,8 @@
       <div id="view-progressione"        class="view"></div>
       <div id="view-loans"              class="view"></div>
       <div id="view-loan-detail"        class="view"></div>
+      <div id="view-credits"            class="view"></div>
+      <div id="view-credit-detail"      class="view"></div>
       <div id="view-other-assets"       class="view"></div>
       <div id="view-reddito"            class="view"></div>
       <div id="view-previdenza"         class="view"></div>
@@ -633,8 +640,8 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.48.5';
-const APP_BUILD   = '2026-12-18T22:20:00Z';
+const APP_VERSION = 'v1.49.0';
+const APP_BUILD   = '2026-12-22T13:03:38Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -647,7 +654,7 @@ const S = {
   portfolioId: null,
   dossierId: null,
   fundId: null,
-  portfolios: [], saldiCrypto: [], transactions: [], products: [], tagCats: [], dossiers: [], loans: [], loanRepayments: [],
+  portfolios: [], saldiCrypto: [], transactions: [], products: [], tagCats: [], dossiers: [], loans: [], loanRepayments: [], credits: [], creditsErrore: null,
   // Posizioni e liquidità dei portafogli, calcolate dal database (`fnz_posizioni` /
   // `fnz_liquidita`): vedi `loadPosizioni`. `posizioniOk` falso = non lette. Lo snapshot
   // non ne dipende più: lo scrive `save-snapshot`, che senza posizioni non scrive niente.
@@ -655,6 +662,7 @@ const S = {
   // Quote dei fondi da `fnz_quote_fondi`, per fund_id: vedi `loadQuoteFondi`.
   fundQuote: new Map(), fundQuoteOk: false,
   loanId: null,
+  creditId: null,
   otherAssets: [], otherAssetTypes: [],
   // Movimenti del conto di Rosa: caricati solo quando si apre la sua pagina (null = mai letti),
   // non a ogni reload — è una vista che si guarda di rado e non entra in nessun totale.
@@ -872,7 +880,7 @@ async function loadAll() {
   S.foiIndex     = foiIndex;
   S.bankConnections   = bankConnections;
   S.institutions      = institutions;
-  await Promise.all([loadPosizioni(), loadQuoteFondi(), loadSaldi()]);
+  await Promise.all([loadPosizioni(), loadQuoteFondi(), loadSaldi(), loadCrediti()]);
   await loadPending();
   if (tagCats.length === 0) {
     await Promise.all(DEFAULT_TAG_CATS.map(tc => sbIns('fnz_tag_categories', { ...tc, user_id: S.session.user.id })));
@@ -924,7 +932,7 @@ async function reload() {
   S.foiIndex     = foiIndex;
   S.bankConnections   = bankConnections;
   S.institutions      = institutions;
-  await Promise.all([loadPosizioni(), loadQuoteFondi(), loadSaldi()]);
+  await Promise.all([loadPosizioni(), loadQuoteFondi(), loadSaldi(), loadCrediti()]);
   await loadPending();
   await loadPricesFromCache();
   await caricaPriceHistory();
@@ -1371,6 +1379,49 @@ function computeLoanValue(loan, aData) {
     return { value, t, totalRepaid, schedule };
   }
 }
+/* ── Business logic — crediti ─────────────────────────────────
+   Soldi prestati da me, restituiti a rate mensili costanti (ammortamento alla francese). La rata
+   si ricava da capitale, interesse annuo e numero di rate; al centesimo, con l'ultima rata che
+   chiude i resti. Una rata conta come incassata dal giorno della sua scadenza.
+   ⚠️ Gemella in `save-snapshot`: cambiandola qui, va cambiata anche lì. */
+async function loadCrediti() {
+  // Una lettura fallita non ferma Finanza, ma la pagina e la Dashboard lo dicono: senza
+  // crediti il patrimonio a schermo è più basso del vero.
+  try { S.credits = await sbQ('fnz_credits', 'select=*&order=created_at.asc'); S.creditsErrore = null; }
+  catch (e) { S.credits = []; S.creditsErrore = e.message || String(e); console.warn('[crediti] non letti:', S.creditsErrore); }
+}
+function pianoCredito(c) {
+  const cent = x => Math.round(x * 100) / 100;
+  const n = parseInt(c.totale_rate), i = (parseFloat(c.interesse) || 0) / 100 / 12;
+  let residuo = parseFloat(c.capitale);
+  const rata = cent(i > 0 ? residuo * i / (1 - Math.pow(1 + i, -n)) : residuo / n);
+  const [y, m, d] = String(c.giorno_prima_rata).split('-').map(Number);
+  const righe = [];
+  for (let k = 0; k < n; k++) {
+    // Il 31 nei mesi corti cade l'ultimo giorno del mese, e il mese dopo torna 31.
+    const ultimo = new Date(Date.UTC(y, m + k, 0)).getUTCDate();
+    const data = new Date(Date.UTC(y, m - 1 + k, Math.min(d, ultimo))).toISOString().slice(0, 10);
+    const interessi = cent(residuo * i);
+    const capitale = k === n - 1 ? residuo : Math.min(residuo, cent(rata - interessi));
+    residuo = cent(residuo - capitale);
+    righe.push({ n: k + 1, data, rata: cent(capitale + interessi), interessi, capitale, residuo });
+  }
+  return { rata, righe };
+}
+function computeCreditValue(c, oggi = isoLocaleData()) {
+  const own = (parseFloat(c.ownership_percentage) || 100) / 100;
+  const { rata, righe } = pianoCredito(c);
+  const pagate = righe.filter(r => r.data <= oggi);
+  const residuo = pagate.length ? pagate[pagate.length - 1].residuo : parseFloat(c.capitale);
+  const somma = (rr, k) => rr.reduce((s, r) => s + r[k], 0);
+  return {
+    value: residuo * own, residuo, rata, righe, ratePagate: pagate.length,
+    prossima: righe[pagate.length] || null,
+    incassato: somma(pagate, 'rata'), interessiIncassati: somma(pagate, 'interessi'),
+    interessiTotali: somma(righe, 'interessi'),
+  };
+}
+const totaleCrediti = () => S.credits.reduce((s, c) => s + (computeCreditValue(c).value || 0), 0);
 /* ── Price fetching ─────────────────────────────────────────── */
 /* ⚠️ S.priceHistory è una richiesta sola, quindi al più le 1000 righe più recenti (circa un
    mese): basta per prezzo attuale e chiusura di ieri. Un titolo che non si aggiorna da più
@@ -2012,6 +2063,8 @@ function renderDashboard() {
   const grandTitoli = grandValue - grandCash;
   const totalOther = S.otherAssets.filter(a => a.asset_type !== 'danaro_rosa').reduce((s, a) => s + (parseFloat(a.value) * (parseFloat(a.ownership_percentage) || 100) / 100), 0);
   const rosaAssets = S.otherAssets.filter(a => a.asset_type === 'danaro_rosa');
+  // 🤝 Il capitale che mi devono ancora: entra in asset e patrimonio, come in save-snapshot.
+  const totalCredits = totaleCrediti();
 
   const prev = S.prevSnapshot;
   // Il confronto col giorno prima va fatto sui soli titoli: la liquidità di allora si toglie
@@ -2038,8 +2091,8 @@ function renderDashboard() {
       </div>
     </div>
     <div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">Patrimonio Netto</div><div class="kpi-value mono neutral">${deltaHtml(grandValue + totalOther + salImp - totalLoans, prev ? parseFloat(prev.patrimonio_netto) : null)} ${fmtEUR(grandValue + totalOther + salImp - totalLoans)}</div></div>
-      ${kpi('Asset Totali',     fmtEUR(grandValue + totalOther + salImp), 'neutral')}
+      <div class="kpi-card"><div class="kpi-label">Patrimonio Netto</div><div class="kpi-value mono neutral">${deltaHtml(grandValue + totalOther + salImp + totalCredits - totalLoans, prev ? parseFloat(prev.patrimonio_netto) : null)} ${fmtEUR(grandValue + totalOther + salImp + totalCredits - totalLoans)}</div></div>
+      ${kpi('Asset Totali',     fmtEUR(grandValue + totalOther + salImp + totalCredits), 'neutral')}
       ${kpi('Debiti Totali',    fmtEUR(totalLoans), 'neg')}
     </div>
 
@@ -2140,6 +2193,31 @@ function renderDashboard() {
                       <td class="text-right mono fw-600 neg">${fmtEUR(val)}</td>
                     </tr>`;
                   }).join('')
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <div class="card-title">🤝 Crediti Personali</div>
+          <button class="btn btn-outline btn-sm" data-action="nav" data-view="credits">Dettaglio →</button>
+        </div>
+        <div class="kpi-label">Credito residuo totale (quota)</div>
+        <div class="mono text-lg fw-700 pos mb-16 text-right">${S.creditsErrore ? '—' : fmtEUR(totalCredits)}</div>
+        <div class="table-wrap">
+          <table class="table table-2col">
+            <thead><tr><th>Credito</th><th class="text-right">Credito Residuo</th></tr></thead>
+            <tbody>
+              ${S.creditsErrore
+                ? `<tr><td colspan="2" class="empty-sm">Crediti non letti: il patrimonio qui sopra non li comprende.</td></tr>`
+                : S.credits.length === 0
+                ? `<tr><td colspan="2" class="empty-sm">Nessun credito inserito.</td></tr>`
+                : S.credits.map(c => `<tr style="cursor:pointer" data-action="view-credit" data-id="${c.id}">
+                      <td class="fw-600">${esc(c.name)}</td>
+                      <td class="text-right mono fw-600 pos">${fmtEUR(computeCreditValue(c).value)}</td>
+                    </tr>`).join('')
               }
             </tbody>
           </table>
@@ -4521,6 +4599,93 @@ function renderLoanDetail() {
           </table></div>`
       }
     </div>` : ''}
+  `);
+}
+function renderCrediti() {
+  const tot = S.credits.map(c => computeCreditValue(c));
+  setHtml('view-credits', `
+    <div class="view-header">
+      <div><h2 class="page-title">Crediti Personali</h2><p class="page-sub">Soldi che ho prestato e che mi vengono restituiti a rate, con un interesse</p></div>
+      <button class="btn btn-primary btn-sm" data-action="new-credit">+ Nuovo</button>
+    </div>
+    ${S.creditsErrore
+      ? `<div class="empty-state"><div class="empty-icon">⚠️</div><p>Crediti non letti: ${esc(S.creditsErrore)}</p></div>`
+      : S.credits.length === 0
+      ? `<div class="empty-state"><div class="empty-icon">🤝</div><p>Nessun credito personale ancora.</p></div>`
+      : `<div class="kpi-grid">
+          ${kpi('Credito Residuo (quota)', fmtEUR(tot.reduce((s, x) => s + x.value, 0)), 'pos')}
+        </div>
+        <div class="grid-auto">${S.credits.map((c, k) => {
+          const st = tot[k];
+          return `
+        <div class="card">
+          <div class="card-header-row">
+            <div class="card-title truncate" style="max-width:200px">${esc(c.name)}</div>
+            <div class="hstack gap-4">
+              <button class="btn-icon" data-action="edit-credit" data-id="${c.id}" title="Modifica">✎</button>
+              <button class="btn-icon btn-icon-danger" data-action="del-credit" data-id="${c.id}" title="Elimina">✕</button>
+            </div>
+          </div>
+          <div class="settings-row text-sm">Interesse annuo: <strong>${numIt(c.interesse)}%</strong> · Possesso: <strong>${numIt(c.ownership_percentage)}%</strong></div>
+          <div class="portfolio-card-stats">
+            <div>
+              <div class="kpi-label">Credito Residuo (quota)</div>
+              <div class="mono portfolio-card-value pos">${fmtEUR(st.value)}</div>
+            </div>
+          </div>
+          <div class="settings-row text-sm mt-12">Rata: ${fmtEURc(st.rata)} · Rate incassate: ${st.ratePagate}/${c.totale_rate}</div>
+          <div class="text-sm text-muted mt-8">${st.prossima ? `Prossima rata: <strong>${fmtDate(st.prossima.data)}</strong>` : '✅ Restituito per intero'}</div>
+          ${c.notes ? `<div class="settings-row text-muted text-sm mt-4">${esc(c.notes)}</div>` : ''}
+          <button class="btn btn-outline btn-sm mt-12" data-action="view-credit" data-id="${c.id}">Apri →</button>
+        </div>`;
+        }).join('')}</div>`
+    }
+  `);
+}
+const numIt = v => (parseFloat(v) || 0).toLocaleString('it-IT', { maximumFractionDigits: 6 });
+function renderCreditDetail() {
+  const c = S.credits.find(x => x.id === S.creditId);
+  if (!c) { navigate('credits'); return; }
+  const st = computeCreditValue(c);
+  setHtml('view-credit-detail', `
+    <div class="view-header">
+      <div class="hstack gap-8">
+        <button class="btn btn-sm btn-outline" data-action="nav" data-view="credits">← Crediti personali</button>
+        <div>
+          <h2 class="page-title">${esc(c.name)}</h2>
+          <p class="page-sub">Credito personale · Possesso ${numIt(c.ownership_percentage)}%</p>
+        </div>
+      </div>
+      <button class="btn btn-outline btn-sm" data-action="edit-credit" data-id="${c.id}">✎ Modifica</button>
+    </div>
+    <div class="kpi-grid">
+      ${kpi('Credito Residuo (quota)', fmtEUR(st.value), 'pos')}
+      ${kpi('Rate incassate', `${st.ratePagate}/${c.totale_rate}`, 'neutral')}
+      ${kpi('Incassato finora', fmtEURc(st.incassato), 'neutral')}
+      ${kpi('Interessi incassati', `${fmtEURc(st.interessiIncassati)} / ${fmtEURc(st.interessiTotali)}`, 'neutral')}
+    </div>
+    <div class="card mb-16">
+      <div class="card-title">Dettagli</div>
+      <div class="settings-row text-sm">Capitale prestato: <strong>${fmtEURc(c.capitale)}</strong> · Interesse annuo: <strong>${numIt(c.interesse)}%</strong> · Rata: <strong>${fmtEURc(st.rata)}</strong> · Prima rata: <strong>${fmtDate(c.giorno_prima_rata)}</strong></div>
+      ${c.notes ? `<div class="settings-row text-muted text-sm mt-4">${esc(c.notes)}</div>` : ''}
+    </div>
+    <div class="card">
+      <div class="card-title">Piano di rientro</div>
+      <p class="text-muted text-sm">Importi interi, non in quota. Una rata risulta incassata dal giorno della scadenza.</p>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>N.</th><th>Scadenza</th><th class="text-right">Rata</th><th class="text-right">Interessi</th><th class="text-right">Capitale</th><th class="text-right">Residuo</th></tr></thead>
+        <tbody>${st.righe.map(r => `
+          <tr class="${r.n <= st.ratePagate ? 'text-muted' : ''}">
+            <td class="mono text-sm">${r.n <= st.ratePagate ? '✓ ' : ''}${r.n}</td>
+            <td class="mono text-sm">${fmtDate(r.data)}</td>
+            <td class="text-right mono">${fmtEURc(r.rata)}</td>
+            <td class="text-right mono">${fmtEURc(r.interessi)}</td>
+            <td class="text-right mono">${fmtEURc(r.capitale)}</td>
+            <td class="text-right mono fw-600">${fmtEURc(r.residuo)}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>
   `);
 }
 function renderOtherAssets() {
@@ -7890,6 +8055,22 @@ function renderHistoricalDashboard(snap) {
         <td class="text-right mono fw-600 pos">${fmtEUR(a.ownership_value)}</td>
       </tr>`).join('');
 
+  // Gli snapshot di prima dei crediti (save-snapshot < v1.7.0) non hanno la chiave: niente scheda.
+  const creditiHtml = !(d.credits || []).length ? '' : `
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-header-row"><div class="card-title">🤝 Crediti Personali</div></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Credito</th><th class="text-right">Credito Residuo</th></tr></thead>
+          <tbody>${d.credits.map(c => `
+            <tr>
+              <td class="fw-600">${esc(c.name)} <span class="text-muted text-sm">(${c.ownership_pct}%)</span></td>
+              <td class="text-right mono fw-600 pos">${fmtEUR(c.residual_value)}</td>
+            </tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </div>`;
+
   openHistModal(`Dashboard al ${date}`, `
     <div class="kpi-grid" style="margin-bottom:16px">
       ${kpi('Patrimonio Netto', fmtEUR(snap.patrimonio_netto), 'neutral')}
@@ -7914,6 +8095,7 @@ function renderHistoricalDashboard(snap) {
         </table>
       </div>
     </div>
+    ${creditiHtml}
     <div class="card">
       <div class="card-header-row"><div class="card-title">Altri Asset</div></div>
       <div class="table-wrap">
@@ -9371,6 +9553,75 @@ function openNewLoanModal(loanId = null) {
     });
   }
 }
+function openCreditModal(creditId = null) {
+  const c = creditId ? S.credits.find(x => x.id === creditId) : null;
+  openModal(c ? 'Modifica credito personale' : 'Nuovo credito personale', `
+    <form id="modal-form">
+      <div class="form-group">
+        <label class="form-label">Nome *</label>
+        <input name="name" class="form-input" required placeholder="es. Prestito a Mario" value="${esc(c?.name)}" />
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Capitale prestato (€) *</label>
+          <input name="capitale" type="number" step="0.01" min="0.01" class="form-input mono" required value="${c?.capitale ?? ''}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Interesse annuo (%) *</label>
+          <input name="interesse" type="number" step="any" min="0" class="form-input mono" required value="${c?.interesse ?? ''}" />
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Numero di rate mensili *</label>
+          <input name="totale_rate" type="number" step="1" min="1" max="600" class="form-input mono" required value="${c?.totale_rate ?? ''}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Giorno prima rata *</label>
+          <input name="giorno_prima_rata" type="date" class="form-input" required value="${c?.giorno_prima_rata ?? ''}" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Possesso (%) *</label>
+        <input name="ownership_percentage" type="number" step="0.01" min="0.01" max="100" class="form-input mono" required value="${c?.ownership_percentage ?? '100'}" />
+      </div>
+      <div class="settings-row text-sm" id="credit-rata"></div>
+      <div class="form-group">
+        <label class="form-label">Note</label>
+        <textarea name="notes" class="form-input" rows="2" placeholder="Opzionale">${esc(c?.notes)}</textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-action="close-modal">Annulla</button>
+        <button type="submit" class="btn btn-primary">${c ? 'Salva' : 'Crea'}</button>
+      </div>
+    </form>
+  `, async data => {
+    const payload = {
+      user_id: S.session.user.id,
+      name: data.name.trim(),
+      capitale: parseFloat(data.capitale),
+      interesse: parseFloat(data.interesse),
+      totale_rate: parseInt(data.totale_rate),
+      giorno_prima_rata: data.giorno_prima_rata,
+      ownership_percentage: parseFloat(data.ownership_percentage),
+      notes: data.notes || '',
+    };
+    if (c) await sbUpd('fnz_credits', `id=eq.${c.id}`, payload);
+    else   await sbIns('fnz_credits', payload);
+    await reload(); closeModal();
+  });
+  // La rata si vede mentre si scrive: è il numero da confrontare con quello pattuito.
+  const form = $('modal-form');
+  const anteprima = () => {
+    const v = k => form.elements[k].value;
+    const ok = parseFloat(v('capitale')) > 0 && parseInt(v('totale_rate')) >= 1 && parseInt(v('totale_rate')) <= 600 && v('interesse') !== '';
+    if (!ok) { $('credit-rata').textContent = 'La rata mensile si calcola da capitale, interesse e numero di rate.'; return; }
+    const { rata, righe } = pianoCredito({ capitale: v('capitale'), interesse: v('interesse'), totale_rate: v('totale_rate'), giorno_prima_rata: v('giorno_prima_rata') || isoLocaleData() });
+    $('credit-rata').innerHTML = `Rata mensile: <strong>${fmtEURc(rata)}</strong> · Interessi totali: <strong>${fmtEURc(righe.reduce((s, r) => s + r.interessi, 0))}</strong>`;
+  };
+  form.addEventListener('input', anteprima);
+  anteprima();
+}
 function openNewLoanRepaymentModal(loanId, repaymentId = null) {
   const r = repaymentId ? S.loanRepayments.find(x => x.id === repaymentId) : null;
   const targetLoanId = r ? r.loan_id : loanId;
@@ -9800,8 +10051,9 @@ function navigate(view, param = null) {
   if (view === 'dossier-detail') S.dossierId = param;
   if (view === 'fondo-detail') S.fundId = param;
   if (view === 'loan-detail') S.loanId = param;
+  if (view === 'credit-detail') S.creditId = param;
   if (view === 'titolo-cumulativo') S.cumulProdId = param;
-  history.pushState({ view, portfolioId: S.portfolioId, dossierId: S.dossierId, fundId: S.fundId, loanId: S.loanId, cumulProdId: S.cumulProdId }, '');
+  history.pushState({ view, portfolioId: S.portfolioId, dossierId: S.dossierId, fundId: S.fundId, loanId: S.loanId, creditId: S.creditId, cumulProdId: S.cumulProdId }, '');
   render(); window.scrollTo(0, 0);
 }
 /* Le pagine che stanno dentro il menù Configurazione: quando si è in una di
@@ -9820,6 +10072,7 @@ function render() {
       ((S.view === 'portafoglio-detail' || S.view === 'portafoglio-cumulativo' || S.view === 'titolo-cumulativo') && b.dataset.view === 'portafogli') ||
       (S.view === 'dossier-detail' && b.dataset.view === 'dossiers') ||
       (S.view === 'fondo-detail' && b.dataset.view === 'fondi') ||
+      (S.view === 'credit-detail' && b.dataset.view === 'credits') ||
       (S.view === 'loan-detail' && b.dataset.view === 'loans' && (!b.dataset.tipo || b.dataset.tipo === S.loans.find(l => l.id === S.loanId)?.type));
     // Sulla pagina dei debiti è accesa solo la voce del tipo aperto.
     const matchTipo = !(b.dataset.view === 'loans' && b.dataset.tipo && S.view === 'loans' && b.dataset.tipo !== S.loanTipo);
@@ -9840,6 +10093,8 @@ function render() {
     case 'fondo-detail':      renderFundDetail();         break;
     case 'loans':             renderPrestiti();           break;
     case 'loan-detail':       renderLoanDetail();         break;
+    case 'credits':           renderCrediti();            break;
+    case 'credit-detail':     renderCreditDetail();       break;
     case 'other-assets':       renderOtherAssets();        break;
     case 'reddito':            renderReddito();            break;
     case 'previdenza':         renderPrevidenza();         break;
@@ -10066,6 +10321,12 @@ document.addEventListener('click', async e => {
         await reload(); openFoiIndexModal();
       }
       break;
+    case 'new-credit':      openCreditModal(); break;
+    case 'edit-credit':     openCreditModal(t.dataset.id); break;
+    case 'del-credit':
+      if (confirm('Eliminare questo credito?')) { await sbDel('fnz_credits', `id=eq.${t.dataset.id}`); await reload(); }
+      break;
+    case 'view-credit':     navigate('credit-detail', t.dataset.id); break;
     case 'new-loan':        openNewLoanModal(); break;
     case 'edit-loan':       openNewLoanModal(t.dataset.id); break;
     case 'del-loan':
@@ -10463,11 +10724,11 @@ async function boot() {
 const urlErr = new URLSearchParams(location.search).get('error_description');
 window.addEventListener('popstate', e => {
   if (!e.state || !S.session) return;
-  const { view, portfolioId, dossierId, fundId, loanId, cumulProdId } = e.state;
+  const { view, portfolioId, dossierId, fundId, loanId, creditId, cumulProdId } = e.state;
   if (cumulProdId != null) S.cumulProdId = cumulProdId;
   if (view === 'portafoglio-detail' && portfolioId !== S.portfolioId) S.ptfFilters = {};
   S.view = view; S.portfolioId = portfolioId || null; S.dossierId = dossierId || null;
-  S.fundId = fundId || null; S.loanId = loanId || null;
+  S.fundId = fundId || null; S.loanId = loanId || null; S.creditId = creditId || null;
   render(); window.scrollTo(0, 0);
 });
 if (urlErr) document.addEventListener('DOMContentLoaded', () => {
