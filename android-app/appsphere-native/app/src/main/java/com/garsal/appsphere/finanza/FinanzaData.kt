@@ -310,6 +310,21 @@ data class Snapshot(
     }
 }
 
+/** Un giorno dello storico prezzi (`fnz_price_history`). */
+data class PrezzoGiorno(val data: String, val prezzo: Double)
+
+/** Un carico o scarico di `fnz_transactions`, per i pallini sul grafico del titolo. */
+data class TxTitolo(
+    val data: String,
+    val carico: Boolean,
+    val quantita: Double,
+    /** Prezzo in euro, com'è scritto sulla riga. */
+    val prezzo: Double,
+    val commissione: Double?,
+    val note: String?,
+    val portafoglio: String?,
+)
+
 /** I periodi dei grafici: gli stessi di `TIMEFRAME_OPTS` in `finanza.html`. */
 enum class Periodo(val etichetta: String, val giorni: Long?) {
     SETTIMANA("1 Settimana", 7), MESE("1 Mese", 30), TRE_MESI("3 Mesi", 90),
@@ -471,6 +486,61 @@ object FinanzaRepository {
     } }
 
     /**
+     * Lo storico prezzi di UN titolo, dal più vecchio, a pagine da 1000: le stesse righe di
+     * `caricaStoricoTitolo` in finanza.html. ⚠️ Si legge solo aprendo quel titolo — è
+     * l'unica lettura dei prezzi del nativo, che per tutto il resto usa gli snapshot.
+     */
+    suspend fun storicoPrezzi(simbolo: String): List<PrezzoGiorno> = withContext(Dispatchers.IO) { conRiprova {
+        val out = mutableListOf<PrezzoGiorno>()
+        val visti = HashSet<String>()
+        var da = 0L
+        while (true) {
+            val pagina = db.from("fnz_price_history").select(Columns.raw("price_date,price")) {
+                filter { eq("symbol", simbolo) }
+                order("price_date", Order.ASCENDING)
+                range(da, da + 999)
+            }.decodeList<JsonObject>()
+            pagina.forEach { o ->
+                val d = o["price_date"].testo()?.take(10) ?: return@forEach
+                val v = o["price"].numero() ?: return@forEach
+                if (visti.add(d)) out += PrezzoGiorno(d, v)
+            }
+            if (pagina.size < 1000) break
+            da += 1000
+        }
+        out
+    } }
+
+    /**
+     * Carichi e scarichi di un titolo: di UN portafoglio, o (null) di tutti i portafogli —
+     * quelle dei dossier restano fuori, come nel Σ cumulativo. Il titolo si ritrova dal
+     * simbolo, perché lo snapshot porta il simbolo e non l'id del prodotto.
+     */
+    suspend fun transazioniTitolo(simbolo: String, portafoglio: String?): List<TxTitolo> = withContext(Dispatchers.IO) { conRiprova {
+        val prodotti = db.from("fnz_products").select(Columns.raw("id")) { filter { eq("symbol", simbolo) } }
+            .decodeList<JsonObject>().mapNotNull { it["id"].testo() }
+        if (prodotti.isEmpty()) return@conRiprova emptyList()
+        db.from("fnz_transactions").select(Columns.raw("date,type,quantity,price,commission,notes,portfolio_id")) {
+            filter {
+                isIn("product_id", prodotti)
+                if (portafoglio != null) eq("portfolio_id", portafoglio)
+            }
+            order("date", Order.ASCENDING)
+        }.decodeList<JsonObject>().mapNotNull { o ->
+            val pf = o["portfolio_id"].testo() ?: return@mapNotNull null
+            TxTitolo(
+                data = o["date"].testo()?.take(10) ?: return@mapNotNull null,
+                carico = o["type"].testo() == "BUY",
+                quantita = o["quantity"].numero() ?: 0.0,
+                prezzo = o["price"].numero() ?: 0.0,
+                commissione = o["commission"].numero(),
+                note = o["notes"].testo(),
+                portafoglio = pf,
+            )
+        }
+    } }
+
+    /**
      * Gli snapshot di un periodo col dettaglio, per l'andamento di un portafoglio.
      * ⚠️ Solo aprendo quella vista e solo sul periodo scelto: `details` porta tutte le
      * posizioni di tutti i portafogli, e un anno sono megabyte (come `caricaPtfSnapshots`).
@@ -525,6 +595,14 @@ data class FinanzaState(
     val titoloCumul: String? = null,
     /** Filtro Tipo del cumulativo: in memoria, come `S.cumulTipo`. */
     val cumulTipo: String? = null,
+    /** Il titolo aperto dal dettaglio di un portafoglio (simbolo), o null. */
+    val titoloPortafoglio: String? = null,
+    /** Periodo del grafico del titolo: uno solo per portafoglio e Σ, in memoria. */
+    val periodoTitolo: Periodo = Periodo.ANNO,
+    /** Storico e transazioni del titolo aperto: null = in lettura. */
+    val prezziTitolo: List<PrezzoGiorno>? = null,
+    val txTitolo: List<TxTitolo>? = null,
+    val titoloErrore: String? = null,
 ) {
     val cumulativo: Cumulativo get() = Cumulativo.da(ultimo?.dettaglioPortafogli.orEmpty(), salSaldo)
 
@@ -659,11 +737,46 @@ class FinanzaViewModel : ViewModel() {
         }
     }
 
-    fun vista(v: VistaFinanza) { _state.value = _state.value.copy(vista = v, portafoglioAperto = null, cumulAperto = false, titoloCumul = null) }
+    fun vista(v: VistaFinanza) { _state.value = _state.value.copy(vista = v, portafoglioAperto = null, cumulAperto = false, titoloCumul = null, titoloPortafoglio = null) }
 
     fun apriCumulativo(aperto: Boolean) { _state.value = _state.value.copy(cumulAperto = aperto, titoloCumul = null) }
 
-    fun apriTitoloCumul(simbolo: String?) { _state.value = _state.value.copy(titoloCumul = simbolo) }
+    fun apriTitoloCumul(simbolo: String?) {
+        _state.value = _state.value.copy(titoloCumul = simbolo)
+        if (simbolo != null) caricaTitolo(simbolo, null)
+    }
+
+    /** Un titolo dal dettaglio di un portafoglio; null lo chiude e si torna al portafoglio. */
+    fun apriTitolo(simbolo: String?) {
+        _state.value = _state.value.copy(titoloPortafoglio = simbolo)
+        if (simbolo != null) caricaTitolo(simbolo, _state.value.portafoglioAperto)
+    }
+
+    fun periodoTitolo(p: Periodo) { _state.value = _state.value.copy(periodoTitolo = p) }
+
+    // Lo storico di un titolo si legge una volta per sessione; le transazioni ogni volta,
+    // perché dipendono dal portafoglio da cui lo si apre.
+    private val cachePrezzi = HashMap<String, List<PrezzoGiorno>>()
+    private var titoloInLettura: String? = null
+
+    private fun caricaTitolo(simbolo: String, portafoglio: String?) {
+        val chiave = "$simbolo|$portafoglio"
+        titoloInLettura = chiave
+        _state.value = _state.value.copy(prezziTitolo = cachePrezzi[simbolo], txTitolo = null, titoloErrore = null)
+        viewModelScope.launch {
+            try {
+                val prezzi = cachePrezzi[simbolo] ?: FinanzaRepository.storicoPrezzi(simbolo).also { cachePrezzi[simbolo] = it }
+                val tx = FinanzaRepository.transazioniTitolo(simbolo, portafoglio)
+                // Un altro titolo può essere stato aperto mentre questa leggeva.
+                if (titoloInLettura == chiave) _state.value = _state.value.copy(prezziTitolo = prezzi, txTitolo = tx)
+            } catch (e: Exception) {
+                Log.w(TAG, "titolo non letto", e)
+                if (titoloInLettura == chiave)
+                    _state.value = _state.value.copy(prezziTitolo = cachePrezzi[simbolo] ?: emptyList(),
+                        txTitolo = emptyList(), titoloErrore = e.testoFinanza())
+            }
+        }
+    }
 
     fun cumulTipo(t: String?) { _state.value = _state.value.copy(cumulTipo = t) }
 
@@ -672,7 +785,7 @@ class FinanzaViewModel : ViewModel() {
     fun soloMensili(v: Boolean) { _state.value = _state.value.copy(soloMensili = v) }
 
     fun apriPortafoglio(id: String?) {
-        _state.value = _state.value.copy(portafoglioAperto = id)
+        _state.value = _state.value.copy(portafoglioAperto = id, titoloPortafoglio = null)
         if (id != null && _state.value.serie == null) caricaSerie()
     }
 

@@ -42,6 +42,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -139,7 +141,9 @@ fun FinanzaScreen(onIndietro: () -> Unit, vm: FinanzaViewModel = viewModel()) {
     remember(prefs) { nascondiImporti = prefs.getBoolean("offusca", false); Unit }
 
     // Dal dettaglio di un portafoglio l'indietro torna all'elenco, non alla home.
-    BackHandler(enabled = s.portafoglioAperto != null) { vm.apriPortafoglio(null) }
+    BackHandler(enabled = s.portafoglioAperto != null) {
+        if (s.titoloPortafoglio != null) vm.apriTitolo(null) else vm.apriPortafoglio(null)
+    }
     // Dal titolo si torna al Σ cumulativo, da lì all'elenco.
     BackHandler(enabled = s.portafoglioAperto == null && s.cumulAperto) {
         if (s.titoloCumul != null) vm.apriTitoloCumul(null) else vm.apriCumulativo(false)
@@ -149,9 +153,10 @@ fun FinanzaScreen(onIndietro: () -> Unit, vm: FinanzaViewModel = viewModel()) {
     Scaffold(
         topBar = {
             GarsalTopBar(
-                titolo = aperto?.nome ?: if (inCumul) (s.titoloCumul ?: "Σ Cumulativo") else "💰 Finanza",
+                titolo = s.titoloPortafoglio?.takeIf { aperto != null } ?: aperto?.nome ?: if (inCumul) (s.titoloCumul ?: "Σ Cumulativo") else "💰 Finanza",
                 onIndietro = {
                     when {
+                        s.portafoglioAperto != null && s.titoloPortafoglio != null -> vm.apriTitolo(null)
                         s.portafoglioAperto != null -> vm.apriPortafoglio(null)
                         inCumul && s.titoloCumul != null -> vm.apriTitoloCumul(null)
                         inCumul -> vm.apriCumulativo(false)
@@ -204,6 +209,7 @@ fun FinanzaScreen(onIndietro: () -> Unit, vm: FinanzaViewModel = viewModel()) {
                     if (aperto == null && !inCumul) item { SchedeViste(s.vista, vm::vista) }
                     item { Intestazione(s) }
                     when {
+                        aperto != null && s.titoloPortafoglio != null -> dettaglioTitolo(aperto, s.titoloPortafoglio!!, s, vm)
                         aperto != null -> dettaglioPortafoglio(aperto, s, vm,
                             onAggiorna = { prod -> dialogo = aperto.id to prod },
                             onElimina = { daEliminare = it })
@@ -607,13 +613,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dettaglioPortafoglio(
     item { Titolo("Posizioni (${pf.posizioni.size})") }
     if (pf.posizioni.isEmpty()) item { Text("Nessun titolo: solo liquidità.", color = Palette.muted) }
     items(pf.posizioni, key = { it.simbolo + it.nome }) { h ->
-        Scheda {
+        // Il tocco apre il titolo: grafico del prezzo coi carichi e scarichi, e le transazioni.
+        Scheda(Modifier.clickable { vm.apriTitolo(h.simbolo) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(h.simbolo, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
                     if (h.nome != h.simbolo) Text(h.nome, color = Palette.muted, fontSize = 13.sp)
                 }
                 h.tipo?.let { Text(it, color = Palette.muted, fontSize = 12.sp) }
+                Text("  →", color = Palette.muted)
             }
             // ⚠️ Quantità e prezzi restano interi, solo gli importi vanno in quota — come il web.
             Riga("Quantità", h.quantita?.let { (if (saldi) QTA else NUM).format(it) } ?: "—")
@@ -631,10 +639,156 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dettaglioPortafoglio(
     item { Spacer(Modifier.width(1.dp).height(24.dp)) }
 }
 
+// ── 📈 Il titolo: prezzo in archivio, carichi e scarichi ────────────────────
+// Gemello di `graficoPosizioneHtml` / `pallinoTransazioni` in finanza.html (v1.48.5): stessi
+// periodi, stessa regola dei pallini. ⚠️ Il pallino sta sul PREZZO IN ARCHIVIO del primo
+// giorno dalla data della transazione, non sul prezzo pagato: quello può essere in un'altra
+// valuta o di un altro mercato, e un pallino staccato dalla linea sembrerebbe un salto del
+// titolo. Il prezzo pagato si legge toccando il pallino.
+
+private val VERDE_TX = Color(0xFF16A34A)
+private val ROSSO_TX = Color(0xFFDC2626)
+
+private fun descriviTx(t: TxTitolo, nomiPortafogli: Map<String, String>?): String {
+    val pf = nomiPortafogli?.let { m -> t.portafoglio?.let { m[it] } }
+    return "${if (t.carico) "Carico" else "Scarico"} del ${dataIt(t.data)} · ${QTA.format(t.quantita)} a ${eur(t.prezzo)}" +
+        (pf?.let { " · $it" } ?: "")
+}
+
+@Composable
+private fun SchedaGraficoTitolo(s: FinanzaState, vm: FinanzaViewModel, nomiPortafogli: Map<String, String>?) {
+    Scheda {
+        val prezzi = s.prezziTitolo
+        val inizio = s.periodoTitolo.da()?.toString()
+        val punti = prezzi.orEmpty().filter { inizio == null || it.data >= inizio }
+        val varPer = if (punti.size >= 2 && punti.first().prezzo != 0.0)
+            (punti.last().prezzo - punti.first().prezzo) / punti.first().prezzo * 100 else null
+        Titolo("Andamento del prezzo")
+        varPer?.let { Text("${pct(it)} nel periodo", color = coloreSegno(it), fontWeight = FontWeight.SemiBold) }
+        Tendina(
+            etichetta = "Periodo",
+            scelto = s.periodoTitolo.etichetta,
+            voci = Periodo.entries.map { it.name to it.etichetta },
+        ) { vm.periodoTitolo(Periodo.valueOf(it)) }
+        when {
+            prezzi == null -> CircularProgressIndicator(color = Palette.topBar, modifier = Modifier.size(24.dp))
+            prezzi.isEmpty() -> Text(s.titoloErrore?.let { "⚠️ $it" } ?: "Nessun prezzo in archivio per questo titolo.",
+                color = if (s.titoloErrore != null) Palette.danger else Palette.muted)
+            punti.size < 2 -> Text("Pochi prezzi in archivio per questo periodo.", color = Palette.muted)
+            else -> GraficoTitolo(punti, s.txTitolo.orEmpty(), nomiPortafogli)
+        }
+    }
+}
+
+@Composable
+private fun GraficoTitolo(punti: List<PrezzoGiorno>, txs: List<TxTitolo>, nomiPortafogli: Map<String, String>?) {
+    val min = punti.minOf { it.prezzo }
+    val max = punti.maxOf { it.prezzo }
+    val campo = (max - min).takeIf { it > 0 } ?: 1.0
+    val colore = if (punti.last().prezzo >= punti.first().prezzo) VERDE_TX else ROSSO_TX
+    // Ogni transazione nel periodo, sull'indice del primo giorno in archivio dalla sua data.
+    val segni = remember(punti, txs) {
+        txs.filter { it.data >= punti.first().data && it.data <= punti.last().data }.map { t ->
+            val i = punti.indexOfFirst { it.data >= t.data }.let { if (it < 0) punti.lastIndex else it }
+            i to t
+        }
+    }
+    var scelto by remember(punti, txs) { mutableStateOf<TxTitolo?>(null) }
+    Column {
+        Text(EUR.format(max), color = Palette.muted, fontSize = 12.sp)
+        Canvas(
+            Modifier.fillMaxWidth().height(200.dp).padding(vertical = 6.dp)
+                .pointerInput(segni) {
+                    detectTapGestures { tocco ->
+                        val passo = size.width.toFloat() / (punti.size - 1).coerceAtLeast(1)
+                        fun y(v: Double) = (size.height * (1 - (v - min) / campo)).toFloat()
+                        // Il pallino più vicino entro un dito; altrimenti il tocco non sceglie niente.
+                        val vicino = segni.minByOrNull { (i, _) ->
+                            val dx = i * passo - tocco.x; val dy = y(punti[i].prezzo) - tocco.y
+                            dx * dx + dy * dy
+                        }
+                        val soglia = 28.dp.toPx()
+                        scelto = vicino?.takeIf { (i, _) ->
+                            val dx = i * passo - tocco.x; val dy = y(punti[i].prezzo) - tocco.y
+                            dx * dx + dy * dy <= soglia * soglia
+                        }?.second
+                    }
+                },
+        ) {
+            val passo = size.width / (punti.size - 1).coerceAtLeast(1)
+            fun y(v: Double) = (size.height * (1 - (v - min) / campo)).toFloat()
+            drawLine(Palette.border, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            val path = Path()
+            punti.forEachIndexed { i, p -> if (i == 0) path.moveTo(0f, y(p.prezzo)) else path.lineTo(i * passo, y(p.prezzo)) }
+            drawPath(path, colore, style = Stroke(width = 2.5.dp.toPx()))
+            segni.forEach { (i, t) ->
+                val c = Offset(i * passo, y(punti[i].prezzo))
+                val r = if (t === scelto) 8.dp.toPx() else 6.dp.toPx()
+                drawCircle(Color.White, r + 2.dp.toPx(), c)
+                drawCircle(if (t.carico) VERDE_TX else ROSSO_TX, r, c)
+            }
+        }
+        Text(EUR.format(min), color = Palette.muted, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth()) {
+            Text(dataIt(punti.first().data), color = Palette.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(dataIt(punti.last().data), color = Palette.muted, fontSize = 12.sp)
+        }
+        Text(
+            scelto?.let { descriviTx(it, nomiPortafogli) }
+                ?: if (segni.isEmpty()) "Nessun carico o scarico nel periodo." else "● verde carico · ● rosso scarico · tocca un pallino",
+            color = if (scelto != null) Palette.dark else Palette.muted, fontSize = 13.sp,
+        )
+    }
+}
+
+/** Il titolo aperto dal dettaglio di un portafoglio: i numeri della posizione, il grafico e le transazioni. */
+private fun androidx.compose.foundation.lazy.LazyListScope.dettaglioTitolo(
+    pf: PortafoglioSnap, simbolo: String, s: FinanzaState, vm: FinanzaViewModel,
+) {
+    val h = pf.posizioni.firstOrNull { it.simbolo == simbolo }
+    item {
+        Scheda {
+            Text(h?.nome ?: simbolo, fontWeight = FontWeight.Bold, color = Palette.dark)
+            Text("${pf.nome} · ${h?.tipo ?: ""}".trimEnd(' ', '·'), color = Palette.muted, fontSize = 13.sp)
+            if (h != null) {
+                Riga("Quantità", h.quantita?.let { QTA.format(it) } ?: "—")
+                Riga("Prezzo", eur(h.prezzo))
+                Riga("Valore (quota)", eur(h.valoreQuota), grande = true)
+                if (h.pnl != null) Riga("P&L", eur(h.pnl), coloreSegno(h.pnl), sotto = pct(h.pnlPct), sottoColore = coloreSegno(h.pnl))
+            }
+        }
+    }
+    item { SchedaGraficoTitolo(s, vm, nomiPortafogli = null) }
+    item { Titolo("Transazioni") }
+    val txs = s.txTitolo
+    when {
+        txs == null -> item { CircularProgressIndicator(color = Palette.topBar, modifier = Modifier.size(24.dp)) }
+        txs.isEmpty() -> item { Text("Nessuna transazione per questo titolo in questo portafoglio.", color = Palette.muted) }
+        // Dalla più recente, come si legge un registro.
+        // Senza `key`: due transazioni identiche nello stesso giorno darebbero due chiavi uguali,
+        // e LazyColumn con due chiavi uguali chiude l'app.
+        else -> items(txs.asReversed()) { t ->
+            Scheda(bordoColore = if (t.carico) VERDE_TX else ROSSO_TX) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (t.carico) "CARICO" else "SCARICO", fontWeight = FontWeight.Bold,
+                        color = if (t.carico) VERDE_TX else ROSSO_TX, modifier = Modifier.weight(1f))
+                    Text(dataIt(t.data), color = Palette.muted)
+                }
+                Riga("Quantità", QTA.format(t.quantita))
+                Riga("Prezzo", eur(t.prezzo))
+                Riga("Controvalore", eur(t.quantita * t.prezzo))
+                t.commissione?.takeIf { it > 0 }?.let { Riga("Commissioni", eur(it)) }
+                t.note?.takeIf { it.isNotBlank() }?.let { Text(it, color = Palette.muted, fontSize = 13.sp) }
+            }
+        }
+    }
+    item { Spacer(Modifier.width(1.dp).height(24.dp)) }
+}
+
 // ── Σ Cumulativo ────────────────────────────────────────────────────────────
 // Gemello di renderPortafoglioCumulativo / renderTitoloCumulativo in finanza.html, in sola
-// lettura e sui numeri dell'ultimo snapshot. ⚠️ Niente grafici dei prezzi: il nativo non legge
-// fnz_price_history.
+// lettura e sui numeri dell'ultimo snapshot. Il grafico del prezzo del titolo (APK 1.0.198) è
+// l'unica lettura di fnz_price_history, e si fa solo aprendo quel titolo.
 
 private val TIPI = mapOf("stock" to "Azione", "etf" to "ETF", "bond" to "Obbl.", "crypto" to "Crypto", "fund" to "Fondo", "other" to "Altro")
 private fun tipoTesto(t: String?) = t?.let { TIPI[it] ?: it } ?: "—"
@@ -710,6 +864,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.titoloCumulativo(s: F
             Riga("P&L", eur(r.pnl), coloreSegno(r.pnl), sotto = pct(r.pnlPct), sottoColore = coloreSegno(r.pnl))
         }
     }
+    item { SchedaGraficoTitolo(s, vm, nomiPortafogli = s.ultimo?.dettaglioPortafogli.orEmpty().associate { it.id to it.nome }) }
     item { Titolo("Nei portafogli") }
     items(r.dettaglio, key = { "det-" + it.nome }) { (nome, q, v, quota) ->
         Scheda {
