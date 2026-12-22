@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <title>Autorizza Claude v1.0.0</title>
+    <!-- ⚠️ Niente da terzi (né CDN né font): questa pagina concede l'accesso ai dati. -->
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; background: #F9FAFB; color: #1F2937;
+               min-height: 100vh; padding-top: 5rem; overflow-wrap: anywhere; line-height: 1.45; }
+        #garsal-top-bar { position: fixed; top: 0; left: 0; right: 0; min-height: 56px; background: #0081C8;
+               display: flex; align-items: center; gap: 10px; padding: 0 20px; }
+        #garsal-top-bar a { display: flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 15px; text-decoration: none; }
+        #ver { margin-left: auto; color: rgba(255,255,255,.85); font-size: 11px; }
+        main { max-width: 34rem; margin: 0 auto; padding: 16px; }
+        .card { background: #fff; border: 2px solid #E5E7EB; padding: 20px; }
+        h1 { font-size: min(1.5rem, 10vw); line-height: 1.2; margin-bottom: .8rem; }
+        p, ul { margin-bottom: .8rem; }
+        ul { padding-left: 1.3rem; }
+        dt { color: #6B7280; font-size: .85rem; }
+        dd { font-weight: 700; margin-bottom: .6rem; }
+        .nota { background: #FEF3C7; border-left: 4px solid #F39C12; padding: .7rem; }
+        .errore { background: #FDECEA; border-left: 4px solid #E74C3C; padding: .7rem; }
+        .btns { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1rem; }
+        button { font: inherit; font-weight: 700; min-height: 3rem; padding: .6rem 10px; cursor: pointer;
+                 border: 2px solid #0081C8; background: #fff; color: #0081C8; flex: 1 1 9rem; }
+        button.primario { background: #0081C8; color: #fff; }
+        button:disabled { opacity: .5; cursor: default; }
+    </style>
+</head>
+<body>
+<div id="garsal-top-bar"><a href="/">
+        <svg width="22" height="22" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="32" fill="#fff"/><circle cx="20" cy="20" r="12" fill="#DE8026"/><circle cx="44" cy="20" r="12" fill="#CA372E"/><circle cx="20" cy="44" r="12" fill="#32974C"/><circle cx="44" cy="44" r="12" fill="#824FA5"/><circle cx="32" cy="32" r="12" fill="#067BC0"/></svg>
+<span>Garsal Apps</span></a><span id="ver"></span></div>
+<main><div class="card" id="box">Carico…</div></main>
+<script>
+var APP_VERSION = 'v1.0.0';
+var BUILD_TIME  = '2026-12-22T11:41:06Z';
+console.log('%c AUTORIZZA CLAUDE ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
+    'background:#0081C8;color:#fff;font-weight:bold;padding:2px 6px', 'background:#222;color:#aaa;padding:2px 6px');
+document.getElementById('ver').textContent = APP_VERSION;
+
+const _DEV_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0'];
+const _IS_DEV = _DEV_HOSTS.includes(window.location.hostname)
+             || (window.location.hostname.endsWith('.pages.dev') && window.location.hostname.split('.').length > 3);
+
+const SUPABASE_URL = _IS_DEV
+    ? 'https://hcmmywitrbmcsmytjbaf.supabase.co'
+    : 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
+const SUPABASE_KEY = _IS_DEV
+    ? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhjbW15d2l0cmJtY3NteXRqYmFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3ODE1NDUsImV4cCI6MjA4OTM1NzU0NX0.pAtj6THjWXibrMulU1IVGH-BFx4YkjkNT_x07lNUfWE'
+    : 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
+
+// ============================================================
+// Pagina di consenso dell'OAuth Server di Supabase (per l'MCP di AppSphere).
+// Supabase ci manda qui con ?authorization_id=…; dopo il login si autorizza o si nega
+// e si torna al client con l'indirizzo che dà Supabase.
+// ⚠️ Il token del login sta SOLO in memoria: ricaricando la pagina si rientra.
+// ⚠️ Si torna solo verso questi host: la pagina esiste per Claude e basta.
+// ============================================================
+const HOST_AMMESSI = ['claude.ai', 'claude.com'];
+const CHIAVE_ID = 'oauth_authorization_id';
+const box = document.getElementById('box');
+let token = null, idRichiesta = null;
+
+// I nomi del client arrivano da fuori: si scrivono solo con textContent, mai come HTML.
+function el(tag, testo, classe) {
+    const e = document.createElement(tag);
+    if (testo != null) e.textContent = testo;
+    if (classe) e.className = classe;
+    return e;
+}
+function mostra(...figli) { box.replaceChildren(...figli); }
+function pulsanti(...voci) {
+    const d = el('div', null, 'btns');
+    for (const [testo, fn, classe] of voci) {
+        const b = el('button', testo, classe);
+        b.type = 'button'; b.onclick = fn; d.append(b);
+    }
+    return d;
+}
+function errore(testo, ...altro) { mostra(el('h1', 'Non è andata'), el('p', testo, 'errore'), ...altro); }
+
+function hostDi(url) {
+    try { const u = new URL(url); return u.protocol === 'https:' ? u.hostname : null; } catch { return null; }
+}
+function tornaAlClient(url) {
+    if (!HOST_AMMESSI.includes(hostDi(url))) { errore('Indirizzo di ritorno non riconosciuto: mi fermo qui.'); return; }
+    sessionStorage.removeItem(CHIAVE_ID);
+    location.replace(url);
+}
+
+async function api(percorso, opz = {}) {
+    let r;
+    try {
+        r = await fetch(SUPABASE_URL + percorso, {
+            method: opz.body ? 'POST' : 'GET',
+            headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: opz.body ? JSON.stringify(opz.body) : undefined,
+        });
+    } catch { throw new Error('Rete non raggiungibile. Riprova.'); }
+    const d = await r.json().catch(() => null);
+    if (!r.ok) throw new Error((d && (d.msg || d.message || d.error_description || d.error)) || ('Errore HTTP ' + r.status));
+    return d;
+}
+
+function entra() {
+    // L'id aspetta in sessionStorage: nel redirect_to romperebbe il confronto coi Redirect URLs.
+    sessionStorage.setItem(CHIAVE_ID, idRichiesta);
+    location.href = SUPABASE_URL + '/auth/v1/authorize?provider=google&prompt=select_account&redirect_to='
+        + encodeURIComponent(location.origin + '/oauth-consenso.html');
+}
+function chiediLogin() {
+    mostra(el('h1', 'Collega Claude ad AppSphere'),
+        el('p', 'Entra col tuo account Google per vedere la richiesta e decidere.'),
+        pulsanti(['Accedi con Google', entra, 'primario']));
+}
+
+async function decidi(azione) {
+    box.querySelectorAll('button').forEach(b => b.disabled = true);
+    try {
+        const d = await api('/auth/v1/oauth/authorizations/' + idRichiesta + '/consent', { body: { action: azione } });
+        tornaAlClient(d && d.redirect_url);
+    } catch (e) { errore(e.message + ' Se la richiesta è scaduta, ricomincia il collegamento da Claude.'); }
+}
+
+function mostraRichiesta(d, host) {
+    const dl = el('dl');
+    const ambiti = (d.scope || '').trim();
+    for (const [k, v] of [['Chi chiede', (d.client && d.client.name) || 'Senza nome'], ['Torna a', host],
+                          ['Account', (d.user && d.user.email) || ''], ['Permessi richiesti', ambiti]])
+        if (v) dl.append(el('dt', k), el('dd', v));
+    mostra(el('h1', 'Vuoi dare l\'accesso ad AppSphere?'), dl,
+        el('p', 'L\'accesso vale come il tuo login: riguarda i dati di tutte le app, non una sola. '
+              + 'Autorizza solo se hai appena avviato tu il collegamento da Claude.', 'nota'),
+        pulsanti(['Nega', () => decidi('deny')], ['Autorizza', () => decidi('approve'), 'primario']));
+}
+
+async function avvia() {
+    // Dentro un riquadro di un altro sito il clic si potrebbe rubare.
+    if (window.top !== window.self) { errore('Questa pagina non si apre dentro un\'altra.'); return; }
+
+    const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
+    token = h.get('access_token');
+    const erroreLogin = h.get('error_description') || q.get('error_description');
+    idRichiesta = q.get('authorization_id') || sessionStorage.getItem(CHIAVE_ID);
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+
+    if (!idRichiesta || !/^[A-Za-z0-9_-]+$/.test(idRichiesta)) {
+        errore('Nessuna richiesta da autorizzare. Il collegamento si avvia da Claude, non da qui.'); return;
+    }
+    if (erroreLogin) { errore('Login non riuscito: ' + erroreLogin, pulsanti(['Riprova', entra, 'primario'])); return; }
+    if (!token) { chiediLogin(); return; }
+
+    try {
+        // Chi è il proprietario lo dice il database: nessuna email scritta nella pagina.
+        if (await api('/rest/v1/rpc/is_garsal', { body: {} }) !== true) {
+            token = null;
+            errore('Questo account non può autorizzare l\'accesso.', pulsanti(['Cambia account', entra, 'primario'])); return;
+        }
+        const d = await api('/auth/v1/oauth/authorizations/' + idRichiesta);
+        // Già autorizzato in passato: Supabase dà subito l'indirizzo di ritorno.
+        if (d && !d.authorization_id && d.redirect_url) { tornaAlClient(d.redirect_url); return; }
+        const host = hostDi(d && (d.redirect_uri || d.redirect_url));
+        if (!HOST_AMMESSI.includes(host)) { errore('La richiesta non arriva da Claude: non la autorizzo.'); return; }
+        mostraRichiesta(d, host);
+    } catch (e) {
+        errore(e.message + ' Se la richiesta è scaduta, ricomincia il collegamento da Claude.');
+    }
+}
+avvia();
+</script>
+</body>
+</html>

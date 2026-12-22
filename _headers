@@ -26,3 +26,8 @@
 # Gli APK si scaricano, non si aprono.
 /releases/*
   Content-Disposition: attachment
+
+# La pagina che autorizza Claude non si apre dentro il riquadro di un altro sito.
+/oauth-consenso*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
