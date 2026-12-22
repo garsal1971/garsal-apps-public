@@ -3215,6 +3215,19 @@ Menù di Finanza dalla v1.37.0: *Conti* porta anche 💳 Conto Personale → Mov
 Movimenti (spese-ada); la sezione *Spese* non c'è più; *Reddito* è diventata **Pianificazione
 Pensione** (Reddito, Simulazione INPS, Possibili soluzioni); 🌹 Danaro di Rosa sta in **Altro**.
 
+### 🤝 Crediti personali (`fnz_credits`, Finanza v1.49.0, save-snapshot v1.7.0)
+
+Soldi prestati da Salvatore e restituiti a **rate mensili costanti con un interesse**: menù
+*Crediti* → 🤝 Crediti Personali (viste `credits` e `credit-detail`, col piano di rientro).
+Tabella a sé e non un tipo di `fnz_loans`: chi somma quella tabella somma debiti.
+La rata non si scrive: la ricava `pianoCredito()` da capitale, interesse annuo e numero di rate,
+al centesimo, con l'ultima rata che chiude i resti. ⚠️ `computeCreditValue` ha una gemella in
+`save-snapshot`: cambiarle insieme. ⚠️ Una rata conta come incassata **dal giorno della sua
+scadenza** (i debiti a rate invece contano i mesi trascorsi dalla prima rata); non si registrano
+ritardi né rimborsi anticipati. Il credito residuo in quota entra in **Asset Totali e Patrimonio
+Netto**, a schermo e nello snapshot, che lo dettaglia in `details.credits`. L'app nativa lo ha
+nel totale di «Altri asset» ma non lo elenca.
+
 ### ✏️ Il portafoglio CRYPTO: quantità scritte a mano (`fnz_saldi_crypto`)
 
 (12 ottobre 2026, `20261012100000_fnz_saldi_crypto.sql`, Finanza v1.29.0, save-snapshot v1.3.0,
