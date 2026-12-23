@@ -3229,12 +3229,25 @@ Soldi prestati da Salvatore e restituiti a **rate mensili costanti con un intere
 *Crediti* → 🤝 Crediti Personali (viste `credits` e `credit-detail`, col piano di rientro).
 Tabella a sé e non un tipo di `fnz_loans`: chi somma quella tabella somma debiti.
 La rata non si scrive: la ricava `pianoCredito()` da capitale, interesse annuo e numero di rate,
-al centesimo, con l'ultima rata che chiude i resti. ⚠️ `computeCreditValue` ha una gemella in
-`save-snapshot`: cambiarle insieme. ⚠️ Una rata conta come incassata **dal giorno della sua
-scadenza** (i debiti a rate invece contano i mesi trascorsi dalla prima rata); non si registrano
-ritardi né rimborsi anticipati. Il credito residuo in quota entra in **Asset Totali e Patrimonio
+al centesimo, con l'ultima rata che chiude i resti. ⚠️ `pianoCredito` / `computeCreditValue`
+hanno le gemelle in `_shared/crediti.ts` (usate da `save-snapshot` e `sal-sync`): cambiarle insieme.
+Il credito residuo in quota entra in **Asset Totali e Patrimonio
 Netto**, a schermo e nello snapshot, che lo dettaglia in `details.credits`. L'app nativa lo ha
 nel totale di «Altri asset» ma non lo elenca.
+
+💶 **Gli incassi sono veri** (Finanza v1.51.0, save-snapshot v1.9.0, sal-sync v1.2.0,
+`20261223100000_fnz_credit_payments.sql`): una rata è incassata solo se c'è la riga in
+`fnz_credit_payments`, non perché è passata la scadenza.
+- Li registra **`sal-sync`** dopo ogni lettura del Conto Personale (pulsante, e job il **5 e il 28**
+  del mese), con `abbinaRate`: movimento in entrata, non provvisorio, **importo esatto** della rata e
+  nel testo una parola di almeno 3 lettere del **nome del credito**. ⚠️ Rinominando il credito senza
+  il nome di chi paga l'aggancio smette: la pagina del credito scrive quali parole cerca.
+- Guarda tutto l'archivio da 31 giorni prima della prima rata, non i soli movimenti nuovi.
+  `sal_transaction_id` è unico: un bonifico conta una volta. Un incasso a mano dello stesso importo
+  entro 5 giorni si aggancia al movimento invece di raddoppiare.
+- ⚠️ Un incasso letto dal conto si **esclude** (`escluso`), non si cancella, o tornerebbe alla lettura dopo.
+- Gli incassi coprono le rate in ordine; su una rata coperta a metà vanno prima agli interessi, e
+  pagare in anticipo non ricalcola gli interessi del piano. Un importo diverso si scrive a mano.
 
 ### ✏️ Il portafoglio CRYPTO: quantità scritte a mano (`fnz_saldi_crypto`)
 

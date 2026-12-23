@@ -1,7 +1,8 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { residuoCredito } from "../_shared/crediti.ts";
 
-const VERSION = "1.8.1";
+const VERSION = "1.9.0";
 // Scoperto concesso sul Conto Spese Personali, tolto dal saldo letto dalla banca.
 const SCOPERTO_CONTO = 10000;
 const CORS = {
@@ -196,25 +197,6 @@ function computeLoanValue(loan: Row, loanRepayments: Row[]): number {
   return balance * Math.pow(1 + i, daysToToday / 365.25) * own;
 }
 
-// Credito residuo (capitale ancora da restituire) di un credito personale, in quota.
-// ⚠️ Gemella di pianoCredito / computeCreditValue in finanza.html: cambiarle insieme.
-function computeCreditValue(c: Row, oggi: string): number {
-  const cent = (x: number) => Math.round(x * 100) / 100;
-  const n = parseInt(String(c.totale_rate), 10), i = num(c.interesse) / 100 / 12;
-  const own = (num(c.ownership_percentage) || 100) / 100;
-  let residuo = num(c.capitale);
-  const rata = cent(i > 0 ? residuo * i / (1 - Math.pow(1 + i, -n)) : residuo / n);
-  const [y, m, d] = String(c.giorno_prima_rata).split("-").map(Number);
-  for (let k = 0; k < n; k++) {
-    const ultimo = new Date(Date.UTC(y, m + k, 0)).getUTCDate();
-    const data = new Date(Date.UTC(y, m - 1 + k, Math.min(d, ultimo))).toISOString().slice(0, 10);
-    if (data > oggi) break;
-    const capitale = k === n - 1 ? residuo : Math.min(residuo, cent(rata - cent(residuo * i)));
-    residuo = cent(residuo - capitale);
-  }
-  return residuo * own;
-}
-
 type ContoPersonale = { saldo: number; data: string | null };
 
 type SnapshotPayload = {
@@ -233,6 +215,7 @@ function buildSnapshotPayload(
   versatoSaldi: Map<string, number> = new Map(),
   conto: ContoPersonale | null | undefined = undefined,
   credits: Row[] = [],
+  creditPayments: Row[] = [],
   oggi = romeToday(),
 ): SnapshotPayload {
   const contoSal = conto?.saldo ?? 0;
@@ -246,7 +229,7 @@ function buildSnapshotPayload(
   // Crediti personali: soldi che mi devono, quindi asset.
   const creditDetails = credits.map((c) => ({
     id: c.id, name: c.name, ownership_pct: num(c.ownership_percentage) || 100,
-    residual_value: computeCreditValue(c, oggi),
+    residual_value: residuoCredito(c, creditPayments, oggi).residuo * (num(c.ownership_percentage) || 100) / 100,
   }));
   const totalCredits = creditDetails.reduce((s, c) => s + c.residual_value, 0);
 
@@ -403,7 +386,7 @@ serve(async (req) => {
 
   // ── 2. Caricamento dati (service role: vede tutti gli utenti) ───────────
   try {
-    const [portfolios, products, priceHistory, loans, loanRepayments, otherAssets, credits] = await Promise.all([
+    const [portfolios, products, priceHistory, loans, loanRepayments, otherAssets, credits, creditPayments] = await Promise.all([
       fetchAll("fnz_portfolios", "id,user_id,name,color,ownership_percentage,gestione", "id"),
       fetchAll("fnz_products", "id,symbol,name,asset_type", "id"),
       fetchAll("fnz_price_history", "id,symbol,price,price_date", "id"),
@@ -411,6 +394,7 @@ serve(async (req) => {
       fetchAll("fnz_loan_repayments", "loan_id,date,amount,created_at", "id"),
       fetchAll("fnz_other_assets", "id,user_id,title,asset_type,value,valuation_date,ownership_percentage", "id"),
       fetchAll("fnz_credits", "*", "id"),
+      fetchAll("fnz_credit_payments", "id,credit_id,data,importo,escluso", "id"),
     ]);
     log("INFO", "Dati caricati", {
       portfolios: portfolios.length, products: products.length,
@@ -488,7 +472,7 @@ serve(async (req) => {
       const { topLevel, details } = buildSnapshotPayload(
         userPortfolios, userPositions, productMap, prices, userLoans, userRepayments, userAssets,
         cashOf, versatoSaldi, contoSalUser && userId !== contoSalUser ? undefined : conto,
-        credits.filter((c: Row) => c.user_id === userId), snapshotDate,
+        credits.filter((c: Row) => c.user_id === userId), creditPayments, snapshotDate,
       );
 
       const { error } = await supabase.from("fnz_dashboard_snapshots").upsert({
