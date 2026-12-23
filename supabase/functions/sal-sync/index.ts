@@ -1,12 +1,12 @@
 // ============================================================
-// sal-sync v1.1.0 — sincronizzazione del Conto Personale (Spese Personali) e del conto di Ada
+// sal-sync v1.2.0 — sincronizzazione del Conto Personale (Spese Personali) e del conto di Ada
 //
 // ⚠️ Due conti, una regola sola: il corpo { conto: 'ada' } sceglie Spese Ada (tabelle ada_*,
 // uso 'spese_ada', SOLO LE USCITE, e solo la carta salvata in cm_settings.ada_carta se c'è;
 // nessun saldo). Senza 'conto' è il Conto Personale di sempre (CONTI.sal).
 //
 // Chi la chiama:
-//   • il job pg_cron 'sal-sync', il 28 di ogni mese (service role): tutti gli utenti che hanno
+//   • il job pg_cron 'sal-sync', il 5 e il 28 di ogni mese (service role): tutti gli utenti che hanno
 //     un conto spuntato 'spese_sal', e a lavoro finito una notifica su Telegram, telefono e
 //     browser;
 //   • il pulsante «🏦 Sincronizza dal conto» di spese-personali.html, col JWT dell'utente: il
@@ -24,13 +24,17 @@
 //      nella pagina non si dice «✓ Tieni» o «🗑 È un doppione».
 // ⚠️ Le categorie si assegnano con le regole della fonte 'bank' di sal_merchant_map: stessa
 // normalizzazione e stesso jolly «%» di normalizeMerchant / matcherRegola nella pagina.
+// 🤝 Solo Conto Personale: dopo l'importazione i bonifici che sono una rata di un credito personale
+// di Finanza si registrano in fnz_credit_payments (regola in _shared/crediti.ts). Si guarda tutto
+// l'archivio, non i soli nuovi: un provvisorio tenuto dopo entra al giro seguente.
 // ============================================================
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { createEnableBankingJWT, psuHeaders } from '../_shared/enable-banking.ts';
 import { leggiMovimenti, type Saldo } from '../_shared/eb-movimenti.ts';
+import { abbinaRate } from '../_shared/crediti.ts';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const DUP_MARGINE = 3;          // giorni: lo stesso default della pagina
 const SOVRAPPOSIZIONE = 7;      // si rilegge da 7 giorni prima dell'ultimo movimento in archivio
 const PRIMA_VOLTA = 90;         // senza movimenti in archivio: gli ultimi 90 giorni
@@ -240,6 +244,11 @@ Deno.serve(async (req) => {
         esito.dal = dateFrom;
         if (carta) { esito.carta = carta; esito.fuori_carta = fuoriCarta; }
         esito.troncato = letti.truncated;
+        if (C.uso === 'spese_sal') {
+          // Un guasto qui non deve far risultare fallita un'importazione riuscita.
+          try { esito.rate = await registraRate(sb, userId, leggiTutto); }
+          catch (e) { esito.rate_errore = (e as Error).message || String(e); console.warn('[sal-sync] rate dei crediti', esito.rate_errore); }
+        }
 
         await sb.from('cm_sync_log').insert({
           user_id: userId, bank_connection_id: conn.id, finished_at: new Date().toISOString(),
@@ -277,6 +286,28 @@ Deno.serve(async (req) => {
   }
 });
 
+/** Le rate dei crediti personali arrivate sul conto: torna quelle registrate in questo giro. */
+async function registraRate(sb: any, userId: string, leggiTutto: (q: () => any) => Promise<any[]>) {
+  const { data: crediti, error } = await sb.from('fnz_credits').select('*').eq('user_id', userId);
+  if (error) throw error;
+  if (!crediti?.length) return [];
+  const incassi = await leggiTutto(() => sb.from('fnz_credit_payments').select('*').eq('user_id', userId).order('id'));
+  const prima = crediti.map((c: any) => String(c.giorno_prima_rata)).sort()[0];
+  const da = new Date(Date.parse(prima + 'T00:00:00Z') - 40 * 86400000).toISOString().slice(0, 10);
+  const movimenti = await leggiTutto(() => sb.from('sal_transactions').select('id,date,amount,description,provvisorio')
+    .eq('user_id', userId).eq('provvisorio', false).gt('amount', 0).gte('date', da).order('id'));
+  const { nuovi, aggancia } = abbinaRate(crediti, incassi, movimenti);
+  for (const a of aggancia) {
+    const { error: ea } = await sb.from('fnz_credit_payments').update({ sal_transaction_id: a.sal_transaction_id }).eq('id', a.id);
+    if (ea) throw ea;
+  }
+  if (!nuovi.length) return [];
+  const { data: ins, error: ei } = await sb.from('fnz_credit_payments')
+    .upsert(nuovi, { onConflict: 'sal_transaction_id', ignoreDuplicates: true }).select('credit_id,data,importo');
+  if (ei) throw ei;
+  return (ins || []).map((p: any) => ({ credito: crediti.find((c: any) => c.id === p.credit_id)?.name, data: p.data, importo: Number(p.importo) }));
+}
+
 /** Una riga di coda per canale (Telegram, telefono, browser), come sc-promemoria: la regola
  *  'spese' nasce SPENTA e serve solo come rule_id. */
 async function notifica(sb: any, userId: string, e: any, C: Conto) {
@@ -287,6 +318,8 @@ async function notifica(sb: any, userId: string, e: any, C: Conto) {
         `${e.importati} movimenti importati`,
         e.senza_categoria ? `${e.senza_categoria} senza categoria` : null,
         e.provvisori ? `⚠️ ${e.provvisori} provvisori da verificare (possibili doppioni)` : null,
+        ...(e.rate || []).map((r: any) => `🤝 Rata incassata: ${r.credito}, ${r.importo.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}`),
+        e.rate_errore ? `⚠️ Rate dei crediti non registrate: ${e.rate_errore}` : null,
         e.saldo != null ? `Saldo: ${Number(e.saldo).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}` : null,
       ].filter(Boolean).join('\n');
 

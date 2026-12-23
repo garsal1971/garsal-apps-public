@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.50.1</title>
+  <title>GarsalFinanza v1.51.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -640,8 +640,8 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.50.1';
-const APP_BUILD   = '2026-12-22T15:33:03Z';
+const APP_VERSION = 'v1.51.0';
+const APP_BUILD   = '2026-12-23T10:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -654,7 +654,7 @@ const S = {
   portfolioId: null,
   dossierId: null,
   fundId: null,
-  portfolios: [], saldiCrypto: [], transactions: [], products: [], tagCats: [], dossiers: [], loans: [], loanRepayments: [], credits: [], creditsErrore: null,
+  portfolios: [], saldiCrypto: [], transactions: [], products: [], tagCats: [], dossiers: [], loans: [], loanRepayments: [], credits: [], creditPayments: [], creditsErrore: null,
   // Posizioni e liquidità dei portafogli, calcolate dal database (`fnz_posizioni` /
   // `fnz_liquidita`): vedi `loadPosizioni`. `posizioniOk` falso = non lette. Lo snapshot
   // non ne dipende più: lo scrive `save-snapshot`, che senza posizioni non scrive niente.
@@ -1382,13 +1382,22 @@ function computeLoanValue(loan, aData) {
 /* ── Business logic — crediti ─────────────────────────────────
    Soldi prestati da me, restituiti a rate mensili costanti (ammortamento alla francese). La rata
    si ricava da capitale, interesse annuo e numero di rate; al centesimo, con l'ultima rata che
-   chiude i resti. Una rata conta come incassata dal giorno della sua scadenza.
-   ⚠️ Gemella in `save-snapshot`: cambiandola qui, va cambiata anche lì. */
+   chiude i resti.
+   ⚠️ Una rata è incassata solo se i soldi sono arrivati (`fnz_credit_payments`): li registra
+   `sal-sync` leggendo il Conto Personale, o si scrivono a mano. Gli incassi coprono le rate in
+   ordine; su una rata coperta a metà vanno prima agli interessi.
+   ⚠️ Gemelle in `supabase/functions/_shared/crediti.ts`: cambiandole qui, vanno cambiate lì. */
 async function loadCrediti() {
   // Una lettura fallita non ferma Finanza, ma la pagina e la Dashboard lo dicono: senza
   // crediti il patrimonio a schermo è più basso del vero.
-  try { S.credits = await sbQ('fnz_credits', 'select=*&order=created_at.asc'); S.creditsErrore = null; }
-  catch (e) { S.credits = []; S.creditsErrore = e.message || String(e); console.warn('[crediti] non letti:', S.creditsErrore); }
+  try {
+    [S.credits, S.creditPayments] = await Promise.all([
+      sbQ('fnz_credits', 'select=*&order=created_at.asc'),
+      sbQTutto('fnz_credit_payments', 'select=*&order=data.asc,id.asc'),
+    ]);
+    S.creditsErrore = null;
+  }
+  catch (e) { S.credits = []; S.creditPayments = []; S.creditsErrore = e.message || String(e); console.warn('[crediti] non letti:', S.creditsErrore); }
 }
 function pianoCredito(c) {
   const cent = x => Math.round(x * 100) / 100;
@@ -1410,17 +1419,31 @@ function pianoCredito(c) {
 }
 function computeCreditValue(c, oggi = isoLocaleData()) {
   const own = (parseFloat(c.ownership_percentage) || 100) / 100;
+  const cent = x => Math.round(x * 100) / 100;
   const { rata, righe } = pianoCredito(c);
-  const pagate = righe.filter(r => r.data <= oggi);
-  const residuo = pagate.length ? pagate[pagate.length - 1].residuo : parseFloat(c.capitale);
-  const somma = (rr, k) => rr.reduce((s, r) => s + r[k], 0);
+  const incassi = S.creditPayments.filter(p => p.credit_id === c.id);
+  const incassato = cent(incassi.filter(p => !p.escluso && p.data <= oggi).reduce((s, p) => s + parseFloat(p.importo), 0));
+  let resta = incassato, residuo = parseFloat(c.capitale), ratePagate = 0, interessiIncassati = 0, acconto = 0;
+  for (const r of righe) {
+    if (resta >= r.rata) { resta = cent(resta - r.rata); residuo = r.residuo; interessiIncassati += r.interessi; ratePagate++; continue; }
+    acconto = resta;
+    interessiIncassati += Math.min(resta, r.interessi);
+    residuo = cent(residuo - Math.max(0, cent(resta - r.interessi)));
+    break;
+  }
+  // «In ritardo» dopo una settimana: fra festivi e giorno della lettura il bonifico può non vedersi subito.
+  const limite = new Date(Date.parse(oggi + 'T00:00:00Z') - 7 * 86400000).toISOString().slice(0, 10);
+  righe.forEach(r => { r.ritardo = r.n > ratePagate && r.data < limite; });
+  const inRitardo = righe.filter(r => r.ritardo).length;
   return {
-    value: residuo * own, residuo, rata, righe, ratePagate: pagate.length,
-    prossima: righe[pagate.length] || null,
-    incassato: somma(pagate, 'rata'), interessiIncassati: somma(pagate, 'interessi'),
-    interessiTotali: somma(righe, 'interessi'),
+    value: residuo * own, residuo, rata, righe, ratePagate, incassi, incassato, interessiIncassati, acconto, inRitardo,
+    prossima: righe[ratePagate] || null,
+    interessiTotali: righe.reduce((s, r) => s + r.interessi, 0),
   };
 }
+// Le parole del nome che il testo del bonifico deve contenere: gemella di paroleCredito in _shared/crediti.ts.
+const paroleCredito = nome => String(nome || '').toLowerCase().match(/\p{L}{3,}/gu) || [];
+const avvisoRitardo = st => st.inRitardo ? `<span class="neg">⚠️ ${st.inRitardo === 1 ? '1 rata scaduta' : st.inRitardo + ' rate scadute'} e non incassat${st.inRitardo === 1 ? 'a' : 'e'}</span>` : '';
 const totaleCrediti = () => S.credits.reduce((s, c) => s + (computeCreditValue(c).value || 0), 0);
 /* ── Price fetching ─────────────────────────────────────────── */
 /* ⚠️ S.priceHistory è una richiesta sola, quindi al più le 1000 righe più recenti (circa un
@@ -4644,6 +4667,7 @@ function renderCrediti() {
           </div>
           <div class="settings-row text-sm mt-12">Rata: ${fmtEURc(st.rata)} · Rate incassate: ${st.ratePagate}/${c.totale_rate}</div>
           <div class="text-sm text-muted mt-8">${st.prossima ? `Prossima rata: <strong>${fmtDate(st.prossima.data)}</strong>` : '✅ Restituito per intero'}</div>
+          ${st.inRitardo ? `<div class="text-sm mt-4">${avvisoRitardo(st)}</div>` : ''}
           ${c.notes ? `<div class="settings-row text-muted text-sm mt-4">${esc(c.notes)}</div>` : ''}
           <button class="btn btn-outline btn-sm mt-12" data-action="view-credit" data-id="${c.id}">Apri →</button>
         </div>`;
@@ -4656,6 +4680,7 @@ function renderCreditDetail() {
   const c = S.credits.find(x => x.id === S.creditId);
   if (!c) { navigate('credits'); return; }
   const st = computeCreditValue(c);
+  const parole = paroleCredito(c.name), oggi = isoLocaleData();
   setHtml('view-credit-detail', `
     <div class="view-header">
       <div class="hstack gap-8">
@@ -4678,14 +4703,38 @@ function renderCreditDetail() {
       <div class="settings-row text-sm">Capitale prestato: <strong>${fmtEURc(c.capitale)}</strong> · Interesse annuo: <strong>${numIt(c.interesse)}%</strong> · Rata: <strong>${fmtEURc(st.rata)}</strong> · Prima rata: <strong>${fmtDate(c.giorno_prima_rata)}</strong></div>
       ${c.notes ? `<div class="settings-row text-muted text-sm mt-4">${esc(c.notes)}</div>` : ''}
     </div>
+    <div class="card mb-16">
+      <div class="card-header-row">
+        <div class="card-title">Incassi</div>
+        <button class="btn btn-outline btn-sm" data-action="new-credit-payment" data-id="${c.id}">+ Incasso a mano</button>
+      </div>
+      <p class="text-muted text-sm">${parole.length
+        ? `Quando si legge il Conto Personale (col pulsante, o da solo il 5 e il 28 del mese) si registra il bonifico di <strong>${fmtEURc((st.prossima || {}).rata || st.rata)}</strong> esatti che nel testo ha «${esc(parole.join('» o «'))}», cioè il nome di questo credito. Gli altri importi si aggiungono a mano.`
+        : '⚠️ Il nome del credito non contiene nessuna parola da cercare nel bonifico: gli incassi si aggiungono solo a mano.'}</p>
+      ${st.inRitardo ? `<p class="text-sm">${avvisoRitardo(st)}</p>` : ''}
+      ${!st.incassi.length ? '<p class="text-sm text-muted">Nessun incasso ancora.</p>' : `
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th></th><th>Data</th><th class="text-right">Importo</th><th>Da dove</th></tr></thead>
+        <tbody>${st.incassi.slice().reverse().map(p => `
+          <tr class="${p.escluso ? 'text-muted' : ''}">
+            <td>${p.escluso
+              ? `<button class="btn-icon" data-action="credit-payment-ripristina" data-id="${p.id}" title="Rimetti nel conto">↩</button>`
+              : `<button class="btn-icon btn-icon-danger" data-action="del-credit-payment" data-id="${p.id}" title="Togli">🗑</button>`}</td>
+            <td class="mono text-sm">${fmtDate(p.data)}</td>
+            <td class="text-right mono">${p.escluso ? `<s>${fmtEURc(p.importo)}</s>` : fmtEURc(p.importo)}</td>
+            <td class="text-sm">${p.sal_transaction_id ? '🏦 Conto Personale' : '✍️ A mano'}${p.escluso ? ' · escluso' : ''}${p.note ? ` · ${esc(p.note)}` : ''}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>`}
+    </div>
     <div class="card">
       <div class="card-title">Piano di rientro</div>
-      <p class="text-muted text-sm">Importi interi, non in quota. Una rata risulta incassata dal giorno della scadenza.</p>
+      <p class="text-muted text-sm">Importi interi, non in quota. Gli incassi coprono le rate in ordine.${st.acconto ? ` Acconto sulla rata ${st.ratePagate + 1}: ${fmtEURc(st.acconto)}.` : ''}</p>
       <div class="table-wrap"><table class="table">
         <thead><tr><th>N.</th><th>Scadenza</th><th class="text-right">Rata</th><th class="text-right">Interessi</th><th class="text-right">Capitale</th><th class="text-right">Residuo</th></tr></thead>
         <tbody>${st.righe.map(r => `
           <tr class="${r.n <= st.ratePagate ? 'text-muted' : ''}">
-            <td class="mono text-sm">${r.n <= st.ratePagate ? '✓ ' : ''}${r.n}</td>
+            <td class="mono text-sm">${r.n <= st.ratePagate ? '✓ ' : r.ritardo ? '⚠️ ' : ''}${r.n}</td>
             <td class="mono text-sm">${fmtDate(r.data)}</td>
             <td class="text-right mono">${fmtEURc(r.rata)}</td>
             <td class="text-right mono">${fmtEURc(r.interessi)}</td>
@@ -9666,6 +9715,36 @@ function openCreditModal(creditId = null) {
   form.addEventListener('input', anteprima);
   anteprima();
 }
+function openCreditPaymentModal(creditId) {
+  const c = S.credits.find(x => x.id === creditId);
+  if (!c) return;
+  const st = computeCreditValue(c), oggi = isoLocaleData();
+  openModal(`Nuovo incasso — ${esc(c.name)}`, `
+    <form id="modal-form">
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label">Data *</label>
+          <input name="data" type="date" class="form-input" required max="${oggi}" value="${oggi}" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Importo (€) *</label>
+          <input name="importo" type="number" step="0.01" min="0.01" class="form-input mono" required value="${((st.prossima || {}).rata || st.rata).toFixed(2)}" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nota</label>
+        <textarea name="note" class="form-input" rows="2" placeholder="Opzionale"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-action="close-modal">Annulla</button>
+        <button type="submit" class="btn btn-primary">Registra</button>
+      </div>
+    </form>
+  `, async data => {
+    await sbIns('fnz_credit_payments', { user_id: S.session.user.id, credit_id: c.id, data: data.data, importo: parseFloat(data.importo), note: data.note || '' });
+    await reload(); closeModal();
+  });
+}
 function openNewLoanRepaymentModal(loanId, repaymentId = null) {
   const r = repaymentId ? S.loanRepayments.find(x => x.id === repaymentId) : null;
   const targetLoanId = r ? r.loan_id : loanId;
@@ -10369,6 +10448,24 @@ document.addEventListener('click', async e => {
     case 'edit-credit':     openCreditModal(t.dataset.id); break;
     case 'del-credit':
       if (confirm('Eliminare questo credito?')) { await sbDel('fnz_credits', `id=eq.${t.dataset.id}`); await reload(); }
+      break;
+    case 'new-credit-payment': openCreditPaymentModal(t.dataset.id); break;
+    case 'del-credit-payment': {
+      const p = S.creditPayments.find(x => x.id === t.dataset.id);
+      if (!p) break;
+      // ⚠️ Un incasso letto dal conto si esclude e non si cancella: la lettura dopo lo rimetterebbe.
+      if (p.sal_transaction_id) {
+        if (!confirm('Togliere questo incasso dal credito? Il movimento resta in Spese Personali e l\'incasso non verrà riproposto.')) break;
+        await sbUpd('fnz_credit_payments', `id=eq.${p.id}`, { escluso: true });
+      } else {
+        if (!confirm('Eliminare questo incasso scritto a mano?')) break;
+        await sbDel('fnz_credit_payments', `id=eq.${p.id}`);
+      }
+      await reload();
+      break;
+    }
+    case 'credit-payment-ripristina':
+      await sbUpd('fnz_credit_payments', `id=eq.${t.dataset.id}`, { escluso: false }); await reload();
       break;
     case 'view-credit':     navigate('credit-detail', t.dataset.id); break;
     case 'new-loan':        openNewLoanModal(); break;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Spese Personali v1.3.2</title>
+  <title>Spese Personali v1.3.3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -225,8 +225,8 @@
 
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-var APP_VERSION = 'v1.3.2';
-var BUILD_TIME  = '2026-12-21T23:32:00Z';
+var APP_VERSION = 'v1.3.3';
+var BUILD_TIME  = '2026-12-23T10:00:00Z';
 console.log('%c SPESE PERSONALI ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
     'background:#4f46e5;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
     'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -1970,13 +1970,13 @@ async function openImport() {
         <div class="modal-footer"><button class="btn btn-outline" data-action="close-modal">Chiudi</button></div>`;
       return;
     }
-    // ⚠️ La sincronizzazione la fa la Edge Function sal-sync, la stessa del job del 28 del mese:
+    // ⚠️ La sincronizzazione la fa la Edge Function sal-sync, la stessa del job del 5 e del 28 del mese:
     // una sola regola per doppioni, provvisori e categorie. Qui si sceglie solo, volendo, da quando.
     $('modal-body').innerHTML = `
       <p class="import-note">Legge i movimenti del conto <strong>${esc(conns[0].display_name || conns[0].iban || conns[0].aspsp_name)}</strong>
       e li importa subito, entrate comprese: i già presenti si saltano, quelli che somigliano a un movimento
       in archivio entrano <strong>provvisori</strong> (fuori dai totali finché non decidi), le categorie le
-      assegnano i negozi imparati. Aggiorna anche il saldo. Lo stesso giro parte da solo il 28 di ogni mese.</p>
+      assegnano i negozi imparati. Aggiorna anche il saldo. Lo stesso giro parte da solo il 5 e il 28 di ogni mese.</p>
       <div class="form-group mt-12">
         <label class="form-label">Dal giorno (facoltativo)</label>
         <input type="date" id="imp-from" class="form-input" value="" />
@@ -2007,6 +2007,8 @@ async function syncConto() {
         <li>${e.saltati || 0} già presenti, saltati</li>
         ${e.senza_categoria ? `<li>${e.senza_categoria} senza categoria</li>` : ''}
         ${e.provvisori ? `<li>⚠️ <strong>${e.provvisori} provvisori</strong> da verificare in Movimenti</li>` : ''}
+        ${(e.rate || []).map(r => `<li>🤝 Rata incassata: <strong>${esc(r.credito)}</strong>, ${fmtEUR(r.importo)} del ${fmtDate(r.data)}</li>`).join('')}
+        ${e.rate_errore ? `<li>⚠️ Rate dei crediti non registrate: ${esc(e.rate_errore)}</li>` : ''}
         ${e.saldo != null ? `<li>Saldo del conto: <strong>${fmtEUR(e.saldo)}</strong></li>` : ''}
         ${e.troncato ? '<li>⚠️ Elenco troncato dalla banca: rilancia scegliendo una data più recente.</li>' : ''}
       </ul>
