@@ -2414,16 +2414,26 @@ compiti di una lezione si fanno **il pomeriggio prima**, domenica per il lunedì
 ### 🔌 MCP di AppSphere — la pagina di consenso (`oauth-consenso.html`)
 v1.0.0, 22 dicembre 2026. È la pagina a cui l'**OAuth Server di Supabase** manda chi collega Claude:
 login Google, chi chiede, **Autorizza / Nega**.
-- **Edge Function `appsphere-mcp`** (v1.0.0): il server MCP, JSON-RPC senza stato e senza SDK, indirizzo
+- **Edge Function `appsphere-mcp`** (v1.1.0): il server MCP, JSON-RPC senza stato e senza SDK, indirizzo
   `…/functions/v1/appsphere-mcp`. `verify_jwt = false` perché la prima chiamata arriva senza token e
   deve ricevere il 401 che dice dove fare il login; il token si controlla a ogni richiesta
-  (`/auth/v1/user` + `is_garsal()`) e si legge **con lui**, mai con la service key. Un comando solo,
-  `tasks_elenco`, in sola lettura e senza i riservati (`tasks.ts`, ⚠️ gemella di `recapTasks()` in
-  `index.html`). Previsti: cerca, aggiungi coi promemoria, completa, salta. ⚠️ Mai comandi generici
-  (SQL, tabella a scelta).
+  (`/auth/v1/user` + `is_garsal()`) e si legge e scrive **con lui**, mai con la service key.
+  Previsti: cerca, completa, salta. ⚠️ Mai comandi generici (SQL, tabella a scelta).
+  - `tasks_elenco`: sola lettura, senza i riservati (`tasks.ts`, ⚠️ gemella di `recapTasks()` in
+    `index.html`).
+  - `task_aggiungi` (v1.1.0, `aggiungi.ts`): crea un task **singolo** coi promemoria. ⚠️ Gemella del
+    ramo «singolo» di `saveTask()` e di `syncNotificationRules()` in `tasks.html` (campi, punti di
+    partenza del form, una regola per canale, poi `fill-notification-queue`): cambiale insieme. Senza
+    promemoria chiesti non ne mette nessuno. Categoria, priorità o anticipo sconosciuti sono un errore
+    che elenca quelli buoni; stesso titolo e stesso momento = non crea il doppione. I 🧩 template di
+    categoria non si applicano.
 - In Supabase: Authentication → OAuth Server acceso, *Authorization Path* `/oauth-consenso.html` (si
   somma al Site URL), registrazione dinamica **spenta**, client registrato a mano; e
   `https://garsal.men/oauth-consenso.html` fra i Redirect URLs.
+  ⚠️ **Il client «Claude» vuole `token_endpoint_auth_method = 'client_secret_post'`**: la dashboard lo
+  crea con `client_secret_basic` e il collegamento fallisce **dopo** l'Autorizza, senza dire perché (lo
+  dicono gli `auth_logs`, `/oauth/token` 400). Corretto a mano in `auth.oauth_clients`; registrandolo
+  di nuovo va rifatto.
 - ⚠️ **Il token OAuth vale come il login di Salvatore** su tutte le tabelle: a restringerlo saranno i
   soli comandi della funzione. Per questo la pagina torna solo verso `HOST_AMMESSI` (claude.ai,
   claude.com), chiede `is_garsal()` al database, tiene il token solo in memoria, non carica niente
