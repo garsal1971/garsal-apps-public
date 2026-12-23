@@ -25,6 +25,12 @@ export function piuGiorni(giorno: string, n: number): string {
   return d.toISOString().slice(0, 10)
 }
 
+// Il giorno e l'ora in cui cade un task, tagliati dalla data com'è scritta.
+export function giornoDi(t: Task): { giorno: string; ora: string } {
+  const quando = String((t.type === 'single' ? t.start_date : (t.next_occurrence_date || t.start_date)) || '')
+  return { giorno: quando.slice(0, 10), ora: quando.slice(11, 16) }
+}
+
 export function elenco(
   tasks: Task[], oggi: string, giorni: number,
   categorie: Map<string, string>, priorita: Map<string, string>,
@@ -43,11 +49,9 @@ export function elenco(
 
     if (t.type === 'free_repeat') { liberi.push(v); continue }
 
-    const quando = String((t.type === 'single' ? t.start_date : (t.next_occurrence_date || t.start_date)) || '')
-    const giorno = quando.slice(0, 10)
+    const { giorno, ora } = giornoDi(t)
     if (!giorno || giorno > fine) continue
     v.data = giorno
-    const ora = quando.slice(11, 16)
     if (ora && ora !== '00:00') v.ora = ora
 
     if (giorno > oggi) prossimi.push(v)

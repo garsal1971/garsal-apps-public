@@ -1,5 +1,6 @@
-// appsphere-mcp v1.1.0 — il server MCP di AppSphere: i comandi con cui Claude usa le app.
-// `tasks_elenco` legge, `task_aggiungi` crea un task singolo coi suoi promemoria.
+// appsphere-mcp v1.2.0 — il server MCP di AppSphere: i comandi con cui Claude usa le app.
+// `tasks_elenco` legge, `task_aggiungi` crea un task singolo coi suoi promemoria,
+// `task_azione` completa, salta, fallisce, sposta o nasconde un task che c'è già.
 //
 // Il login è l'OAuth Server di Supabase (consenso in oauth-consenso.html). Il trasporto è
 // «Streamable HTTP» senza stato: un POST JSON-RPC, una risposta JSON.
@@ -12,9 +13,10 @@
 // ⚠️ I riservati non si leggono: il filtro sta nella query.
 
 import { controlla, ErroreParametri, giaPassati, type Preset, righeRegole, rigaTask, SCHEMA, trova, trovaPreset, type Voce } from './aggiungi.ts'
-import { COLONNE, elenco, oggiRoma, type Task } from './tasks.ts'
+import { ammessa, conScadenza, controllaAzione, nascostoFino, nuovoMomento, SCHEMA_AZIONE } from './azioni.ts'
+import { COLONNE, elenco, giornoDi, oggiRoma, type Task } from './tasks.ts'
 
-const VERSIONE = '1.1.0'
+const VERSIONE = '1.2.0'
 const SB_URL = Deno.env.get('SUPABASE_URL')!
 const SB_ANON = Deno.env.get('SUPABASE_ANON_KEY')!
 const RISORSA = `${SB_URL}/functions/v1/appsphere-mcp`
@@ -80,11 +82,12 @@ async function leggi<T>(token: string, percorso: string): Promise<T[]> {
   return await r.json()
 }
 
-async function scrivi<T>(token: string, tabella: string, corpo: unknown): Promise<T[]> {
+async function scrivi<T>(token: string, tabella: string, corpo: unknown, method = 'POST'): Promise<T[]> {
   const r = await sb(token, '/rest/v1/' + tabella, {
-    method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(corpo),
+    method, headers: { Prefer: 'return=representation' }, body: JSON.stringify(corpo),
   })
   if (!r.ok) {
+    tabella = tabella.split('?')[0]
     console.error('[appsphere-mcp] scrittura', tabella, r.status, await r.text())
     throw new Error(`Scrittura su ${tabella} non riuscita (HTTP ${r.status}).`)
   }
@@ -99,6 +102,10 @@ function riempiCoda(token: string) {
     .catch(e => console.error('[appsphere-mcp] coda promemoria:', (e as Error).message))
   // deno-lint-ignore no-explicit-any
   ;(globalThis as any).EdgeRuntime?.waitUntil(giro)
+}
+
+function adessoRoma(): string {
+  return new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).slice(0, 16)
 }
 
 type Args = Record<string, unknown>
@@ -147,8 +154,7 @@ const COMANDI: Record<string, Comando> = {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async esegui({ token, utente }, args) {
-      const adesso = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).slice(0, 16)
-      const r = controlla(args, adesso)
+      const r = controlla(args, adessoRoma())
       const [tutteCat, tuttePri, tuttiPreset, stessoTitolo] = await Promise.all([
         leggi<Voce>(token, 'cm_categories?select=id,name&order=name'),
         leggi<Voce>(token, 'cm_priorities?select=id,name&order=value.desc'),
@@ -184,6 +190,76 @@ const COMANDI: Record<string, Comando> = {
           esito.avviso = `Il task c'è, i promemoria no: ${(e as Error).message} Vanno messi da AppSphere.`
         }
       }
+      return esito
+    },
+  },
+
+  task_azione: {
+    definizione: {
+      name: 'task_azione',
+      title: 'Agisci su un task',
+      description: 'Completa, salta, fallisce, sposta, nasconde o rimostra un task di Salvatore. Usalo solo quando è lui '
+        + 'a chiederlo in chat. Prima leggi tasks_elenco per avere id e data; se più task corrispondono, chiedi quale. '
+        + 'Completa, salta e fallisci danno o tolgono punti e da qui non si annullano.',
+      inputSchema: SCHEMA_AZIONE,
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    },
+    async esegui({ token }, args) {
+      const r = controllaAzione(args)
+      const adesso = adessoRoma(), oggi = adesso.slice(0, 10)
+      // ⚠️ Le RPC non guardano di chi è il task né se è riservato: lo si decide qui.
+      const riga = `ts_tasks?id=eq.${r.id}&or=(riservato.eq.false,riservato.is.null)`
+      const rilettura = `${riga}&select=${COLONNE},status`
+      const [task] = await leggi<Task & { status: string }>(token, `${rilettura}&status=in.(started,completed,failed,skipped)`)
+      if (!task) throw new ErroreParametri('Quel task non è fra quelli aperti: forse è già chiuso. Rileggi tasks_elenco.')
+      ammessa(r, task, adesso)
+
+      const esito: Record<string, unknown> = { ok: true, azione: r.azione, titolo: task.title }
+      if (r.azione === 'nascondi' || r.azione === 'mostra') {
+        const fino = r.azione === 'nascondi' ? nascostoFino(oggi, r.giorni) : null
+        if (!(await scrivi(token, riga, { nascosto_fino: fino }, 'PATCH')).length) throw new Error('Il task non è stato aggiornato.')
+        if (fino) esito.nascosto_fino_al = fino
+        return esito
+      }
+
+      if (r.azione === 'sposta') {
+        const { giorno, ora } = nuovoMomento(r, task)
+        const quando = `${giorno}T${ora}:00`
+        const [nuovo] = await scrivi<Task>(token, riga, { start_date: quando, next_occurrence_date: quando, status: 'started' }, 'PATCH')
+        if (!nuovo) throw new Error('Il task non è stato aggiornato.')
+        Object.assign(esito, { data: giorno, ora: ora === '00:00' ? 'tutto il giorno' : ora })
+        try {
+          const regole = await leggi<{ id: string; reminder_presets: unknown }>(token,
+            `cm_notification_rules?select=id,reminder_presets&app=eq.tasks&entity_id=eq.${r.id}`)
+          await Promise.all(regole.map(x => scrivi(token, `cm_notification_rules?id=eq.${x.id}`,
+            { reminder_presets: conScadenza(x.reminder_presets, nuovo.start_date!) }, 'PATCH')))
+          if (regole.length) riempiCoda(token)
+          esito.promemoria_spostati = regole.length
+        } catch (e) {
+          esito.avviso = `Il task è spostato, i promemoria no: ${(e as Error).message} Vanno controllati da AppSphere.`
+        }
+        return esito
+      }
+
+      // Una libera ripetizione non ha una data che faccia da guardia: la fa l'ultimo minuto di storico.
+      if (task.type === 'free_repeat') {
+        const poco = encodeURIComponent(new Date(Date.now() - 60000).toISOString())
+        if ((await leggi(token, `ts_history?select=id&task_id=eq.${r.id}&action=eq.completed&timestamp=gte.${poco}&limit=1`)).length)
+          throw new ErroreParametri(`«${task.title}» è stato completato meno di un minuto fa: non l'ho rifatto.`)
+      }
+      const rpc = {
+        completa: ['task_complete', { p_task_id: r.id, p_today: oggi }],
+        salta: ['task_skip', { p_task_id: r.id }],
+        fallisci: ['task_fail', { p_task_id: r.id }],
+      }[r.azione] as [string, unknown]
+      const x = await scrivi(token, `rpc/${rpc[0]}`, rpc[1]) as unknown as { ok?: boolean; error?: string; action?: string; points?: number }
+      if (!x?.ok) throw new Error(`Non riuscito: ${x?.error ?? 'risposta inattesa'}.`)
+      riempiCoda(token)
+      Object.assign(esito, { esito: x.action, punti: x.points })
+      // L'azione è fatta: se la rilettura non riesce non è un errore, o verrebbe ripetuta.
+      const [dopo] = await leggi<Task & { status: string }>(token, rilettura).catch(() => [])
+      if (dopo?.status === 'terminated') esito.prossima = 'nessuna: il task è chiuso'
+      else if (dopo && dopo.type !== 'free_repeat') esito.prossima = giornoDi(dopo)
       return esito
     },
   },
