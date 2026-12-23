@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Situazione Rosa v1.2.11</title>
+  <title>Situazione Rosa v1.3.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -85,6 +85,12 @@
     .btn-outline { background: transparent; border: 1px solid var(--c-border); color: var(--c-text); }
     .btn-outline:hover { background: var(--c-bg); }
 
+    /* Prestiti: il piano resta una tabella anche sul telefono (fino a 600 righe), e scorre di lato */
+    .tab-scorre { overflow-x: auto; }
+    .tab-scorre .table th, .tab-scorre .table td { white-space: nowrap; }
+    .tab-scorre .table th.text-right { text-align: right; }
+    .piano-testa { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+
     .year-select { padding: 7px 12px; border: 1.5px solid var(--c-border); border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: .88rem; outline: none; background: var(--c-surface); cursor: pointer; }
 
     @media (max-width: 640px) {
@@ -149,7 +155,8 @@
   </div>
 
   <div id="screen-app" class="hidden">
-    <main class="app-main">
+    <main class="app-main hidden" id="vista-prestito"></main>
+    <main class="app-main" id="vista-principale">
       
       <!-- ── KPI Dashboard ── -->
       <div class="kpi-grid" id="kpi-rosa-main">
@@ -161,6 +168,12 @@
       <h2 class="section-title">🏠 Il tuo Mutuo</h2>
       <div id="loans-container" class="grid-loans">
         <div class="text-muted" style="grid-column: 1/-1; text-align:center; padding:20px;">Caricamento mutuo...</div>
+      </div>
+
+      <!-- ── Prestiti ── -->
+      <h2 class="section-title">🤝 I tuoi prestiti</h2>
+      <div id="crediti-container" class="grid-loans">
+        <div class="text-muted" style="grid-column: 1/-1; text-align:center; padding:20px;">Caricamento prestiti...</div>
       </div>
 
       <!-- ── Asset ── -->
@@ -215,8 +228,8 @@
   <script>
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-    const APP_VERSION = 'v1.2.11';
-    const BUILD_TIME  = '2026-12-21T23:32:00Z';
+    const APP_VERSION = 'v1.3.0';
+    const BUILD_TIME  = '2026-12-23T14:49:55Z';
     console.log('%c SITUAZIONE ROSA ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
         'background:#db2777;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
         'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -249,6 +262,9 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
       session: null,
       loans: [],
       otherAssets: [],
+      crediti: null,        // null = non letti (creditiErrore dice perché)
+      creditiErrore: null,
+      creditoId: null,      // il prestito aperto
       transactions: [],
       categories: [],
       catMap: {},
@@ -331,6 +347,7 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
       localStorage.removeItem('garsal_session');
       localStorage.removeItem('sb_token');
       S.session = null;
+      S.creditoId = null;
       nativeCredsClear();
       document.getElementById('screen-login').classList.remove('hidden');
       document.getElementById('screen-app').classList.add('hidden');
@@ -574,13 +591,15 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
     /* ── Data ── */
     async function loadData() {
       try {
-        const [loans, loanRepayments, tx, cats, saldi, assets] = await Promise.all([
+        const [loans, loanRepayments, tx, cats, saldi, assets, crediti] = await Promise.all([
           sb('fnz_loans?order=created_at.asc'),
           sb('fnz_loan_repayments?order=date.asc,created_at.asc'),
           sb('cntrs_transactions?provvisorio=eq.false&order=data.desc'),
           sb('cntrs_categories?order=name'),
           sb('cntrs_saldi?order=created_at.desc&limit=1'),
           sb('fnz_other_assets?order=valuation_date.desc'),
+          // Un errore qui non deve fermare il resto della pagina: lo dice la sua sezione.
+          sb('rpc/fnz_crediti_rosa', 'POST', {}).then(x => ({ ok: x }), e => ({ errore: e.message || String(e) })),
         ]);
 
         S.loans = loans;
@@ -588,6 +607,8 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
         S.transactions = tx;
         S.categories = cats;
         S.otherAssets = assets;
+        S.crediti = crediti.ok || null;
+        S.creditiErrore = crediti.errore || null;
         S.latestSaldo = saldi && saldi.length ? saldi[0] : null;
         S.catMap = Object.fromEntries(cats.map(c => [c.id, c.name]));
         
@@ -659,6 +680,7 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
 
     function render() {
       renderLoans();
+      renderCrediti();
       renderAssets();
       renderCasaRosa();
     }
@@ -694,6 +716,146 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
         `;
       }).join('');
     }
+
+    /* ── 🤝 Prestiti ricevuti da Salvatore ──
+       Sono i «Crediti personali» di Finanza visti dall'altra parte, in sola lettura: li dà la RPC
+       fnz_crediti_rosa (niente note né incassi esclusi).
+       ⚠️ pianoCredito e computeCreditValue sono le gemelle di quelle di finanza.html e di
+       supabase/functions/_shared/crediti.ts: cambiandone una, vanno cambiate tutte. */
+    const esc = s => (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const numIt = v => (parseFloat(v) || 0).toLocaleString('it-IT', { maximumFractionDigits: 6 });
+    function pianoCredito(c) {
+      const cent = x => Math.round(x * 100) / 100;
+      const n = parseInt(c.totale_rate), i = (parseFloat(c.interesse) || 0) / 100 / 12;
+      let residuo = parseFloat(c.capitale);
+      const rata = cent(i > 0 ? residuo * i / (1 - Math.pow(1 + i, -n)) : residuo / n);
+      const [y, m, d] = String(c.giorno_prima_rata).split('-').map(Number);
+      const righe = [];
+      for (let k = 0; k < n; k++) {
+        const ultimo = new Date(Date.UTC(y, m + k, 0)).getUTCDate();
+        const data = new Date(Date.UTC(y, m - 1 + k, Math.min(d, ultimo))).toISOString().slice(0, 10);
+        const interessi = cent(residuo * i);
+        const capitale = k === n - 1 ? residuo : Math.min(residuo, cent(rata - interessi));
+        residuo = cent(residuo - capitale);
+        righe.push({ n: k + 1, data, rata: cent(capitale + interessi), interessi, capitale, residuo });
+      }
+      return { rata, righe };
+    }
+    function computeCreditValue(c, oggi = isoLocaleData()) {
+      const cent = x => Math.round(x * 100) / 100;
+      const { rata, righe } = pianoCredito(c);
+      const pagato = cent(c.pagamenti.filter(p => p.data <= oggi).reduce((s, p) => s + parseFloat(p.importo), 0));
+      let resta = pagato, residuo = parseFloat(c.capitale), ratePagate = 0, interessiPagati = 0, acconto = 0;
+      for (const r of righe) {
+        if (resta >= r.rata) { resta = cent(resta - r.rata); residuo = r.residuo; interessiPagati += r.interessi; ratePagate++; continue; }
+        acconto = resta;
+        interessiPagati += Math.min(resta, r.interessi);
+        residuo = cent(residuo - Math.max(0, cent(resta - r.interessi)));
+        break;
+      }
+      const limite = new Date(Date.parse(oggi + 'T00:00:00Z') - 7 * 86400000).toISOString().slice(0, 10);
+      righe.forEach(r => { r.ritardo = r.n > ratePagate && r.data < limite; });
+      return {
+        residuo, rata, righe, ratePagate, pagato, interessiPagati, acconto,
+        inRitardo: righe.filter(r => r.ritardo).length,
+        prossima: righe[ratePagate] || null,
+        interessiTotali: righe.reduce((s, r) => s + r.interessi, 0),
+      };
+    }
+    const avvisoRitardo = st => st.inRitardo ? `<div class="text-sm mt-12" style="color:var(--c-danger)">⚠️ ${st.inRitardo === 1 ? '1 rata scaduta non risulta ancora pagata' : st.inRitardo + ' rate scadute non risultano ancora pagate'}</div>` : '';
+
+    function renderCrediti() {
+      const box = document.getElementById('crediti-container');
+      const riga = t => `<div class="text-muted" style="grid-column: 1/-1; text-align:center; padding:20px;">${t}</div>`;
+      box.innerHTML = !S.crediti ? riga('⚠️ Prestiti non letti: ' + esc(S.creditiErrore))
+        : !S.crediti.length ? riga('Nessun prestito.')
+        : S.crediti.map(c => {
+          const st = computeCreditValue(c);
+          return `
+          <div class="loan-card" style="border-top-color: var(--c-warning)">
+            <div class="loan-name">${esc(c.name)}</div>
+            <div class="loan-type">Prestito · interesse annuo ${numIt(c.interesse)}%</div>
+            <div class="loan-stat">
+              <span class="loan-label">Da restituire</span>
+              <span class="loan-value">${fmtEUR(st.residuo)}</span>
+            </div>
+            <div class="loan-footer">
+              Rata: ${fmtEURc(st.rata)} · Rate pagate: ${st.ratePagate}/${c.totale_rate}
+              <br>${st.prossima ? `Prossima rata: <strong>${fmtDate(st.prossima.data)}</strong>` : '✅ Restituito per intero'}
+            </div>
+            ${avvisoRitardo(st)}
+            <button class="btn btn-outline mt-12" data-prestito="${esc(c.id)}">Apri →</button>
+          </div>`;
+        }).join('');
+      renderPrestito();
+    }
+
+    // Il dettaglio prende il posto della pagina; senza prestito aperto si torna all'elenco.
+    function renderPrestito() {
+      const c = (S.crediti || []).find(x => x.id === S.creditoId);
+      const vista = document.getElementById('vista-prestito');
+      vista.classList.toggle('hidden', !c);
+      document.getElementById('vista-principale').classList.toggle('hidden', !!c);
+      if (!c) { vista.innerHTML = ''; return; }
+      const st = computeCreditValue(c);
+      const kpi = (l, v) => `<div class="kpi-card"><div class="kpi-label">${l}</div><div class="kpi-value mono">${v}</div></div>`;
+      vista.innerHTML = `
+        <div class="piano-testa">
+          <button class="btn btn-outline" data-indietro>← Indietro</button>
+          <h2 class="section-title" style="margin-bottom:0">🤝 ${esc(c.name)}</h2>
+        </div>
+        <div class="kpi-grid">
+          ${kpi('Da restituire', fmtEUR(st.residuo))}
+          ${kpi('Rate pagate', `${st.ratePagate}/${c.totale_rate}`)}
+          ${kpi('Pagato finora', fmtEURc(st.pagato))}
+          ${kpi('Interessi pagati', `${fmtEURc(st.interessiPagati)} / ${fmtEURc(st.interessiTotali)}`)}
+        </div>
+        <div class="card">
+          <div class="card-title">Dettagli</div>
+          <div class="text-sm" style="line-height:1.8">Capitale ricevuto: <strong>${fmtEURc(c.capitale)}</strong> · Interesse annuo: <strong>${numIt(c.interesse)}%</strong> · Rata: <strong>${fmtEURc(st.rata)}</strong> · Prima rata: <strong>${fmtDate(c.giorno_prima_rata)}</strong>${st.prossima ? ` · Prossima rata: <strong>${fmtDate(st.prossima.data)}</strong>` : ' · ✅ Restituito per intero'}</div>
+          ${avvisoRitardo(st)}
+        </div>
+        <div class="card">
+          <div class="card-title">Pagamenti</div>
+          ${!c.pagamenti.length ? '<p class="text-sm text-muted">Nessun pagamento registrato ancora.</p>' : `
+          <div class="tab-scorre"><table class="table">
+            <thead><tr><th>Data</th><th class="text-right">Importo</th><th>Come</th></tr></thead>
+            <tbody>${c.pagamenti.slice().reverse().map(p => `
+              <tr><td class="mono text-sm">${fmtDate(p.data)}</td><td class="text-right mono">${fmtEURc(p.importo)}</td><td class="text-sm">${p.da_conto ? '🏦 Bonifico' : '✍️ Registrato a mano'}</td></tr>`).join('')}
+            </tbody></table></div>`}
+        </div>
+        <div class="card">
+          <div class="card-title">Piano di rientro</div>
+          <p class="text-muted text-sm mb-20">I pagamenti coprono le rate in ordine.${st.acconto ? ` Acconto sulla rata ${st.ratePagate + 1}: ${fmtEURc(st.acconto)}.` : ''}</p>
+          <div class="tab-scorre"><table class="table">
+            <thead><tr><th>N.</th><th>Scadenza</th><th class="text-right">Rata</th><th class="text-right">Interessi</th><th class="text-right">Capitale</th><th class="text-right">Residuo</th></tr></thead>
+            <tbody>${st.righe.map(r => `
+              <tr class="${r.n <= st.ratePagate ? 'text-muted' : ''}">
+                <td class="mono text-sm">${r.n <= st.ratePagate ? '✓ ' : r.ritardo ? '⚠️ ' : ''}${r.n}</td>
+                <td class="mono text-sm">${fmtDate(r.data)}</td>
+                <td class="text-right mono">${fmtEURc(r.rata)}</td>
+                <td class="text-right mono">${fmtEURc(r.interessi)}</td>
+                <td class="text-right mono">${fmtEURc(r.capitale)}</td>
+                <td class="text-right mono fw-600">${fmtEURc(r.residuo)}</td>
+              </tr>`).join('')}
+            </tbody></table></div>
+        </div>`;
+    }
+    document.addEventListener('click', e => {
+      const apri = e.target.closest('[data-prestito]');
+      if (apri) {
+        S.scrollPrestiti = window.scrollY;
+        S.creditoId = apri.dataset.prestito;
+        history.pushState({ prestito: S.creditoId }, '');   // l'indietro di Android torna all'elenco
+        renderPrestito();
+        window.scrollTo(0, 0);
+      } else if (e.target.closest('[data-indietro]')) history.back();
+    });
+    window.addEventListener('popstate', e => {
+      S.creditoId = e.state?.prestito || null;
+      renderPrestito();
+      if (!S.creditoId) window.scrollTo(0, S.scrollPrestiti || 0);
+    });
 
     function renderAssets() {
       const container = document.getElementById('assets-container');
