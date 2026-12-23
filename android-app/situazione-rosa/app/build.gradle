@@ -1,6 +1,8 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
+    // google-services.json: app com.garsal.situazionerosa del progetto Firebase di AppSphere
+    id 'com.google.gms.google-services'
 }
 
 android {
@@ -11,8 +13,8 @@ android {
         applicationId "com.garsal.situazionerosa"
         minSdk 26
         targetSdk 36
-        versionCode 3
-        versionName "1.0.2"
+        versionCode 4
+        versionName "1.1.0"
     }
 
     buildTypes {
@@ -37,4 +39,7 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.10.1'
     // Storage cifrato (Android Keystore) per le credenziali salvate
     implementation 'androidx.security:security-crypto:1.0.0'
+    // Avvisi sui prestiti (Push.kt)
+    implementation platform('com.google.firebase:firebase-bom:33.13.0')
+    implementation 'com.google.firebase:firebase-messaging'
 }

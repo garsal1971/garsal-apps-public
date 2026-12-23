@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Situazione Rosa v1.3.0</title>
+  <title>Situazione Rosa v1.4.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -228,8 +228,8 @@
   <script>
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-    const APP_VERSION = 'v1.3.0';
-    const BUILD_TIME  = '2026-12-23T14:49:55Z';
+    const APP_VERSION = 'v1.4.0';
+    const BUILD_TIME  = '2026-12-23T15:29:06Z';
     console.log('%c SITUAZIONE ROSA ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
         'background:#db2777;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
         'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -343,6 +343,26 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
       } catch { return null; }
     }
 
+    /* 🔔 Gli avvisi sui prestiti: registra questo telefono (solo dentro l'app, ≥ 1.1.0).
+       La chiama anche l'app, quando il token di Firebase arriva a pagina già aperta. */
+    async function registraTelefono() {
+      if (!window.AndroidPush || !S.session?.user?.id) return;
+      const token = window.AndroidPush.token();
+      if (!token) return;
+      try {
+        const r = await fetch(`${SUPABASE_URL}/rest/v1/cm_push_devices?on_conflict=token`, {
+          method: 'POST',
+          headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': `Bearer ${tok()}`, 'Content-Type': 'application/json',
+                     'Prefer': 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({ user_id: S.session.user.id, token, platform: 'android', enabled: true,
+            app_version: 'rosa ' + window.AndroidPush.versione(), device_name: window.AndroidPush.dispositivo(),
+            last_seen_at: new Date().toISOString() }),
+        });
+        if (!r.ok) console.warn('Telefono non registrato per gli avvisi:', r.status, await r.text());
+      } catch (e) { console.warn('Telefono non registrato per gli avvisi:', e.message); }
+    }
+    window.registraTelefono = registraTelefono;
+
     function logout() {
       localStorage.removeItem('garsal_session');
       localStorage.removeItem('sb_token');
@@ -407,7 +427,8 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
       document.getElementById('btn-logout').classList.remove('hidden');
       document.getElementById('user-info').textContent = S.session.user.email;
       document.getElementById('user-info').classList.remove('hidden');
-      loadData();
+      // Dopo i dati: se la sessione era scaduta, a questo punto è già rinnovata.
+      loadData().finally(registraTelefono);
     }
 
     async function handleAuth() {
