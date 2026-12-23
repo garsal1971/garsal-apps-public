@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.51.0</title>
+  <title>GarsalFinanza v1.51.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -640,7 +640,7 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.51.0';
+const APP_VERSION = 'v1.51.1';
 const APP_BUILD   = '2026-12-23T10:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
@@ -1386,7 +1386,8 @@ function computeLoanValue(loan, aData) {
    ⚠️ Una rata è incassata solo se i soldi sono arrivati (`fnz_credit_payments`): li registra
    `sal-sync` leggendo il Conto Personale, o si scrivono a mano. Gli incassi coprono le rate in
    ordine; su una rata coperta a metà vanno prima agli interessi.
-   ⚠️ Gemelle in `supabase/functions/_shared/crediti.ts`: cambiandole qui, vanno cambiate lì. */
+   ⚠️ Gemelle in `supabase/functions/_shared/crediti.ts` e in `situazione-rosa.html`: cambiandole
+   qui, vanno cambiate anche lì. */
 async function loadCrediti() {
   // Una lettura fallita non ferma Finanza, ma la pagina e la Dashboard lo dicono: senza
   // crediti il patrimonio a schermo è più basso del vero.

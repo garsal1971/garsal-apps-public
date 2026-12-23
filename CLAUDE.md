@@ -3249,6 +3249,12 @@ nel totale di «Altri asset» ma non lo elenca.
 - Gli incassi coprono le rate in ordine; su una rata coperta a metà vanno prima agli interessi, e
   pagare in anticipo non ricalcola gli interessi del piano. Un importo diverso si scrive a mano.
 
+👀 **Rosa vede i suoi prestiti** (`situazione-rosa.html` v1.3.0, `20261223170000_fnz_crediti_rosa.sql`):
+sezione 🤝 I tuoi prestiti e dettaglio col piano, in sola lettura, dalla RPC `fnz_crediti_rosa()` —
+non da policy sulle tabelle, che mostrerebbero anche note e incassi esclusi. ⚠️ Passano i crediti con
+la **parola** «rosa» nel nome, la stessa che `sal-sync` cerca nel bonifico. ⚠️ `pianoCredito` /
+`computeCreditValue` hanno lì la terza copia. I prestiti non si tolgono dal suo «Totale Asset».
+
 ### ✏️ Il portafoglio CRYPTO: quantità scritte a mano (`fnz_saldi_crypto`)
 
 (12 ottobre 2026, `20261012100000_fnz_saldi_crypto.sql`, Finanza v1.29.0, save-snapshot v1.3.0,
