@@ -117,6 +117,21 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
+          # La scheda della build: la legge situazione-rosa.html dentro l'app per offrire
+          # l'aggiornamento. Stesse sette chiavi degli altri APK; si pubblica solo con l'APK.
+          cat > /tmp/SituazioneRosa-latest.json <<EOF
+          {
+            "app": "SituazioneRosa",
+            "version": "$VERSION",
+            "versionCode": $(grep versionCode android-app/situazione-rosa/app/build.gradle | grep -o '[0-9]\+' | head -1),
+            "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "commit": "$GITHUB_SHA",
+            "bytes": $(stat -c%s /tmp/SituazioneRosa-latest.apk),
+            "sha256": "$(sha256sum /tmp/SituazioneRosa-latest.apk | cut -d' ' -f1)"
+          }
+          EOF
+          cat /tmp/SituazioneRosa-latest.json
+
           for i in 1 2 3 4 5; do
             git fetch origin master
             git checkout -B master origin/master
@@ -126,10 +141,13 @@ jobs:
             cp /tmp/SituazioneRosa-latest.apk releases/SituazioneRosa-latest.apk
 
             git add releases/SituazioneRosa-latest.apk
-            if git diff --staged --quiet; then
+            if git diff --staged --quiet && [ -f releases/SituazioneRosa-latest.json ]; then
               echo "APK non cambiato, skip commit"
               exit 0
             fi
+
+            cp /tmp/SituazioneRosa-latest.json releases/SituazioneRosa-latest.json
+            git add releases/SituazioneRosa-latest.json
 
             git commit -m "build: aggiorna SituazioneRosa APK v${{ env.VERSION }} [skip actions]"
             if git push origin master; then
