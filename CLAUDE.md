@@ -3269,6 +3269,10 @@ la **parola** «rosa» nel nome, la stessa che `sal-sync` cerca nel bonifico. �
 - `fnz_credit_avvisi` (credito, rata, tipo) si scrive prima di mandare e si toglie se nessun
   telefono è stato raggiunto. Entità `5a100000-…-000000000011`, che in `send-notifications`
   (`TTL_ENTITA`) resta in attesa due giorni per un telefono spento invece di un'ora.
+- ⬇ **Aggiornamento** (APK 1.1.1, pagina v1.5.0): il workflow pubblica ora
+  `releases/SituazioneRosa-latest.json`; dentro l'app la **pagina** (`controllaAggiornamento`) la
+  confronta con `AndroidPush.versioneCodice()` e mostra «C'è una versione nuova» + ⬇ Aggiorna, che
+  apre il download nel browser. Le app prima della 1.1.1 non lo vedono.
 
 ### ✏️ Il portafoglio CRYPTO: quantità scritte a mano (`fnz_saldi_crypto`)
 

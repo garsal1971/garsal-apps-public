@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Situazione Rosa v1.4.0</title>
+  <title>Situazione Rosa v1.5.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -114,6 +114,12 @@
     </div>
     <div id="user-info" class="hidden" style="color:#fff; font-size:12px; font-family:var(--font-mono);"></div>
     <button id="btn-logout" class="btn btn-outline btn-sm hidden" style="color:#fff; border-color:rgba(255,255,255,0.3); font-size:11px; padding:4px 8px;">Esci</button>
+  </div>
+
+  <!-- Solo dentro l'app (≥ 1.1.1): vedi controllaAggiornamento -->
+  <div id="avviso-app" class="hidden" style="margin:12px 16px 0; padding:14px 16px; background:#fdf2f8; border:1px solid var(--c-primary); border-radius:var(--radius);">
+    <div id="avviso-app-testo" style="font-weight:600; margin-bottom:10px;"></div>
+    <button id="btn-aggiorna-app" class="btn btn-primary" style="min-height:44px;">⬇ Aggiorna</button>
   </div>
 
   <div id="screen-login">
@@ -228,8 +234,8 @@
   <script>
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-    const APP_VERSION = 'v1.4.0';
-    const BUILD_TIME  = '2026-12-23T15:29:06Z';
+    const APP_VERSION = 'v1.5.0';
+    const BUILD_TIME  = '2026-12-23T15:39:44Z';
     console.log('%c SITUAZIONE ROSA ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
         'background:#db2777;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
         'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -1022,6 +1028,29 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
     if (navigator.userAgent.includes('SituazioneRosaApp')) {
       document.getElementById('apk-download-card')?.remove();
     }
+
+    /* ⬇ C'è un'app più nuova di quella installata? Il download lo apre l'app nel browser: la
+       WebView un file non lo scarica. Fuori dall'app, o nelle versioni prima della 1.1.1, niente. */
+    async function controllaAggiornamento() {
+      if (!window.AndroidPush?.aggiorna) return;
+      try {
+        const r = await fetch('/releases/SituazioneRosa-latest.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) return;
+        const scheda = await r.json();
+        const nuova = scheda.versionCode > window.AndroidPush.versioneCodice();
+        document.getElementById('avviso-app').classList.toggle('hidden', !nuova);
+        if (!nuova) return;
+        const testo = document.getElementById('avviso-app-testo');
+        testo.textContent = `C'è una versione nuova dell'app (${scheda.version})`;
+        document.getElementById('btn-aggiorna-app').onclick = () => {
+          testo.textContent = window.AndroidPush.aggiorna(scheda.version)
+            ? 'Si apre il browser: quando il file è scaricato, aprilo e premi Aggiorna.'
+            : 'Non riesco ad aprire il browser su questo telefono.';
+        };
+      } catch (e) { console.warn('Aggiornamento non controllato:', e.message); }
+    }
+    controllaAggiornamento();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) controllaAggiornamento(); });
 
     handleAuth();
   </script>

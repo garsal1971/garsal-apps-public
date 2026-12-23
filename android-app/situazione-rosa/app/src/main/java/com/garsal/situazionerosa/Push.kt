@@ -5,11 +5,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import android.webkit.JavascriptInterface
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.pm.PackageInfoCompat
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -73,6 +75,26 @@ class PushBridge(private val context: Context) {
     @JavascriptInterface fun token(): String = Push.token(context)
     @JavascriptInterface fun versione(): String =
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+    /** Per il confronto con releases/SituazioneRosa-latest.json, che fa la pagina. */
+    @JavascriptInterface fun versioneCodice(): Int =
+        PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0)).toInt()
+
+    /**
+     * Apre il download dell'app nel browser: la WebView un file non lo scarica.
+     * ⚠️ Riceve la versione e non un indirizzo, così la pagina non può far aprire altro.
+     * @return false se non c'è un browser che lo apra
+     */
+    @JavascriptInterface fun aggiorna(versione: String): Boolean {
+        if (!Regex("[0-9]+(\\.[0-9]+)*").matches(versione)) return false
+        val url = Uri.parse("https://apk.garsal.men/SituazioneRosa-$versione.apk")
+        return runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, url)
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
+    }
     @JavascriptInterface fun dispositivo(): String = "${Build.MANUFACTURER} ${Build.MODEL}"
 }
 
