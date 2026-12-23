@@ -53,7 +53,9 @@ function elencoDi<T>(v: unknown, nome: string, buono: (x: unknown) => x is T): T
   return [...new Set(v)]
 }
 
-function dataVera(g: string): boolean {
+export const ORA = /^([01]\d|2[0-3]):[0-5]\d$/
+
+export function dataVera(g: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(g)) return false
   const d = new Date(g + 'T12:00:00Z')
   return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === g
@@ -70,7 +72,7 @@ export function controlla(args: Record<string, unknown>, adesso: string): Richie
   const data = testo(args.data, 'data', 10)
   if (!dataVera(data)) throw new ErroreParametri('`data` dev\'essere un giorno vero, scritto AAAA-MM-GG.')
   const ora = args.ora == null ? null : testo(args.ora, 'ora', 5)
-  if (ora !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(ora)) throw new ErroreParametri('`ora` dev\'essere scritta HH:MM.')
+  if (ora !== null && !ORA.test(ora)) throw new ErroreParametri('`ora` dev\'essere scritta HH:MM.')
   if (data < adesso.slice(0, 10) || (ora && `${data} ${ora}` <= adesso))
     throw new ErroreParametri(`Quel momento è già passato (adesso sono le ${adesso.slice(11)} del ${adesso.slice(0, 10)}).`)
 

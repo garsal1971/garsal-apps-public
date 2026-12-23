@@ -2414,11 +2414,11 @@ compiti di una lezione si fanno **il pomeriggio prima**, domenica per il lunedì
 ### 🔌 MCP di AppSphere — la pagina di consenso (`oauth-consenso.html`)
 v1.0.0, 22 dicembre 2026. È la pagina a cui l'**OAuth Server di Supabase** manda chi collega Claude:
 login Google, chi chiede, **Autorizza / Nega**.
-- **Edge Function `appsphere-mcp`** (v1.1.0): il server MCP, JSON-RPC senza stato e senza SDK, indirizzo
+- **Edge Function `appsphere-mcp`** (v1.2.0): il server MCP, JSON-RPC senza stato e senza SDK, indirizzo
   `…/functions/v1/appsphere-mcp`. `verify_jwt = false` perché la prima chiamata arriva senza token e
   deve ricevere il 401 che dice dove fare il login; il token si controlla a ogni richiesta
   (`/auth/v1/user` + `is_garsal()`) e si legge e scrive **con lui**, mai con la service key.
-  Previsti: cerca, completa, salta. ⚠️ Mai comandi generici (SQL, tabella a scelta).
+  Previsto: cerca. ⚠️ Mai comandi generici (SQL, tabella a scelta).
   - `tasks_elenco`: sola lettura, senza i riservati (`tasks.ts`, ⚠️ gemella di `recapTasks()` in
     `index.html`).
   - `task_aggiungi` (v1.1.0, `aggiungi.ts`): crea un task **singolo** coi promemoria. ⚠️ Gemella del
@@ -2427,6 +2427,12 @@ login Google, chi chiede, **Autorizza / Nega**.
     promemoria chiesti non ne mette nessuno. Categoria, priorità o anticipo sconosciuti sono un errore
     che elenca quelli buoni; stesso titolo e stesso momento = non crea il doppione. I 🧩 template di
     categoria non si applicano.
+  - `task_azione` (v1.2.0, `azioni.ts`): completa, salta, fallisci (solo dalle RPC `task_*`, coi tipi
+    ammessi dai pulsanti della Panoramica), sposta (singoli: `start_date` + `next_occurrence_date` e
+    `due_at` di ogni regola), nascondi / mostra (`nascosto_fino`). ⚠️ Vuole la **data attuale** del
+    task: una richiesta ripetuta la trova cambiata e si ferma, invece di chiudere la volta dopo.
+    ⚠️ Un singolo non si salta: `task_skip` ne sposta solo `next_occurrence_date`, e Panoramica, recap
+    ed elenco leggono `start_date`. Fuori: elimina, modifica, escalation, workflow.
 - In Supabase: Authentication → OAuth Server acceso, *Authorization Path* `/oauth-consenso.html` (si
   somma al Site URL), registrazione dinamica **spenta**, client registrato a mano; e
   `https://garsal.men/oauth-consenso.html` fra i Redirect URLs.
