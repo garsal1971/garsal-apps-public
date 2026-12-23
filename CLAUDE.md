@@ -3255,6 +3255,21 @@ non da policy sulle tabelle, che mostrerebbero anche note e incassi esclusi. ⚠
 la **parola** «rosa» nel nome, la stessa che `sal-sync` cerca nel bonifico. ⚠️ `pianoCredito` /
 `computeCreditValue` hanno lì la terza copia. I prestiti non si tolgono dal suo «Totale Asset».
 
+🔔 **Avvisi a Rosa** (Edge Function `prestiti-promemoria` v1.0.0, sal-sync v1.3.0, APK Situazione Rosa
+1.1.0, pagina v1.4.0, `20261223200000_fnz_credit_avvisi.sql`): 📅 3 giorni prima della scadenza,
+✅ rata ricevuta con quanto resta, ⚠️ in ritardo da più di 7 giorni, una volta sola.
+- Li manda il job `prestiti-promemoria` (08:07 UTC ogni giorno) e, per la rata ricevuta, anche
+  `sal-sync` appena la registra. Quali mandare lo dice `avvisiCrediti` in `_shared/crediti.ts`.
+- Vanno agli ospiti di `situazione-rosa.html` con un telefono registrato, **mai a Salvatore**. Il
+  token lo scrive in `cm_push_devices` la **pagina** (`registraTelefono`, ponte `AndroidPush`),
+  perché la sessione sta nella WebView; `app_version` comincia con «rosa».
+- ⚠️ Prima di un avviso di ritardo si rilegge il conto (`sal-sync` con `{silenzioso: true}`): letture
+  automatiche solo il 5 e il 28. Lettura fallita o bonifico provvisorio simile = non parte, si
+  riprova il giorno dopo.
+- `fnz_credit_avvisi` (credito, rata, tipo) si scrive prima di mandare e si toglie se nessun
+  telefono è stato raggiunto. Entità `5a100000-…-000000000011`, che in `send-notifications`
+  (`TTL_ENTITA`) resta in attesa due giorni per un telefono spento invece di un'ora.
+
 ### ✏️ Il portafoglio CRYPTO: quantità scritte a mano (`fnz_saldi_crypto`)
 
 (12 ottobre 2026, `20261012100000_fnz_saldi_crypto.sql`, Finanza v1.29.0, save-snapshot v1.3.0,

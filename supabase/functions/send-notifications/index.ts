@@ -231,6 +231,10 @@ async function tokenFcm(): Promise<string | null> {
 
 interface Telefono { id: string; token: string }
 
+// Quanto FCM tiene la push per un telefono spento: un'ora, tranne dove l'avviso vale ancora
+// il giorno dopo. 5a10…011 = i prestiti di Rosa (prestiti-promemoria).
+const TTL_ENTITA: Record<string, string> = { '5a100000-0000-4000-8000-000000000011': '172800s' }
+
 /**
  * Manda la push a un telefono.
  *
@@ -275,7 +279,7 @@ async function inviaPush(
           data: dati,
           android: {
             priority: 'high',
-            ttl:      '3600s',
+            ttl:      TTL_ENTITA[item.entity_id ?? ''] ?? '3600s',
           },
         },
       }),

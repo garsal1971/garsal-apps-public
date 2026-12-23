@@ -1,5 +1,5 @@
 // ============================================================
-// sal-sync v1.2.0 — sincronizzazione del Conto Personale (Spese Personali) e del conto di Ada
+// sal-sync v1.3.0 — sincronizzazione del Conto Personale (Spese Personali) e del conto di Ada
 //
 // ⚠️ Due conti, una regola sola: il corpo { conto: 'ada' } sceglie Spese Ada (tabelle ada_*,
 // uso 'spese_ada', SOLO LE USCITE, e solo la carta salvata in cm_settings.ada_carta se c'è;
@@ -27,6 +27,9 @@
 // 🤝 Solo Conto Personale: dopo l'importazione i bonifici che sono una rata di un credito personale
 // di Finanza si registrano in fnz_credit_payments (regola in _shared/crediti.ts). Si guarda tutto
 // l'archivio, non i soli nuovi: un provvisorio tenuto dopo entra al giro seguente.
+// 🔔 Se una rata è entrata si chiama prestiti-promemoria, che avvisa Rosa. { silenzioso: true }
+// (solo service role) è lei che rilegge il conto prima di un avviso di ritardo: niente notifiche
+// e niente richiamo.
 // ============================================================
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -34,7 +37,7 @@ import { createEnableBankingJWT, psuHeaders } from '../_shared/enable-banking.ts
 import { leggiMovimenti, type Saldo } from '../_shared/eb-movimenti.ts';
 import { abbinaRate } from '../_shared/crediti.ts';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const DUP_MARGINE = 3;          // giorni: lo stesso default della pagina
 const SOVRAPPOSIZIONE = 7;      // si rilegge da 7 giorni prima dell'ultimo movimento in archivio
 const PRIMA_VOLTA = 90;         // senza movimenti in archivio: gli ultimi 90 giorni
@@ -113,12 +116,13 @@ Deno.serve(async (req) => {
   const daJob = role === 'service_role';
   if (!daJob && !(role === 'authenticated' && sub)) return json({ error: { message: 'Non autorizzato.' } }, 401);
 
-  let body: { dateFrom?: string; conto?: string } = {};
+  let body: { dateFrom?: string; conto?: string; silenzioso?: boolean } = {};
   try { body = await req.json(); } catch { /* corpo vuoto: va bene */ }
   const C = CONTI[body.conto || 'sal'];
   if (!C) return json({ error: { message: `Conto sconosciuto: ${body.conto}` } }, 400);
   const dateFromChiesta = /^\d{4}-\d{2}-\d{2}$/.test(body.dateFrom || '') ? body.dateFrom! : null;
 
+  const silenzioso = daJob && body.silenzioso === true;
   const sb = createClient(url, service);
   const leggiTutto = async (q: () => any) => {
     const out: any[] = [];
@@ -265,13 +269,18 @@ Deno.serve(async (req) => {
       }
 
       // La notifica: solo dal job — dal pulsante il riepilogo lo mostra la pagina.
-      if (daJob) {
+      if (daJob && !silenzioso) {
         try { await notifica(sb, userId, esito, C); } catch (e) { console.warn('[sal-sync] notifica non accodata', (e as Error).message); }
       }
       esiti.push(esito);
     }
 
-    if (daJob) {
+    if (!silenzioso && esiti.some((e) => e.rate?.length)) {
+      await fetch(`${url}/functions/v1/prestiti-promemoria`, {
+        method: 'POST', headers: { Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' }, body: '{}',
+      }).catch((e) => console.warn('[sal-sync] avviso a Rosa', (e as Error).message));
+    }
+    if (daJob && !silenzioso) {
       await fetch(`${url}/functions/v1/send-notifications`, {
         method: 'POST', headers: { Authorization: `Bearer ${service}`, 'Content-Type': 'application/json' }, body: '{}',
       }).catch(() => {});

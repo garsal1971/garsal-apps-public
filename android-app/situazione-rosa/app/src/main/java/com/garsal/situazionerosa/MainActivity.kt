@@ -1,18 +1,25 @@
 package com.garsal.situazionerosa
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+
+    private val chiediNotifiche = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     companion object {
         private const val APP_URL = "https://garsal.men/situazione-rosa.html"
@@ -62,6 +69,17 @@ class MainActivity : AppCompatActivity() {
         // Bridge per le credenziali salvate in modo cifrato (Android Keystore):
         // la pagina lo usa per rientrare da sola se la sessione è scaduta.
         webView.addJavascriptInterface(CredentialsBridge(this), "AndroidCreds")
+
+        // Avvisi sui prestiti: la pagina prende il token da AndroidPush e registra il telefono.
+        // Se il token arriva a pagina già aperta glielo si dice.
+        webView.addJavascriptInterface(PushBridge(this), "AndroidPush")
+        Push.creaCanale(this)
+        Push.aggiorna(this) {
+            if (!isDestroyed) webView.evaluateJavascript("window.registraTelefono && window.registraTelefono()", null)
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) chiediNotifiche.launch(Manifest.permission.POST_NOTIFICATIONS)
 
         // Se l'app è stata aperta dal link "magic link" ricevuto via email
         // (intent-filter VIEW su garsal.men/situazione-rosa.html),
