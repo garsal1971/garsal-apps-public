@@ -69,6 +69,7 @@ fun TasksScreen(
     var periodo by remember { mutableStateOf(LocalDate.now()) }
     var giornoAperto by remember { mutableStateOf<LocalDate?>(null) }
     var daEliminare by remember { mutableStateOf<TsTask?>(null) }
+    var daArchiviare by remember { mutableStateOf<TsTask?>(null) }
     var daSaltare by remember { mutableStateOf<TsTask?>(null) }
     var daNascondere by remember { mutableStateOf<TsTask?>(null) }
     var daEscalare by remember { mutableStateOf<TsTask?>(null) }
@@ -149,6 +150,7 @@ fun TasksScreen(
                             onMostra = { vm.nascondi(it.id, null) },
                             onEscalation = { daEscalare = it },
                             onFermaEscalation = { escalationDaFermare = it },
+                            onArchivia = { daArchiviare = it },
                         )
 
                         Vista.GESTIONE -> VistaGestione(
@@ -164,6 +166,7 @@ fun TasksScreen(
                                 inCompilazione =
                                     BozzaTask.da(it).copy(titolo = stato.titoloClonato(it)) to null
                             },
+                            onArchivia = { daArchiviare = it },
                             onElimina = { daEliminare = it },
                             onRiattiva = { vm.riattiva(it) },
                         )
@@ -254,6 +257,7 @@ fun TasksScreen(
             onCompleta = { vm.completa(task.id); azioniSu = null },
             onSalta = { azioniSu = null; daSaltare = task },
             onFallisci = { vm.fallisci(task.id); azioniSu = null },
+            onArchivia = { azioniSu = null; daArchiviare = task },
             onElimina = { azioniSu = null; daEliminare = task },
         )
     }
@@ -293,6 +297,25 @@ fun TasksScreen(
         )
     }
 
+    daArchiviare?.let { task ->
+        AlertDialog(
+            onDismissRequest = { daArchiviare = null },
+            title = { Text("Archiviare il task?") },
+            text = {
+                Text(
+                    "«${task.titolo}» esce dalle attività e i suoi promemoria si spengono. " +
+                        "Storico e punti restano. Si ritrova in Gestione, fra gli archiviati."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.archivia(task); daArchiviare = null }) { Text("Archivia") }
+            },
+            dismissButton = {
+                TextButton(onClick = { daArchiviare = null }) { Text("Annulla") }
+            },
+        )
+    }
+
     daEliminare?.let { task ->
         AlertDialog(
             onDismissRequest = { daEliminare = null },
@@ -300,7 +323,7 @@ fun TasksScreen(
             text = {
                 Text(
                     "«${task.titolo}» sparisce per sempre, con tutta la sua storia. " +
-                        "Per toglierlo di mezzo senza perderlo si archivia da tasks.html."
+                        "Per toglierlo di mezzo senza perderlo usa 📦 Archivia."
                 )
             },
             confirmButton = {
@@ -378,6 +401,7 @@ private fun DialogoAzioni(
     onCompleta: () -> Unit,
     onSalta: () -> Unit,
     onFallisci: () -> Unit,
+    onArchivia: () -> Unit,
     onElimina: () -> Unit,
 ) {
     AlertDialog(
@@ -396,6 +420,7 @@ private fun DialogoAzioni(
                     Voce("⏭ Salta", "${task.puntiSalto} punti", Palette.warning, onSalta)
                 }
                 Voce("✗ Fallito", "${task.puntiFallimento} punti", Palette.danger, onFallisci)
+                if (task.vivo) Voce("📦 Archivia", null, Palette.secondary, onArchivia)
                 Voce("🗑 Elimina", null, Palette.danger, onElimina)
                 // Il dialogo dice dove stanno le azioni che qui non ci sono,
                 // invece di lasciarle cercare per le quattro schede.

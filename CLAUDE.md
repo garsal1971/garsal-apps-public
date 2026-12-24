@@ -315,6 +315,15 @@ soli campi del preset (classe `no-tpl` sugli altri). Solo web: il nativo non lo 
   gestiscono solo da AppSphere. Cancellando una categoria il template se ne va (`CASCADE`) e il
   flag dei task torna NULL (`SET NULL`).
 
+### 📦 Archivia (tasks.html v19.38.0, APK 1.0.199)
+
+`status = 'archived'` **e promemoria spenti** (regole di `cm_notification_rules` tolte su ogni canale,
+la coda se ne va in cascata), più la riga `archived` a zero punti in `ts_history`: storico e punti
+restano, al contrario di Elimina che li cancella in cascata. Sta sulle schede della Panoramica (ultima
+voce, quindi la prima a finire nel ⋯), sulle schede di Gestione e nel dettaglio. Riattivando, i
+promemoria vanno rimessi dal form. Gemelle: `archiveTask()` in `tasks.html`,
+`TasksRepository.archivia` nel nativo.
+
 ### Habit Tracker (`hb_`)
 | Table | Purpose |
 |---|---|
