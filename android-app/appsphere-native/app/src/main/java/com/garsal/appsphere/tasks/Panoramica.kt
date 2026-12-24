@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -86,17 +87,27 @@ fun VistaPanoramica(
         return
     }
 
-    val azioni = AzioniScheda(onApri, onCompleta, onCompletaEClona, onFallisci, onSalta, onNascondi, onMostra, onEscalation, onFermaEscalation, onArchivia)
+    // ▾ Gruppi richiudibili, gemelli di applicaGruppiChiusi() in tasks.html: si ricordano i
+    // CHIUSI, su questo telefono, quindi un gruppo nuovo nasce aperto.
+    val prefs = LocalContext.current.getSharedPreferences("tasks_panoramica", android.content.Context.MODE_PRIVATE)
+    var gruppiChiusi by remember { mutableStateOf(prefs.getStringSet(GRUPPI_CHIUSI, null).orEmpty().toSet()) }
+    val piega: (String) -> Unit = { chiave ->
+        gruppiChiusi = if (chiave in gruppiChiusi) gruppiChiusi - chiave else gruppiChiusi + chiave
+        prefs.edit().putStringSet(GRUPPI_CHIUSI, gruppiChiusi).apply()
+    }
+
+    val azioni = AzioniScheda(onApri, onCompleta, onCompletaEClona, onFallisci, onSalta, onNascondi, onMostra, onEscalation, onFermaEscalation, onArchivia, gruppiChiusi, piega)
     val larghezzaPulsanti = larghezzaPulsanti(listOf(COMPLETA, MOSTRA))
 
     LazyColumn(
         contentPadding = PaddingValues(10.dp, 6.dp, 10.dp, 88.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        sezione("⚠️ SCADUTI", stato.scaduti, Palette.danger, stato, azioni, larghezzaPulsanti, Modo.SCADUTO)
-        sezione("🎯 OGGI", stato.diOggi, Palette.primary, stato, azioni, larghezzaPulsanti)
-        sezione("📅 PROSSIMI", stato.prossimi, Palette.warning, stato, azioni, larghezzaPulsanti)
+        sezione("scaduti", "⚠️ SCADUTI", stato.scaduti, Palette.danger, stato, azioni, larghezzaPulsanti, Modo.SCADUTO)
+        sezione("oggi", "🎯 OGGI", stato.diOggi, Palette.primary, stato, azioni, larghezzaPulsanti)
+        sezione("prossimi", "📅 PROSSIMI", stato.prossimi, Palette.warning, stato, azioni, larghezzaPulsanti)
         sezioneRaggruppata(
+            chiave = "liberi",
             titolo = "🔄 A LIBERA RIPETIZIONE",
             gruppi = stato.liberiPerCategoria,
             colore = Palette.accent,
@@ -114,8 +125,9 @@ fun VistaPanoramica(
         )
         // 🙈 NASCOSTI: gli scaduti tolti per qualche giorno, come nel web sta
         // subito prima di NON IN PANORAMICA.
-        sezione("🙈 NASCOSTI", stato.scadutiNascosti, Palette.muted, stato, azioni, larghezzaPulsanti, Modo.NASCOSTO)
+        sezione("nascosti", "🙈 NASCOSTI", stato.scadutiNascosti, Palette.muted, stato, azioni, larghezzaPulsanti, Modo.NASCOSTO)
         sezioneRaggruppata(
+            chiave = "fuori",
             titolo = "👁️ NON IN PANORAMICA",
             gruppi = stato.nascostiPerCategoria,
             colore = Palette.muted,
@@ -141,6 +153,8 @@ private data class AzioniScheda(
     val escalation: (TsTask) -> Unit,
     val fermaEscalation: (TsTask) -> Unit,
     val archivia: (TsTask) -> Unit,
+    val chiusi: Set<String>,
+    val piega: (String) -> Unit,
 )
 
 /** In quale sezione sta la scheda: decide se offrire 🙈 Nascondi o 👁 Mostra. */
@@ -154,6 +168,7 @@ private enum class Modo { NORMALE, SCADUTO, NASCOSTO }
  * risparmiare tenendoli pigri.
  */
 private fun LazyListScope.sezione(
+    chiave: String,
     titolo: String,
     task: List<TsTask>,
     colore: Color,
@@ -164,13 +179,14 @@ private fun LazyListScope.sezione(
 ) {
     if (task.isEmpty()) return
     item(key = "sezione-$titolo") {
-        Sezione(titolo, task.size, colore) {
+        Sezione(titolo, task.size, colore, chiave in azioni.chiusi, { azioni.piega(chiave) }) {
             task.forEach { SchedaTask(it, stato, azioni, larghezzaPulsanti, modo) }
         }
     }
 }
 
 private fun LazyListScope.sezioneRaggruppata(
+    chiave: String,
     titolo: String,
     gruppi: List<GruppoCategoria>,
     colore: Color,
@@ -183,19 +199,24 @@ private fun LazyListScope.sezioneRaggruppata(
 ) {
     if (gruppi.isEmpty() && !mostraSeVuota) return
     item(key = "sezione-$titolo") {
-        Sezione(titolo, quanti, colore) {
+        Sezione(titolo, quanti, colore, chiave in azioni.chiusi, { azioni.piega(chiave) }) {
             if (gruppi.isEmpty()) {
                 Text(seVuota, color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
             }
             gruppi.forEach { gruppo ->
+                val chiaveGruppo = "$chiave:${gruppo.chiave}"
+                val chiuso = chiaveGruppo in azioni.chiusi
                 Text(
-                    text = "${gruppo.etichetta} (${gruppo.task.size})",
+                    text = "${if (chiuso) "▸" else "▾"} ${gruppo.etichetta} (${gruppo.task.size})",
                     fontWeight = FontWeight.Bold,
                     color = coloreDaHex(gruppo.colore) ?: Palette.muted,
                     style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { azioni.piega(chiaveGruppo) }
+                        .padding(top = 10.dp, bottom = 6.dp),
                 )
-                gruppo.task.forEach { SchedaTask(it, stato, azioni, larghezzaPulsanti) }
+                if (!chiuso) gruppo.task.forEach { SchedaTask(it, stato, azioni, larghezzaPulsanti) }
             }
         }
     }
@@ -213,6 +234,8 @@ private fun Sezione(
     titolo: String,
     quanti: Int,
     colore: Color,
+    chiuso: Boolean,
+    onPiega: () -> Unit,
     contenuto: @Composable () -> Unit,
 ) {
     val larghezzaStriscia = with(LocalDensity.current) { 4.dp.toPx() }
@@ -228,13 +251,16 @@ private fun Sezione(
             .padding(12.dp),
     ) {
         Text(
-            text = "$titolo ($quanti)",
+            text = "${if (chiuso) "▸" else "▾"} $titolo ($quanti)",
             color = colore,
             fontWeight = FontWeight.Black,
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onPiega)
+                .padding(top = 4.dp, bottom = if (chiuso) 4.dp else 8.dp),
         )
-        contenuto()
+        if (!chiuso) contenuto()
     }
 }
 
@@ -393,6 +419,7 @@ private fun SchedaTask(
 /** Gli unici tipi su cui il web offre **Salta**: hanno una prossima occorrenza. */
 private val TIPI_CON_SALTA = setOf("recurring", "simple_recurring", "multiple")
 
+private const val GRUPPI_CHIUSI = "gruppi_chiusi"
 private const val COMPLETA = "✅ Completa"
 private const val COMPLETA_CLONA = "✅📋 Completa e clona"
 private const val FALLISCI = "❌ Fallisci"

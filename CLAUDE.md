@@ -315,6 +315,14 @@ soli campi del preset (classe `no-tpl` sugli altri). Solo web: il nativo non lo 
   gestiscono solo da AppSphere. Cancellando una categoria il template se ne va (`CASCADE`) e il
   flag dei task torna NULL (`SET NULL`).
 
+### ▾ Gruppi richiudibili della Panoramica (tasks.html v19.39.0, APK 1.0.200)
+
+Un tocco sul titolo di una sezione, o di una categoria dentro 🔄 e 👁️, la chiude. Si ricordano le
+**chiuse** e solo su quel dispositivo: `localStorage.tasks_gruppi_chiusi` nel web, preferenze
+`tasks_panoramica` / `gruppi_chiusi` nel nativo. Chiavi uguali di qua e di là: `scaduti`, `oggi`,
+`prossimi`, `liberi`, `nascosti`, `fuori`, più `<sezione>:<id categoria>`. Gemelle:
+`applicaGruppiChiusi` e `VistaPanoramica`.
+
 ### 📦 Archivia (tasks.html v19.38.0, APK 1.0.199)
 
 `status = 'archived'` **e promemoria spenti** (regole di `cm_notification_rules` tolte su ogni canale,
