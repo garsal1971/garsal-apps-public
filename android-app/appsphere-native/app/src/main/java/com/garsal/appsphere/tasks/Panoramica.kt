@@ -77,6 +77,7 @@ fun VistaPanoramica(
     onMostra: (TsTask) -> Unit,
     onEscalation: (TsTask) -> Unit,
     onFermaEscalation: (TsTask) -> Unit,
+    onArchivia: (TsTask) -> Unit,
 ) {
     if (stato.panoramicaVuota) {
         Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -85,7 +86,7 @@ fun VistaPanoramica(
         return
     }
 
-    val azioni = AzioniScheda(onApri, onCompleta, onCompletaEClona, onFallisci, onSalta, onNascondi, onMostra, onEscalation, onFermaEscalation)
+    val azioni = AzioniScheda(onApri, onCompleta, onCompletaEClona, onFallisci, onSalta, onNascondi, onMostra, onEscalation, onFermaEscalation, onArchivia)
     val larghezzaPulsanti = larghezzaPulsanti(listOf(COMPLETA, MOSTRA))
 
     LazyColumn(
@@ -139,6 +140,7 @@ private data class AzioniScheda(
     val mostra: (TsTask) -> Unit,
     val escalation: (TsTask) -> Unit,
     val fermaEscalation: (TsTask) -> Unit,
+    val archivia: (TsTask) -> Unit,
 )
 
 /** In quale sezione sta la scheda: decide se offrire 🙈 Nascondi o 👁 Mostra. */
@@ -295,7 +297,7 @@ private fun SchedaTask(
         }
 
         // Gemella di vociMenuTask() / pulsanteMenuTask() / adattaRigaAzioni() in tasks.html
-        // (v19.36.1): ordine 🙈 Nascondi, ✅ Completa, Completa e clona, Fallisci, Salta, Escalation.
+        // (v19.36.1): ordine 🙈 Nascondi, ✅ Completa, Completa e clona, Fallisci, Salta, Escalation, Archivia.
         // In fila ci stanno quelli che entrano nella larghezza della scheda (misurati col testo vero,
         // quindi col fontScale), gli altri finiscono nel ⋯ partendo dalla coda: Nascondi è l'ultimo a
         // uscire e ✅ Completa resta sempre. Senza voci fuori, il ⋯ non c'è.
@@ -307,6 +309,7 @@ private fun SchedaTask(
                 if (task.tipo in TIPI_CON_SALTA) add(Triple(SALTA, Color(0xFF2563EB), { azioni.salta(task) }))
             }
             if (modo == Modo.SCADUTO) add(Triple(ESCALATION, Color(0xFFB91C1C), { azioni.escalation(task) }))
+            add(Triple(ARCHIVIA, Color(0xFF6C5CE7), { azioni.archivia(task) }))
         }
         val misuratore = rememberTextMeasurer()
         val stilePillola = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
@@ -395,6 +398,7 @@ private const val COMPLETA_CLONA = "✅📋 Completa e clona"
 private const val FALLISCI = "❌ Fallisci"
 private const val SALTA = "⏭ Salta"
 private const val NASCONDI = "🙈 Nascondi"
+private const val ARCHIVIA = "📦 Archivia"
 private const val MOSTRA = "👁 Mostra"
 
 /**

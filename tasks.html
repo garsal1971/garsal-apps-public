@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.37.1</title>
+    <title>Tasks v19.38.0</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -2439,8 +2439,8 @@
     <script>
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-        const APP_VERSION = 'v19.37.1';
-        const BUILD_TIME  = '2026-12-21T23:32:00Z';
+        const APP_VERSION = 'v19.38.0';
+        const BUILD_TIME  = '2026-12-24T14:19:00Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -3000,7 +3000,7 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
         async function deleteNotificationRules(taskId) {
             try {
                 const authSb = getAuthSb();
-                if (!authSb) return; // nessun token, skip silenzioso
+                if (!authSb) return false; // nessun token, skip silenzioso
 
                 const { error } = await authSb.from('cm_notification_rules')
                     .delete()
@@ -3012,8 +3012,10 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
                 } else {
                     console.log(`🗑️ deleteNotificationRules: regole eliminate per task ${taskId}`);
                 }
+                return !error;
             } catch (e) {
                 console.error('❌ deleteNotificationRules exception:', e);
+                return false;
             }
         }
 
@@ -4645,6 +4647,7 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
                                 <button onclick="viewTask('${task.id}')" style="background: var(--accent); color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">Vedi</button>
                                 ${['started', 'completed', 'failed', 'skipped'].includes(task.status) ? `
                                     <button onclick="editTask('${task.id}')" style="background: var(--primary); color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">Modifica</button>
+                                    <button onclick="archiveTask('${task.id}')" style="background: var(--secondary); color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">📦 Archivia</button>
                                     <button onclick="deleteTask('${task.id}')" style="background: var(--danger); color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">Cancella</button>
                                     ${templateDelTask(task).length ? `<button onclick="forzaDefaultTask('${task.id}')" title="Applica il template della categoria" style="background: #6C5CE7; color: white; border: none; padding: 0.25rem 0.6rem; border-radius: 0; font-size: 0.9rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.4rem; white-space: nowrap;" onmouseover="this.style.opacity='0.8'" onmouseout="this.style.opacity='1'">🧩 Forza default</button>` : ''}
                                 ` : `
@@ -5547,8 +5550,10 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
             document.getElementById('taskTitle').value = newTitle;
         }
 
+        // 📦 Archivia: il task esce dalle attività vive e i suoi promemoria si spengono; storico e
+        // punti restano. Gemella di TasksRepository.archivia() nel nativo.
         async function archiveTask(id) {
-            if (!await customConfirm('Archiviare questo task?')) return;
+            if (!await customConfirm('Archiviare questo task?\nI promemoria si spengono; storico e punti restano. Si ritrova in Gestione → Archiviati.')) return;
 
             const task = tasks.find(t => t.id === id);
             const { data, error } = await sb.from('ts_tasks')
@@ -5556,15 +5561,24 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
                 .eq('id', id)
                 .select();
 
-            if (data) {
-                await sb.from('ts_history').insert([historyRecord(id, task ? task.status : null, 'archived', 'archived', 0)]);
-                await loadHistory();
-                const index = tasks.findIndex(t => t.id === id);
-                if (index !== -1) tasks[index] = data[0];
-                renderTasks();
-                renderDashboard();
-                renderManagement();
+            if (error || !data?.length) {
+                showToast('❌ Non archiviato: ' + (error?.message || 'task non trovato'));
+                return;
             }
+
+            // Senza, le regole resterebbero e il task archiviato continuerebbe a suonare.
+            const spenti = await deleteNotificationRules(id);
+            const { error: errStoria } = await sb.from('ts_history').insert([historyRecord(id, task ? task.status : null, 'archived', 'archived', 0)]);
+            if (errStoria) console.error('❌ storico archiviazione:', errStoria);
+            await loadHistory();
+            await loadNotificationRulesMap();
+            const index = tasks.findIndex(t => t.id === id);
+            if (index !== -1) tasks[index] = data[0];
+            renderTasks();
+            renderDashboard();
+            renderCalendar();
+            renderManagement();
+            showToast(spenti ? '📦 Task archiviato' : '⚠️ Task archiviato, ma i promemoria non si sono spenti');
         }
 
         // CREATE/EDIT TASK
@@ -8060,13 +8074,14 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
                 if (['recurring', 'simple_recurring', 'multiple'].includes(task.type)) v.push(['skipTask', '⏭ Salta', '#2563EB']);
             }
             if (sectionColor === 'var(--danger)') v.push(['apriEscalation', '🚨 Escalation', '#B91C1C']);
+            v.push(['archiveTask', '📦 Archivia', '#6C5CE7']);
             return v;
         }
 
         // v19.35.0: le voci stanno anche sulla scheda, in fila dopo «Completa»/«Gestisci». Quelle che
         // non ci stanno le nasconde adattaAzioniTask() partendo dall'ultima, e il ⋯ mostra solo quelle.
         // v19.36.0: l'ordine sulla scheda è 🙈 Nascondi, Completa (o Gestisci), Completa e clona,
-        // Fallisci, Salta, Escalation. Nascondi sta PRIMA di Completa: lo disegna pulsantePrimaTask.
+        // Fallisci, Salta, Escalation, Archivia. Nascondi sta PRIMA di Completa: lo disegna pulsantePrimaTask.
         // Restando la prima dei pulsanti in più, è l'ultima a finire nel ⋯.
         const AZIONI_PRIMA = ['nascondiTask'];
         function pulsanteExtraTask(task, [fn, testo, colore]) {

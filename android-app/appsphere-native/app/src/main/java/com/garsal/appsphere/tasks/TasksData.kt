@@ -666,6 +666,34 @@ object TasksRepository {
         Unit
     }
 
+    /**
+     * 📦 Archivia, gemella di `archiveTask()` in `tasks.html`: stato `archived`,
+     * promemoria spenti e una riga in `ts_history` a zero punti. Storico e punti
+     * restano. Torna `false` se il task è archiviato ma le regole non si sono
+     * tolte: in quel caso potrebbe ancora suonare, e va detto.
+     */
+    suspend fun archivia(id: String, statoPrecedente: String): Boolean = withContext(Dispatchers.IO) {
+        db.from("ts_tasks").update(buildJsonObject { put("status", "archived") }) {
+            filter { eq("id", id) }
+        }
+        val spenti = runCatching {
+            db.from("cm_notification_rules").delete { filter { eq("app", APP); eq("entity_id", id) } }
+        }.onFailure { Log.w("TasksRepository", "regole non tolte: ${it.message}") }.isSuccess
+        runCatching {
+            db.from("ts_history").insert(
+                buildJsonObject {
+                    put("task_id", id)
+                    put("from_status", statoPrecedente)
+                    put("to_status", "archived")
+                    put("action", "archived")
+                    put("points", 0)
+                    put("timestamp", adessoIso())
+                }
+            )
+        }.onFailure { Log.w("TasksRepository", "storico non scritto: ${it.message}") }
+        spenti
+    }
+
     data class Esito(val ok: Boolean, val azione: String?, val punti: Int?, val errore: String?)
 }
 

@@ -473,6 +473,26 @@ class TasksViewModel : ViewModel() {
         }
     }
 
+    /** 📦 Archivia: fuori dalle attività vive e promemoria spenti; storico e punti restano. */
+    fun archivia(task: TsTask) {
+        viewModelScope.launch {
+            try {
+                val spenti = TasksRepository.archivia(task.id, task.stato)
+                _state.value = _state.value.copy(
+                    promemoria = if (spenti) _state.value.promemoria - task.id else _state.value.promemoria,
+                    messaggio = if (spenti) "📦 Task archiviato"
+                    else "⚠️ Archiviato, ma i promemoria non si sono spenti",
+                )
+                ricaricaTask()
+            } catch (e: Exception) {
+                Log.w(TAG, "archiviazione non riuscita", e)
+                _state.value = _state.value.copy(
+                    messaggio = "Non archiviato: ${e.messaggioBreve()}"
+                )
+            }
+        }
+    }
+
     fun riattiva(task: TsTask) {
         viewModelScope.launch {
             try {

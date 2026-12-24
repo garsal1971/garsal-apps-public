@@ -74,12 +74,13 @@ fun VistaGestione(
     onVedi: (TsTask) -> Unit,
     onModifica: (TsTask) -> Unit,
     onClona: (TsTask) -> Unit,
+    onArchivia: (TsTask) -> Unit,
     onElimina: (TsTask) -> Unit,
     onRiattiva: (TsTask) -> Unit,
 ) {
     val trovati = stato.gestione(filtri)
-    val azioni = AzioniGestione(onVedi, onModifica, onClona, onElimina, onRiattiva)
-    val larghezza = larghezzaPulsanti(listOf(VEDI, MODIFICA, CLONA, CANCELLA, RIATTIVA))
+    val azioni = AzioniGestione(onVedi, onModifica, onClona, onArchivia, onElimina, onRiattiva)
+    val larghezza = larghezzaPulsanti(listOf(VEDI, MODIFICA, CLONA, ARCHIVIA, CANCELLA, RIATTIVA))
 
     LazyColumn(
         contentPadding = PaddingValues(10.dp, 8.dp, 10.dp, 88.dp),
@@ -207,11 +208,12 @@ fun VistaGestione(
     }
 }
 
-/** Le cinque azioni di una scheda di Gestione, passate in blocco. */
+/** Le sei azioni di una scheda di Gestione, passate in blocco. */
 private data class AzioniGestione(
     val vedi: (TsTask) -> Unit,
     val modifica: (TsTask) -> Unit,
     val clona: (TsTask) -> Unit,
+    val archivia: (TsTask) -> Unit,
     val elimina: (TsTask) -> Unit,
     val riattiva: (TsTask) -> Unit,
 )
@@ -349,6 +351,7 @@ private fun SchedaGestione(
                     Pillola(MODIFICA, Palette.primary, larghezza) { azioni.modifica(task) }
                     Pillola(CLONA, Palette.muted, larghezza) { azioni.clona(task) }
                 }
+                Pillola(ARCHIVIA, Palette.secondary, larghezza) { azioni.archivia(task) }
             } else {
                 Pillola(RIATTIVA, Palette.warning, larghezza) { azioni.riattiva(task) }
             }
@@ -360,6 +363,7 @@ private fun SchedaGestione(
 private const val VEDI = "Vedi"
 private const val MODIFICA = "Modifica"
 private const val CLONA = "Clona"
+private const val ARCHIVIA = "📦 Archivia"
 private const val CANCELLA = "Cancella"
 private const val RIATTIVA = "Riattiva"
 
