@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.38.0</title>
+    <title>Tasks v19.39.0</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -1551,7 +1551,14 @@
             background: var(--secondary); color: #fff; border-color: var(--secondary);
         }
         .notif-channel-pill:not(.active):hover { border-color: var(--secondary); color: var(--secondary); }
-</style>
+
+        /* Gruppi richiudibili della Panoramica: resta il solo titolo */
+        [data-gruppo] > :first-child { cursor: pointer; user-select: none; }
+        [data-gruppo] > :first-child::before { content: '▾'; margin-right: 0.35rem; }
+        [data-gruppo].gruppo-chiuso > :first-child::before { content: '▸'; }
+        [data-gruppo].gruppo-chiuso > :first-child { margin-bottom: 0 !important; }
+        [data-gruppo].gruppo-chiuso > :not(:first-child) { display: none !important; }
+    </style>
 </head>
 <body>
 
@@ -2439,8 +2446,8 @@
     <script>
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-        const APP_VERSION = 'v19.38.0';
-        const BUILD_TIME  = '2026-12-24T14:19:00Z';
+        const APP_VERSION = 'v19.39.0';
+        const BUILD_TIME  = '2026-12-24T14:33:00Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -8061,6 +8068,35 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
             showToast('❌ Workflow fallito (' + (wfPts.task_failure || 0) + ' pt)');
         }
 
+        // ▾ Gruppi richiudibili della Panoramica (v19.39.0): un tocco sul titolo di una sezione o di
+        // una categoria la chiude. Si ricordano le CHIUSE, su questo browser: un gruppo nuovo nasce
+        // aperto. Gemella di gruppiChiusi in Panoramica.kt (là le preferenze del telefono).
+        const CHIAVE_GRUPPI_CHIUSI = 'tasks_gruppi_chiusi';
+        function gruppiChiusi() {
+            try {
+                const v = JSON.parse(localStorage.getItem(CHIAVE_GRUPPI_CHIUSI) || '[]');
+                return new Set(Array.isArray(v) ? v : []);
+            } catch (e) { return new Set(); }
+        }
+        function applicaGruppiChiusi(radice) {
+            const chiusi = gruppiChiusi();
+            radice.querySelectorAll('[data-gruppo]').forEach(g => {
+                const chiuso = chiusi.has(g.dataset.gruppo);
+                g.classList.toggle('gruppo-chiuso', chiuso);
+                const titolo = g.firstElementChild;
+                titolo.setAttribute('role', 'button');
+                titolo.setAttribute('aria-expanded', String(!chiuso));
+                titolo.onclick = () => {
+                    const ora = gruppiChiusi();
+                    const chiudi = !g.classList.contains('gruppo-chiuso');
+                    if (chiudi) ora.add(g.dataset.gruppo); else ora.delete(g.dataset.gruppo);
+                    try { localStorage.setItem(CHIAVE_GRUPPI_CHIUSI, JSON.stringify([...ora])); } catch (e) {}
+                    g.classList.toggle('gruppo-chiuso', chiudi);
+                    titolo.setAttribute('aria-expanded', String(!chiudi));
+                };
+            });
+        }
+
         // ⋯ Altre azioni (v19.34.0): sulla scheda della Panoramica resta visibile solo «Completa»
         // (o «Gestisci» / «👁 Mostra»); le altre stanno in un menù, perché in fila sforavano la scheda.
         // Le voci seguono le stesse regole di prima: clona se non workflow, fallisci se non libera
@@ -9876,7 +9912,7 @@ Per attivarle:
             
             if (overdueTasks.length > 0) {
                 html += `
-                    <div class="card dash-section" style="border-left: 4px solid var(--danger); margin-bottom: 1.5rem;">
+                    <div data-gruppo="scaduti" class="card dash-section" style="border-left: 4px solid var(--danger); margin-bottom: 1.5rem;">
                         <h2 class="dash-section-title" style="color: var(--danger); font-size: 1.4rem; font-weight: 900; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
                             ⚠️ SCADUTI (${overdueTasks.length})
                         </h2>
@@ -9889,7 +9925,7 @@ Per attivarle:
             
             if (todayTasks.length > 0) {
                 html += `
-                    <div class="card dash-section" style="border-left: 4px solid var(--primary); margin-bottom: 1.5rem;">
+                    <div data-gruppo="oggi" class="card dash-section" style="border-left: 4px solid var(--primary); margin-bottom: 1.5rem;">
                         <h2 class="dash-section-title" style="color: var(--primary); font-size: 1.4rem; font-weight: 900; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
                             🎯 OGGI (${todayTasks.length})
                         </h2>
@@ -9902,7 +9938,7 @@ Per attivarle:
             
             if (upcomingTasks.length > 0) {
                 html += `
-                    <div class="card dash-section" style="border-left: 4px solid var(--warning); margin-bottom: 1.5rem;">
+                    <div data-gruppo="prossimi" class="card dash-section" style="border-left: 4px solid var(--warning); margin-bottom: 1.5rem;">
                         <h2 class="dash-section-title" style="color: var(--warning); font-size: 1.4rem; font-weight: 900; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
                             📅 PROSSIMI (${upcomingTasks.length})
                         </h2>
@@ -9914,7 +9950,7 @@ Per attivarle:
             }
             
             if (freeRepeatTasks.length > 0) {
-                html += `<div class="card dash-section dash-section--full" style="border-left: 4px solid var(--accent); margin-bottom: 1.5rem;">
+                html += `<div data-gruppo="liberi" class="card dash-section dash-section--full" style="border-left: 4px solid var(--accent); margin-bottom: 1.5rem;">
                         <h2 class="dash-section-title" style="color: var(--accent); font-size: 1.4rem; font-weight: 900; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
                             🔄 A LIBERA RIPETIZIONE (${freeRepeatTasks.length})
                         </h2>
@@ -9949,7 +9985,7 @@ Per attivarle:
                         const catColor = cat.color;
                         
                         html += `
-                            <div class="dash-cat-group" style="margin-bottom: 1.5rem;">
+                            <div data-gruppo="liberi:${catId}" class="dash-cat-group" style="margin-bottom: 1.5rem;">
                                 <h3 class="dash-cat-title" style="color: ${catColor}; font-size: 1.2rem; font-weight: 700; margin-bottom: 0.75rem;">
                                     ${catName} (${catTasks.length})
                                 </h3>
@@ -9966,7 +10002,7 @@ Per attivarle:
 
             if (nascostiTasks.length > 0) {
                 html += `
-                    <div class="card dash-section dash-section--full" style="border-left: 4px solid var(--muted); margin-bottom: 1.5rem;">
+                    <div data-gruppo="nascosti" class="card dash-section dash-section--full" style="border-left: 4px solid var(--muted); margin-bottom: 1.5rem;">
                         <h2 class="dash-section-title" style="color: var(--muted); font-size: 1.4rem; font-weight: 900; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
                             🙈 NASCOSTI (${nascostiTasks.length})
                         </h2>
@@ -9978,7 +10014,7 @@ Per attivarle:
             }
 
             if (hiddenTasks.length > 0) {
-                html += `<div class="card dash-section dash-section--full" style="border-left: 4px solid var(--muted); margin-bottom: 1.5rem; opacity: 0.8;">
+                html += `<div data-gruppo="fuori" class="card dash-section dash-section--full" style="border-left: 4px solid var(--muted); margin-bottom: 1.5rem; opacity: 0.8;">
                         <h2 class="dash-section-title" style="color: var(--muted); font-size: 1.4rem; font-weight: 900; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
                             👁️ NON IN PANORAMICA (${hiddenTasks.length})
                         </h2>
@@ -10005,7 +10041,7 @@ Per attivarle:
                     const catColor = cat ? cat.color : 'var(--muted)';
 
                     html += `
-                        <div class="dash-cat-group" style="margin-bottom: 1.5rem;">
+                        <div data-gruppo="fuori:${catId}" class="dash-cat-group" style="margin-bottom: 1.5rem;">
                             <h3 class="dash-cat-title" style="color: ${catColor}; font-size: 1.2rem; font-weight: 700; margin-bottom: 0.75rem;">
                                 ${catName} (${catTasks.length})
                             </h3>
@@ -10022,6 +10058,7 @@ Per attivarle:
             html += `</div>`; // chiude dash-sections-grid
 
             container.innerHTML = html;
+            applicaGruppiChiusi(container);
             adattaAzioniTask();
         }
 
