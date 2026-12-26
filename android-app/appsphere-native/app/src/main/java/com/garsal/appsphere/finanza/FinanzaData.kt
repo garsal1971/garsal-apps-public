@@ -34,6 +34,8 @@ import java.net.NoRouteToHostException
 import java.net.UnknownHostException
 import java.net.URL
 import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 💰 Finanza nativa — SOLO VISUALIZZAZIONE (APK 1.0.121)
@@ -325,6 +327,20 @@ data class TxTitolo(
     val portafoglio: String?,
 )
 
+/**
+ * Il guadagno (o la perdita) di UNA vendita, in euro interi, e il giorno da cui conta.
+ * ⚠️ Conta da quando è stata REGISTRATA, se è dopo la sua data: fino ad allora lo snapshot ha
+ * ancora il titolo dentro, e il suo guadagno si conterebbe due volte.
+ */
+data class Vendita(val portafoglio: String, val giorno: String, val importo: Double)
+
+/** Cosa disegna il grafico dell'andamento: gemello di `PTF_AND_MODI` in finanza.html. */
+enum class ModoAndamento(val etichetta: String, val nota: String) {
+    TOTALE("Guadagno totale", "Guadagno dei titoli che avevi quel giorno, più quello già realizzato con le vendite. I versamenti non lo muovono. Cedole e dividendi non sono compresi."),
+    APERTI("Solo titoli in portafoglio", "Solo i titoli che hai oggi: quelli venduti del tutto sono tolti anche dai giorni passati. Cedole e dividendi non sono compresi."),
+    VALORE("Valore", "Titoli più liquidità dei fondi. Sale anche quando versi o compri."),
+}
+
 /** I periodi dei grafici: gli stessi di `TIMEFRAME_OPTS` in `finanza.html`. */
 enum class Periodo(val etichetta: String, val giorni: Long?) {
     SETTIMANA("1 Settimana", 7), MESE("1 Mese", 30), TRE_MESI("3 Mesi", 90),
@@ -541,6 +557,45 @@ object FinanzaRepository {
     } }
 
     /**
+     * Le vendite di tutti i portafogli col guadagno di ciascuna. ⚠️ Gemella di
+     * `venditeRealizzate` in finanza.html e della regola di `fnz_posizioni` (una vendita
+     * toglie costo al costo MEDIO del momento): cambiarle insieme.
+     */
+    suspend fun vendite(): List<Vendita> = withContext(Dispatchers.IO) { conRiprova {
+        class Pos(var q: Double = 0.0, var c: Double = 0.0)
+        val pos = HashMap<String, Pos>()
+        val out = mutableListOf<Vendita>()
+        var da = 0L
+        while (true) {
+            val pagina = db.from("fnz_transactions")
+                .select(Columns.raw("id,date,created_at,type,quantity,price,commission,portfolio_id,product_id")) {
+                    order("date", Order.ASCENDING)
+                    order("created_at", Order.ASCENDING)
+                    order("id", Order.ASCENDING)
+                    range(da, da + 999)
+                }.decodeList<JsonObject>()
+            for (o in pagina) {
+                val pf = o["portfolio_id"].testo() ?: continue
+                val giorno = o["date"].testo()?.take(10) ?: continue
+                val x = pos.getOrPut(pf + "|" + o["product_id"].testo()) { Pos() }
+                val q = o["quantity"].numero() ?: 0.0
+                val lordo = q * (o["price"].numero() ?: 0.0)
+                val comm = o["commission"].numero() ?: 0.0
+                if (o["type"].testo() == "BUY") { x.q += q; x.c += lordo + comm; continue }
+                val costo = if (x.q > 0) x.c / x.q * q else 0.0
+                x.q -= q; x.c -= costo
+                val scritta = runCatching {
+                    OffsetDateTime.parse(o["created_at"].testo()).atZoneSameInstant(ZoneId.of("Europe/Rome")).toLocalDate().toString()
+                }.getOrDefault(giorno)
+                out += Vendita(pf, maxOf(giorno, scritta), lordo - comm - costo)
+            }
+            if (pagina.size < 1000) break
+            da += 1000
+        }
+        out
+    } }
+
+    /**
      * Gli snapshot di un periodo col dettaglio, per l'andamento di un portafoglio.
      * ⚠️ Solo aprendo quella vista e solo sul periodo scelto: `details` porta tutte le
      * posizioni di tutti i portafogli, e un anno sono megabyte (come `caricaPtfSnapshots`).
@@ -582,6 +637,9 @@ data class FinanzaState(
     val portafoglioAperto: String? = null,
     val periodoPortafoglio: Periodo = Periodo.TRE_MESI,
     val serie: List<Snapshot>? = null,
+    val modoAndamento: ModoAndamento = ModoAndamento.TOTALE,
+    /** Le vendite col loro guadagno; null = non lette, e allora realizzato e totale non si dicono. */
+    val vendite: List<Vendita>? = null,
     val serieErrore: String? = null,
     /** Portafogli con `gestione = 'saldi'`: le loro quantità si scrivono a mano. */
     val saldi: Set<String> = emptySet(),
@@ -605,6 +663,43 @@ data class FinanzaState(
     val titoloErrore: String? = null,
 ) {
     val cumulativo: Cumulativo get() = Cumulativo.da(ultimo?.dettaglioPortafogli.orEmpty(), salSaldo)
+
+    /** Guadagno realizzato vendendo, in quota. ⚠️ Un portafoglio a saldi non ha vendite che contino. */
+    fun realizzato(lista: List<PortafoglioSnap>): Double? = vendite?.let { v ->
+        lista.filter { it.id !in saldi }.sumOf { p ->
+            v.filter { it.portafoglio == p.id }.sumOf { it.importo } * p.possessoPct / 100
+        }
+    }
+
+    /**
+     * L'andamento in quota di un portafoglio, o (null) di tutti sommati. Gemella di
+     * `ptfSerieSnapshot` in finanza.html: cambiarle insieme.
+     */
+    fun andamento(portafoglio: String?): List<Pair<String, Double?>> {
+        val oggi = ultimo?.dettaglioPortafogli.orEmpty()
+            .filter { portafoglio == null || it.id == portafoglio }
+            .flatMap { p -> p.posizioni.map { it.simbolo } }.toSet()
+        val perPtf = vendite.orEmpty().filter { it.portafoglio !in saldi }.groupBy { it.portafoglio }
+        return serie.orEmpty().map { sn ->
+            val valori = sn.dettaglioPortafogli
+                .filter { portafoglio == null || it.id == portafoglio }
+                .mapNotNull { p ->
+                    val own = p.possessoPct / 100
+                    when (modoAndamento) {
+                        ModoAndamento.VALORE -> p.valore
+                        ModoAndamento.TOTALE -> p.pnl?.let { v ->
+                            v + perPtf[p.id].orEmpty().filter { it.giorno <= sn.data }.sumOf { it.importo } * own
+                        }
+                        // Si tolgono i venduti invece di sommare i rimasti: negli snapshot a
+                        // saldi il P&L per titolo non c'è, e sommando sparirebbe tutto.
+                        ModoAndamento.APERTI -> p.pnl?.let { v ->
+                            v - p.posizioni.filter { it.simbolo !in oggi }.sumOf { it.pnl ?: 0.0 } * own
+                        }
+                    }
+                }
+            sn.data to (if (valori.isEmpty()) null else valori.sum())
+        }
+    }
 
     /** La liquidità dei portafogli (in quota) nello snapshot: si sposta nella scheda 💶. */
     fun liquiditaDi(sn: Snapshot?): Double? = sn?.dettaglioPortafogli?.let { l ->
@@ -681,7 +776,7 @@ class FinanzaViewModel : ViewModel() {
                 if (errore == null || conPrezzi) leggi()
             }
             _state.value = _state.value.copy(aggiornamento = false, fase = null, caricamento = false, serie = null)
-            _state.value.portafoglioAperto?.let { caricaSerie() }
+            if (_state.value.portafoglioAperto != null || _state.value.cumulAperto) caricaSerie()
         }
     }
 
@@ -696,6 +791,9 @@ class FinanzaViewModel : ViewModel() {
                 caricamento = false,
             )
             _state.value = _state.value.copy(salSaldo = FinanzaRepository.salSaldo())
+            runCatching { FinanzaRepository.vendite() }
+                .onSuccess { _state.value = _state.value.copy(vendite = it) }
+                .onFailure { Log.w(TAG, "vendite non lette", it) }
             runCatching { FinanzaRepository.saldi() }
                 .onSuccess { (pf, reg, mon) -> _state.value = _state.value.copy(saldi = pf, registro = reg, monete = mon) }
                 .onFailure { Log.w(TAG, "registro saldi non letto", it) }
@@ -727,7 +825,7 @@ class FinanzaViewModel : ViewModel() {
                 }
                 leggi()
                 _state.value = _state.value.copy(serie = null)
-                _state.value.portafoglioAperto?.let { caricaSerie() }
+                if (_state.value.portafoglioAperto != null || _state.value.cumulAperto) caricaSerie()
             } catch (e: Exception) {
                 Log.w(TAG, "saldo non scritto", e)
                 _state.value = _state.value.copy(errore = "Non salvato: " + e.testoFinanza())
@@ -739,7 +837,12 @@ class FinanzaViewModel : ViewModel() {
 
     fun vista(v: VistaFinanza) { _state.value = _state.value.copy(vista = v, portafoglioAperto = null, cumulAperto = false, titoloCumul = null, titoloPortafoglio = null) }
 
-    fun apriCumulativo(aperto: Boolean) { _state.value = _state.value.copy(cumulAperto = aperto, titoloCumul = null) }
+    fun apriCumulativo(aperto: Boolean) {
+        _state.value = _state.value.copy(cumulAperto = aperto, titoloCumul = null)
+        if (aperto && _state.value.serie == null) caricaSerie()
+    }
+
+    fun modoAndamento(m: ModoAndamento) { _state.value = _state.value.copy(modoAndamento = m) }
 
     fun apriTitoloCumul(simbolo: String?) {
         _state.value = _state.value.copy(titoloCumul = simbolo)

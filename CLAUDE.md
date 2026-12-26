@@ -3164,7 +3164,7 @@ serviva era l'andamento — e il codice sta nella storia di git (`allocBarHtml` 
 Resta invece la correzione che ne è uscita: `drawChart` **ripete** la tavolozza oltre la nona fetta
 invece di finirla con uno `slice`, che lasciava senza colore le posizioni dalla decima in poi.
 
-### 📈 Guadagno in corso, realizzato e totale (Finanza v1.52.0, solo web)
+### 📈 Guadagno in corso, realizzato e totale (Finanza v1.52.0, APK 1.0.201)
 
 Nel dettaglio di un portafoglio e nel Σ Cumulativo tre numeri in quota: **P&L in corso** (titoli che
 si hanno), **Realizzato vendendo**, **Guadagno totale** (la somma). Il grafico «Andamento» sta ora in
@@ -3177,6 +3177,9 @@ guadagno totale (di partenza) · guadagno dei soli titoli in portafoglio · valo
   snapshot ha ancora il titolo.
 - «Soli titoli in portafoglio» toglie i titoli che oggi non si hanno **anche dai giorni passati**.
 - Cedole e dividendi restano fuori (esistono solo BUY e SELL). Snapshot e tabelle non cambiano.
+- **Nativo**: `FinanzaRepository.vendite`, `FinanzaState.realizzato` / `andamento` e `SchedaAndamento`,
+  gemelle di `venditeRealizzate` / `realizzatoPortafoglio` / `ptfSerieSnapshot` / `ptfAndamentoHtml`.
+  Il realizzato di qua è la somma delle vendite; se non si leggono, realizzato e totale sono «—».
 
 ### Σ Il portafoglio CUMULATIVO (virtuale, solo lettura)
 

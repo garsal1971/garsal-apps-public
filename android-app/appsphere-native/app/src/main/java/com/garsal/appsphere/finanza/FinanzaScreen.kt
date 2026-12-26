@@ -562,6 +562,49 @@ private fun androidx.compose.foundation.lazy.LazyListScope.portafogli(s: Finanza
     }
 }
 
+/** Quanto si è guadagnato vendendo, e la somma col P&L in corso: «—» se le vendite non si sono lette. */
+@Composable
+private fun RigheRealizzato(pnl: Double?, realizzato: Double?) {
+    val totale = if (pnl != null && realizzato != null) pnl + realizzato else null
+    Riga("Realizzato vendendo", eur(realizzato), coloreSegno(realizzato))
+    Riga("Guadagno totale", eur(totale), coloreSegno(totale))
+}
+
+/** L'andamento di un portafoglio, o (`portafoglio` null) del Σ cumulativo. Gemella di `ptfAndamentoHtml`. */
+@Composable
+private fun SchedaAndamento(s: FinanzaState, vm: FinanzaViewModel, portafoglio: String?, colore: Color) {
+    Scheda {
+        Titolo("Andamento (quota)")
+        Tendina(
+            etichetta = "Mostra",
+            scelto = s.modoAndamento.etichetta,
+            voci = ModoAndamento.entries.map { it.name to it.etichetta },
+        ) { vm.modoAndamento(ModoAndamento.valueOf(it)) }
+        Tendina(
+            etichetta = "Periodo",
+            scelto = s.periodoPortafoglio.etichetta,
+            voci = Periodo.entries.map { it.name to it.etichetta },
+        ) { vm.periodoPortafoglio(Periodo.valueOf(it)) }
+        when {
+            s.serie == null -> CircularProgressIndicator(color = Palette.topBar, modifier = Modifier.size(24.dp))
+            s.serieErrore != null -> Text("⚠️ ${s.serieErrore}", color = Palette.danger)
+            // Senza le vendite il «totale» sarebbe il solo P&L in corso: meglio dirlo.
+            s.modoAndamento == ModoAndamento.TOTALE && s.vendite == null ->
+                Text("Vendite non ancora lette: riprova col ⟳.", color = Palette.muted)
+            else -> {
+                val punti = s.andamento(portafoglio)
+                Grafico(punti, colore)
+                val validi = punti.mapNotNull { it.second }
+                if (validi.size >= 2) {
+                    val diff = validi.last() - validi.first()
+                    Riga("Nel periodo", eur(diff), coloreSegno(diff))
+                }
+                Text(s.modoAndamento.nota, color = Palette.muted, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
 private fun androidx.compose.foundation.lazy.LazyListScope.dettaglioPortafoglio(
     pf: PortafoglioSnap, s: FinanzaState, vm: FinanzaViewModel,
     onAggiorna: (String?) -> Unit, onElimina: (SaldoRiga) -> Unit,
@@ -585,31 +628,14 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dettaglioPortafoglio(
                 }
             } else {
                 Riga("Investito", eur(pf.costo))
-                Riga("P&L", eur(pf.pnl), coloreSegno(pf.pnl), sotto = pct(pf.pnlPct), sottoColore = coloreSegno(pf.pnl))
+                Riga("P&L in corso", eur(pf.pnl), coloreSegno(pf.pnl), sotto = pct(pf.pnlPct), sottoColore = coloreSegno(pf.pnl))
+                RigheRealizzato(pf.pnl, s.realizzato(listOf(pf)))
                 Text("Possesso: ${NUM.format(pf.possessoPct)} % · P&L sui soli titoli: la liquidità non guadagna né perde.",
                     color = Palette.muted, fontSize = 12.sp)
             }
         }
     }
-    item {
-        Scheda {
-            Titolo("Andamento del valore (quota)")
-            Tendina(
-                etichetta = "Periodo",
-                scelto = s.periodoPortafoglio.etichetta,
-                voci = Periodo.entries.map { it.name to it.etichetta },
-            ) { vm.periodoPortafoglio(Periodo.valueOf(it)) }
-            val serie = s.serie
-            when {
-                serie == null -> CircularProgressIndicator(color = Palette.topBar, modifier = Modifier.size(24.dp))
-                s.serieErrore != null -> Text("⚠️ ${s.serieErrore}", color = Palette.danger)
-                else -> Grafico(
-                    serie.map { sn -> sn.data to sn.dettaglioPortafogli.firstOrNull { it.id == pf.id }?.valore },
-                    coloreDaHex(pf.colore) ?: Palette.topBar,
-                )
-            }
-        }
-    }
+    item { SchedaAndamento(s, vm, pf.id, coloreDaHex(pf.colore) ?: Palette.topBar) }
     item { Titolo("Posizioni (${pf.posizioni.size})") }
     if (pf.posizioni.isEmpty()) item { Text("Nessun titolo: solo liquidità.", color = Palette.muted) }
     items(pf.posizioni, key = { it.simbolo + it.nome }) { h ->
@@ -803,9 +829,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.cumulativo(s: Finanza
             Riga("Titoli", eur(c.totTitoli))
             Riga("di cui liquidità", eur(c.liquidita))
             Riga("Investito", eur(c.investito))
-            Riga("P&L", eur(c.pnl), coloreSegno(c.pnl), sotto = pct(c.pnlPct), sottoColore = coloreSegno(c.pnl))
+            Riga("P&L in corso", eur(c.pnl), coloreSegno(c.pnl), sotto = pct(c.pnlPct), sottoColore = coloreSegno(c.pnl))
+            RigheRealizzato(c.pnl, s.realizzato(s.ultimo?.dettaglioPortafogli.orEmpty()))
         }
     }
+    item { SchedaAndamento(s, vm, null, Palette.topBar) }
     // Filtro per tipo: cambia solo le righe, i numeri qui sopra restano sul totale.
     val tipi = c.titoli.mapNotNull { it.tipo }.distinct().sorted()
     val tipo = s.cumulTipo?.takeIf { it in tipi }
