@@ -3164,6 +3164,20 @@ serviva era l'andamento — e il codice sta nella storia di git (`allocBarHtml` 
 Resta invece la correzione che ne è uscita: `drawChart` **ripete** la tavolozza oltre la nona fetta
 invece di finirla con uno `slice`, che lasciava senza colore le posizioni dalla decima in poi.
 
+### 📈 Guadagno in corso, realizzato e totale (Finanza v1.52.0, solo web)
+
+Nel dettaglio di un portafoglio e nel Σ Cumulativo tre numeri in quota: **P&L in corso** (titoli che
+si hanno), **Realizzato vendendo**, **Guadagno totale** (la somma). Il grafico «Andamento» sta ora in
+tutt'e due le viste (`ptfAndamentoHtml`, `null` = Cumulativo), con la tendina `S.ptfAndModo`:
+guadagno totale (di partenza) · guadagno dei soli titoli in portafoglio · valore (com'era prima).
+- Il realizzato di oggi = costo delle posizioni − `speso` di `fnz_liquidita` (`realizzatoPortafoglio`).
+  ⚠️ Per il grafico `venditeRealizzate` rifà il costo medio vendita per vendita: gemella di
+  `fnz_posizioni`, da cambiare insieme.
+- ⚠️ Una vendita conta dal giorno in cui è **registrata**, se è dopo la sua data: fino ad allora lo
+  snapshot ha ancora il titolo.
+- «Soli titoli in portafoglio» toglie i titoli che oggi non si hanno **anche dai giorni passati**.
+- Cedole e dividendi restano fuori (esistono solo BUY e SELL). Snapshot e tabelle non cambiano.
+
 ### Σ Il portafoglio CUMULATIVO (virtuale, solo lettura)
 
 (27 novembre 2026, Finanza v1.33.0.) In 💼 Portafogli, sopra tutti gli altri, una scheda

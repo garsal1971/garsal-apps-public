@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.51.1</title>
+  <title>GarsalFinanza v1.52.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -640,8 +640,8 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.51.1';
-const APP_BUILD   = '2026-12-23T10:00:00Z';
+const APP_VERSION = 'v1.52.0';
+const APP_BUILD   = '2026-12-26T10:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -699,6 +699,7 @@ const S = {
   // L'andamento di un portafoglio: il periodo scelto e gli snapshot già letti.
   // `righe` porta `details`, che è pesante: si legge una volta per periodo.
   ptfSnapTf: '3m',
+  ptfAndModo: 'totale',   // andamento: 'totale' | 'aperti' | 'valore' (vedi ptfSerieSnapshot)
   ptfSnaps: { tf: null, righe: null, errore: null, inCorso: false },
   chartPctView: false,
   chartSplitView: true,
@@ -2368,32 +2369,98 @@ async function caricaPtfSnapshots() {
     if (S.ptfSnapTf === tf) S.ptfSnaps = { tf, righe: null, errore: e.message, inCorso: false };
   }
 }
-// Una riga per snapshot, col valore di QUEL portafoglio — `null` dove non c'era.
-function ptfSerieSnapshot(portfolioId) {
+/* ── Guadagno realizzato ──
+   Quanto si è guadagnato o perso con le VENDITE, in euro interi (non in quota).
+   ⚠️ Il numero di oggi viene dalle due RPC e non da un conto rifatto qui: costo delle
+   posizioni aperte − speso netto = (incassato) − (costo di quel che si è venduto).
+   Un portafoglio a saldi non ha vendite che contino: zero. */
+function realizzatoPortafoglio(p) {
+  if (isSaldi(p)) return 0;
+  return computeHoldings(p.id).reduce((s, h) => s + h.costBasis, 0) - portfolioNetSpent(p.id);
+}
+/* Le stesse vendite UNA PER UNA, col loro giorno: serve al grafico, che deve sapere da quando
+   ciascuna conta. ⚠️ Regola gemella di `fnz_posizioni` (la vendita toglie costo al costo MEDIO
+   del momento): la loro somma deve dare `realizzatoPortafoglio`.
+   ⚠️ Una vendita conta dal giorno in cui è stata REGISTRATA, se è dopo la sua data: fino ad
+   allora lo snapshot ha ancora il titolo dentro, e il suo guadagno si conterebbe due volte. */
+function venditeRealizzate(p) {
+  if (isSaldi(p)) return [];
+  const pos = new Map(), out = [];
+  const txs = S.transactions.filter(t => t.portfolio_id === p.id).sort((a, b) =>
+    String(a.date).localeCompare(String(b.date)) || String(a.created_at).localeCompare(String(b.created_at)));
+  for (const t of txs) {
+    const x = pos.get(t.product_id) || { q: 0, c: 0 };
+    pos.set(t.product_id, x);
+    const q = Number(t.quantity), lordo = q * Number(t.price), comm = Number(t.commission) || 0;
+    if (t.type === 'BUY') { x.q += q; x.c += lordo + comm; continue; }
+    const costo = x.q > 0 ? x.c / x.q * q : 0;
+    x.q -= q; x.c -= costo;
+    const giorno = String(t.date).slice(0, 10);
+    const scritta = t.created_at ? isoLocaleData(new Date(t.created_at)) : giorno;
+    out.push({ giorno: scritta > giorno ? scritta : giorno, importo: lordo - comm - costo });
+  }
+  return out;
+}
+const PTF_AND_MODI = [
+  ['totale', 'Guadagno totale'],
+  ['aperti', 'Solo titoli in portafoglio'],
+  ['valore', 'Valore'],
+];
+/* Una riga per snapshot, in quota: di un portafoglio, o di tutti sommati (`portfolio` null, il
+   Cumulativo). `null` dove quel giorno il dato non c'era.
+   - valore: `total_value` di quel giorno, liquidità compresa;
+   - totale: il P&L di quel giorno + il realizzato fino a quel giorno;
+   - aperti: il P&L di quel giorno SENZA i titoli che oggi non si hanno più. ⚠️ Si tolgono i
+     venduti dal P&L invece di sommare i rimasti: negli snapshot di un portafoglio a saldi il P&L
+     per titolo non c'è, e sommando i rimasti sparirebbe tutto. Così una vendita completa non
+     lascia nessun gradino; una vendita parziale sì. */
+function ptfSerieSnapshot(portfolio, modo) {
+  const lista = portfolio ? [portfolio] : S.portfolios;
+  const oggi = new Set(lista.flatMap(p => computeHoldings(p.id).map(h => h.product.symbol)));
+  const vendite = new Map(lista.map(p => [p.id, venditeRealizzate(p)]));
+  const num = v => v == null || !Number.isFinite(Number(v)) ? null : Number(v);
   return (S.ptfSnaps.righe || []).map(r => {
-    const p = (r.details?.portfolios || []).find(x => x.id === portfolioId);
-    return { snapshot_date: r.snapshot_date, valore: p && p.total_value != null ? parseFloat(p.total_value) : null };
+    const ptf = (r.details?.portfolios || []).filter(x => !portfolio || x.id === portfolio.id);
+    let tot = null;
+    for (const x of ptf) {
+      let v = num(modo === 'valore' ? x.total_value : x.pnl);
+      if (v == null) continue;
+      const own = (num(x.ownership_pct) || 100) / 100;
+      if (modo === 'totale')
+        for (const w of vendite.get(x.id) || []) { if (w.giorno <= r.snapshot_date) v += w.importo * own; }
+      if (modo === 'aperti')
+        for (const h of x.holdings || []) { if (!oggi.has(h.symbol)) v -= (num(h.pnl) || 0) * own; }
+      tot = (tot ?? 0) + v;
+    }
+    return { snapshot_date: r.snapshot_date, valore: tot };
   });
 }
+// `portfolio` null = il Cumulativo.
 function ptfAndamentoHtml(portfolio) {
+  const modo = S.ptfAndModo;
   const tfSel = `<select class="tf-select" data-action="set-ptf-tf">
     ${TIMEFRAME_OPTS.map(o => `<option value="${o.tf}"${S.ptfSnapTf === o.tf ? ' selected' : ''}>${o.label}</option>`).join('')}
   </select>`;
-  const testa = `<div class="card-header-row" style="gap:10px">
-    <div class="card-title">Andamento del valore (quota)</div>${tfSel}
+  const testa = `<div class="card-header-row" style="gap:10px;flex-wrap:wrap">
+    <div class="card-title">Andamento (quota)</div>
+    <div class="hstack gap-8" style="flex-wrap:wrap;min-width:0;max-width:100%">
+      <select class="tf-select" data-action="set-ptf-modo" style="max-width:100%">
+        ${PTF_AND_MODI.map(([k, l]) => `<option value="${k}"${modo === k ? ' selected' : ''}>${l}</option>`).join('')}
+      </select>${tfSel}
+    </div>
   </div>`;
   if (S.ptfSnaps.inCorso || S.ptfSnaps.tf !== S.ptfSnapTf)
     return testa + `<div class="empty-sm">Leggo gli snapshot…</div>`;
   if (S.ptfSnaps.errore)
     return testa + `<div class="empty-sm">Non ho potuto leggere gli snapshot: ${esc(S.ptfSnaps.errore)}</div>`;
 
-  const dati = ptfSerieSnapshot(portfolio.id);
+  const dati = ptfSerieSnapshot(portfolio, modo);
   const validi = dati.filter(d => d.valore != null);
   if (validi.length < 2) return testa + `<div class="empty-sm">${validi.length
     ? 'Un solo snapshot nel periodo: per una linea ne servono almeno due.'
-    : 'Nessuno snapshot di questo portafoglio nel periodo. Gli snapshot si scrivono aprendo Finanza, e il job delle 23:00 ne fa uno al giorno.'}</div>`;
+    : 'Nessuno snapshot leggibile nel periodo. Gli snapshot si scrivono aprendo Finanza, e il job delle 23:00 ne fa uno al giorno.'}</div>`;
 
-  const serie = { key: 'ptf', label: portfolio.name, field: 'valore', color: portfolio.color || '#4f46e5' };
+  const serie = { key: 'ptf', label: portfolio?.name || 'Cumulativo', field: 'valore', color: portfolio?.color || '#4f46e5' };
   /* ⚠️ Il `viewBox` segue la LARGHEZZA VERA della finestra, e non è un vezzo: l'SVG è
      disegnato con `preserveAspectRatio="none"`, quindi riempie il riquadro **deformando**
      quel che c'è dentro. Con una larghezza fissa da 800, su un telefono da 360 px le date
@@ -2412,7 +2479,8 @@ function ptfAndamentoHtml(portfolio) {
 
   const primo = validi[0], ultimo = validi[validi.length - 1];
   const diff = ultimo.valore - primo.valore;
-  const pct  = primo.valore ? diff / Math.abs(primo.valore) * 100 : null;
+  // La % ha senso sul valore, non su un guadagno: da 10 a 30 € sarebbe «+200%».
+  const pct  = modo === 'valore' && primo.valore ? diff / Math.abs(primo.valore) * 100 : null;
   return testa + `
     <svg class="pnetto-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${svg}</svg>
     <p class="text-muted text-sm" style="margin-top:8px">
@@ -2420,7 +2488,21 @@ function ptfAndamentoHtml(portfolio) {
       al ${fmtDate(ultimo.snapshot_date)} <span class="mono">${fmtEUR(ultimo.valore)}</span>:
       <span class="mono fw-600 ${pnlCls(diff)}">${diff >= 0 ? '+' : ''}${fmtEUR(diff)}${pct != null ? ` (${fmtPct(pct)})` : ''}</span>
       · ${validi.length} giorn${validi.length === 1 ? 'o' : 'i'} in archivio
-    </p>`;
+    </p>
+    <p class="text-muted text-sm">${{
+      totale: 'Guadagno dei titoli che avevi quel giorno, più quello già realizzato con le vendite. I versamenti non lo muovono. Cedole e dividendi non sono compresi.',
+      aperti: 'Solo i titoli che hai oggi: quelli venduti del tutto sono tolti anche dai giorni passati. Cedole e dividendi non sono compresi.',
+      valore: `Titoli più liquidità${portfolio ? '' : ' dei fondi, senza il Conto Spese Personali'}. Sale anche quando versi o compri.`,
+    }[modo]}</p>`;
+}
+/* Il riquadro si riempie DOPO che la vista è a schermo, e solo se la si sta ancora guardando. */
+function aggiornaAndamento(portfolio) {
+  if (S.ptfSnaps.tf === S.ptfSnapTf && !S.ptfSnaps.errore) return;
+  caricaPtfSnapshots().then(() => {
+    if (portfolio ? S.view === 'portafoglio-detail' && S.portfolioId === portfolio.id
+                  : S.view === 'portafoglio-cumulativo')
+      setHtml(portfolio ? 'ptf-andamento' : 'cumul-andamento', ptfAndamentoHtml(portfolio));
+  });
 }
 /* Il registro degli aggiornamenti di un portafoglio a saldi, dal più recente: per ogni riga la
    quantità scritta e di quanto è cambiata rispetto alla volta prima per quella moneta.
@@ -2555,13 +2637,14 @@ async function leggiSaldoSal() {
 }
 function cumulativoStats() {
   const righe = new Map();
-  let cash = 0, versato = 0, valoreSenzaCostoEscluso = 0;
+  let cash = 0, versato = 0, valoreSenzaCostoEscluso = 0, realizzato = 0;
   // IN QUOTA, come gli altri portafogli: gli importi si moltiplicano per il possesso %
   // di ciascun portafoglio; quantità e prezzi restano interi (come in renderPortafoglioDetail).
   for (const p of S.portfolios) {
     const own = (parseFloat(p.ownership_percentage) || 100) / 100;
     const h = computeHoldings(p.id);
     cash += computePortfolioCash(p.id) * own;
+    realizzato += realizzatoPortafoglio(p) * own;
     const vIntero = versatoSaldi(p);
     const v = vIntero != null ? vIntero * own : null;
     if (v != null) versato += v;
@@ -2603,7 +2686,7 @@ function cumulativoStats() {
   const contoSal = S.salSaldo ? Number(S.salSaldo.importo) : 0;
   return {
     titoli, cash: cash + contoSal, cashFondi: cash, contoSal, salSaldo: S.salSaldo || null,
-    totTitoli, totale: totTitoli + cash + contoSal, investito, pnl,
+    totTitoli, totale: totTitoli + cash + contoSal, investito, pnl, realizzato,
     pnlPct: investito > 0 ? pnl / investito * 100 : null,
     dailyPct: prevClose > 0 ? (totTitoli - prevClose) / prevClose * 100 : null,
   };
@@ -2732,9 +2815,12 @@ function renderPortafoglioCumulativo() {
       ${kpi('Valore in quota', fmtEUR(c.totale), 'neutral')}
       ${c.cash > 0 ? kpi('di cui liquidità', fmtEUR(c.cash), 'neutral') : ''}
       ${kpi('Investito', fmtEUR(c.investito), 'neutral')}
-      ${kpi('P&amp;L', `${fmtEUR(c.pnl)}${c.pnlPct != null ? ` · ${fmtPct(c.pnlPct)}` : ''}`, pnlCls(c.pnl))}
+      ${kpi('P&amp;L in corso', `${fmtEUR(c.pnl)}${c.pnlPct != null ? ` · ${fmtPct(c.pnlPct)}` : ''}`, pnlCls(c.pnl))}
+      ${kpi('Realizzato vendendo', fmtEUR(c.realizzato), pnlCls(c.realizzato))}
+      ${kpi('Guadagno totale', fmtEUR(c.pnl + c.realizzato), pnlCls(c.pnl + c.realizzato))}
       ${kpi('Var. % 1d', fmtPct(c.dailyPct), pnlCls(c.dailyPct))}
     </div>
+    <div class="card mb-16" id="cumul-andamento">${ptfAndamentoHtml(null)}</div>
     <div class="card mb-16">
       <div class="card-title">Posizioni (titoli uguali uniti) · andamento del prezzo a
         <select class="form-input form-select" data-action="cumul-spark" style="display:inline-block;width:auto;padding:2px 28px 2px 8px;font-size:inherit">
@@ -2797,6 +2883,7 @@ function renderPortafoglioCumulativo() {
           </tr>` : ''}
         </tbody></table></div>`}
     </div>`);
+  aggiornaAndamento(null);
 }
 /* ── Σ Il cumulativo in PDF ───────────────────────────────────────────────────
    Gli stessi numeri della tabella (cumulativoStats), con lo stesso filtro Tipo:
@@ -3069,6 +3156,7 @@ function renderPortafoglioDetail() {
   const totalInvestito = versato != null ? totalCost + versato * own : totalCost;
   const totalPnl  = versato != null ? totalTitoli - totalInvestito : totalTitoli - totalSenzaCosto - totalCost;
   const totalPct  = totalInvestito > 0 ? (totalPnl / totalInvestito) * 100 : 0;
+  const realizzato = realizzatoPortafoglio(portfolio) * own;
   const totalDailyPnl = holdings.reduce((s, h) => s + (h.pd?.change_amt != null ? h.pd.change_amt * h.qty * own : 0), 0);
   const totalDailyPct = (totalTitoli - totalDailyPnl) > 0 ? (totalDailyPnl / (totalTitoli - totalDailyPnl)) * 100 : 0;
   const totalTax  = holdings.reduce((s, h) => s + h.taxDue, 0) * own;
@@ -3104,7 +3192,9 @@ function renderPortafoglioDetail() {
       ${kpi('P&amp;L (quota)', `${fmtEUR(totalPnl)} · ${fmtPct(totalPct)}`, pnlCls(totalPnl))}` : ''}
       ${kpi('Var. % 1d', fmtPct(totalDailyPct), pnlCls(totalDailyPct))}` : `
       ${kpi('Investito (quota)',          fmtEUR(totalInvestito), 'neutral')}
-      ${kpi('P&amp;L (quota)',            fmtEUR(totalPnl),  pnlCls(totalPnl))}
+      ${kpi('P&amp;L in corso (quota)',   fmtEUR(totalPnl),  pnlCls(totalPnl))}
+      ${kpi('Realizzato vendendo (quota)', fmtEUR(realizzato), pnlCls(realizzato))}
+      ${kpi('Guadagno totale (quota)', fmtEUR(totalPnl + realizzato), pnlCls(totalPnl + realizzato))}
       <div class="kpi-card" data-action="toggle-ptf-pnl-mode" style="cursor:pointer" title="${S.ptfPnlMode === 'daily' ? 'Clicca per rendimento totale' : 'Clicca per rendimento giornaliero'}">
         <div class="kpi-label">${S.ptfPnlMode === 'daily' ? 'Var. % 1d ⇄' : 'Rendimento ⇄'}</div>
         <div class="kpi-value mono ${S.ptfPnlMode === 'daily' ? pnlCls(totalDailyPct) : pnlCls(totalPct)}">${S.ptfPnlMode === 'daily' ? fmtPct(totalDailyPct) : fmtPct(totalPct)}</div>
@@ -3205,12 +3295,7 @@ function renderPortafoglioDetail() {
   // arrivata dopo un cambio di vista scriverebbe in un riquadro che non c'è più.
   // ⚠️ Un errore si riprova riaprendo la vista (o col 🔄): una rete storta di un momento
   // non deve lasciare quel riquadro spento finché non si cambia periodo.
-  if (S.ptfSnaps.tf !== S.ptfSnapTf || S.ptfSnaps.errore) {
-    caricaPtfSnapshots().then(() => {
-      if (S.view === 'portafoglio-detail' && S.portfolioId === portfolio.id)
-        setHtml('ptf-andamento', ptfAndamentoHtml(portfolio));
-    });
-  }
+  aggiornaAndamento(portfolio);
 }
 /* ══════════════ 📥 DA CONFERMARE ═══════════════════════════════
    Le operazioni lette dalle note informative di Directa (attività programmata
@@ -10685,10 +10770,13 @@ document.addEventListener('change', e => {
     renderProgressione();
     return;
   }
-  const ptfTf = e.target.closest('select[data-action="set-ptf-tf"]');
+  const ptfTf = e.target.closest('select[data-action="set-ptf-tf"], select[data-action="set-ptf-modo"]');
   if (ptfTf) {
-    S.ptfSnapTf = ptfTf.value;
-    renderPortafoglioDetail();
+    if (ptfTf.dataset.action === 'set-ptf-tf') S.ptfSnapTf = ptfTf.value;
+    else S.ptfAndModo = ptfTf.value;
+    const p = S.view === 'portafoglio-cumulativo' ? null : S.portfolios.find(x => x.id === S.portfolioId);
+    setHtml(p ? 'ptf-andamento' : 'cumul-andamento', ptfAndamentoHtml(p));
+    aggiornaAndamento(p);
     return;
   }
   const sparkSel = e.target.closest('select[data-action="cumul-spark"]');
