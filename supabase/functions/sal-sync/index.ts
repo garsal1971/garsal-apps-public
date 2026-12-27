@@ -1,5 +1,5 @@
 // ============================================================
-// sal-sync v1.3.0 — sincronizzazione del Conto Personale (Spese Personali) e del conto di Ada
+// sal-sync v1.4.0 — sincronizzazione del Conto Personale (Spese Personali) e del conto di Ada
 //
 // ⚠️ Due conti, una regola sola: il corpo { conto: 'ada' } sceglie Spese Ada (tabelle ada_*,
 // uso 'spese_ada', SOLO LE USCITE, e solo la carta salvata in cm_settings.ada_carta se c'è;
@@ -30,14 +30,23 @@
 // 🔔 Se una rata è entrata si chiama prestiti-promemoria, che avvisa Rosa. { silenzioso: true }
 // (solo service role) è lei che rilegge il conto prima di un avviso di ritardo: niente notifiche
 // e niente richiamo.
+// 📈 Solo Conto Personale: i movimenti su titoli (regole in _shared/titoli.ts, da TITOLI_DAL in poi)
+// diventano cedole e dividendi in fnz_proventi, da soli, e acquisti e vendite in
+// fnz_pending_transactions (source 'unicredit'), da confermare in Finanza: la causale non dice le
+// quote. Una già registrata con lo stesso importo si aggancia in silenzio; con un importo diverso
+// si propone di allinearla. { soloTitoli: true } rifà solo questo passo, senza leggere la banca:
+// lo chiama Finanza dopo che si è abbinato un codice nuovo.
 // ============================================================
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { createEnableBankingJWT, psuHeaders } from '../_shared/enable-banking.ts';
 import { leggiMovimenti, type Saldo } from '../_shared/eb-movimenti.ts';
 import { abbinaRate } from '../_shared/crediti.ts';
+import { dividi, giaRegistrata, leggiCausale } from '../_shared/titoli.ts';
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
+// Prima di questa data i movimenti su titoli sono stati registrati a mano: non si ripropongono.
+const TITOLI_DAL = '2026-06-01';
 const DUP_MARGINE = 3;          // giorni: lo stesso default della pagina
 const SOVRAPPOSIZIONE = 7;      // si rilegge da 7 giorni prima dell'ultimo movimento in archivio
 const PRIMA_VOLTA = 90;         // senza movimenti in archivio: gli ultimi 90 giorni
@@ -116,7 +125,7 @@ Deno.serve(async (req) => {
   const daJob = role === 'service_role';
   if (!daJob && !(role === 'authenticated' && sub)) return json({ error: { message: 'Non autorizzato.' } }, 401);
 
-  let body: { dateFrom?: string; conto?: string; silenzioso?: boolean } = {};
+  let body: { dateFrom?: string; conto?: string; silenzioso?: boolean; soloTitoli?: boolean } = {};
   try { body = await req.json(); } catch { /* corpo vuoto: va bene */ }
   const C = CONTI[body.conto || 'sal'];
   if (!C) return json({ error: { message: `Conto sconosciuto: ${body.conto}` } }, 400);
@@ -134,6 +143,12 @@ Deno.serve(async (req) => {
     }
     return out;
   };
+
+  if (body.soloTitoli) {
+    if (daJob || !sub) return json({ error: { message: 'soloTitoli vuole un utente.' } }, 400);
+    try { return json({ ok: true, version: VERSION, titoli: await registraTitoli(sb, sub, leggiTutto) }); }
+    catch (e) { return json({ ok: false, error: { message: (e as Error).message || String(e) } }, 500); }
+  }
 
   try {
     // I conti da sincronizzare: per un utente il suo più recente, per il job uno per utente.
@@ -252,6 +267,8 @@ Deno.serve(async (req) => {
           // Un guasto qui non deve far risultare fallita un'importazione riuscita.
           try { esito.rate = await registraRate(sb, userId, leggiTutto); }
           catch (e) { esito.rate_errore = (e as Error).message || String(e); console.warn('[sal-sync] rate dei crediti', esito.rate_errore); }
+          try { esito.titoli = await registraTitoli(sb, userId, leggiTutto); }
+          catch (e) { esito.titoli_errore = (e as Error).message || String(e); console.warn('[sal-sync] titoli', esito.titoli_errore); }
         }
 
         await sb.from('cm_sync_log').insert({
@@ -317,6 +334,107 @@ async function registraRate(sb: any, userId: string, leggiTutto: (q: () => any) 
   return (ins || []).map((p: any) => ({ credito: crediti.find((c: any) => c.id === p.credit_id)?.name, data: p.data, importo: Number(p.importo) }));
 }
 
+/** Cedole, dividendi, acquisti e vendite dal conto a Finanza. Torna cosa è entrato e cosa aspetta. */
+async function registraTitoli(sb: any, userId: string, leggiTutto: (q: () => any) => Promise<any[]>) {
+  const ok = ({ data, error }: any) => { if (error) throw error; return data; };
+  const movimenti = await leggiTutto(() => sb.from('sal_transactions').select('id,date,amount,description')
+    .eq('user_id', userId).eq('provvisorio', false).gte('date', TITOLI_DAL).order('date').order('id'));
+  const abbinati = new Map<string, any>((await leggiTutto(() => sb.from('fnz_titoli_banca').select('*')
+    .eq('user_id', userId).order('codice'))).map((t: any) => [t.codice, t]));
+  const proventi = await leggiTutto(() => sb.from('fnz_proventi').select('product_id,sal_transaction_id,importo,stimato,data')
+    .eq('user_id', userId).order('data').order('id'));
+  const attese = await leggiTutto(() => sb.from('fnz_pending_transactions').select('*').eq('user_id', userId).order('id'));
+  const txs = await leggiTutto(() => sb.from('fnz_transactions')
+    .select('id,product_id,dossier_id,type,date,quantity,price,commission').eq('user_id', userId).order('id'));
+  const prodotti = new Map<string, any>((await leggiTutto(() => sb.from('fnz_products').select('id,name,asset_type')
+    .eq('user_id', userId).order('id'))).map((p: any) => [p.id, p]));
+
+  const nuoviCodici = new Map<string, string>();
+  const abbinato = (codice: string) => { const t = abbinati.get(codice); return t?.product_id && t?.portfolio_id ? t : null; };
+  const incassato = new Set(proventi.map((p: any) => p.sal_transaction_id).filter(Boolean));
+  const righeProventi: any[] = [];
+  const entrati: { nome: string; importo: number }[] = [];
+  const gruppi = new Map<string, any>();
+
+  for (const m of movimenti) {
+    const l = leggiCausale({ ...m, amount: Number(m.amount) });
+    if (!l) continue;
+    const titoli = l.genere === 'operazione' ? [l.titolo] : l.titoli;
+    for (const t of titoli) if (!abbinati.has(t.codice)) nuoviCodici.set(t.codice, t.nome);
+    if (l.genere === 'provento') {
+      // Finché un titolo dell'accredito non è abbinato non si registra niente: a metà non tornerebbe.
+      if (incassato.has(m.id) || !titoli.every((t) => abbinato(t.codice))) continue;
+      const legati = titoli.map((t) => abbinato(t.codice));
+      // Il peso di ciascuno è il suo ultimo accredito certo.
+      const pesi = legati.map((t) => {
+        const ult = proventi.filter((p: any) => p.product_id === t.product_id && !p.stimato).pop();
+        return ult ? Number(ult.importo) : null;
+      });
+      const quote = titoli.length > 1 ? dividi(Number(m.amount), pesi) : [Number(m.amount)];
+      legati.forEach((t, i) => {
+        const p = prodotti.get(t.product_id);
+        if (quote[i] <= 0) return;
+        righeProventi.push({
+          user_id: userId, portfolio_id: t.portfolio_id, product_id: t.product_id,
+          tipo: l.tipo || (p?.asset_type === 'bond' ? 'cedola' : 'dividendo'), data: m.date, importo: quote[i],
+          stimato: titoli.length > 1, sal_transaction_id: m.id,
+          note: titoli.length > 1 ? 'Accredito cumulativo, quota stimata' : null,
+        });
+        entrati.push({ nome: p?.name || titoli[i].nome, importo: quote[i] });
+      });
+      continue;
+    }
+    // Un ordine può avere più eseguiti con lo stesso numero di registrazione: sono una riga sola.
+    const k = `${l.titolo.codice}|${l.type}|${l.ref}`;
+    const g = gruppi.get(k) || { ...l, movimenti: [], date: m.date };
+    g.movimenti.push(m); gruppi.set(k, g);
+  }
+
+  if (nuoviCodici.size) {
+    ok(await sb.from('fnz_titoli_banca').upsert([...nuoviCodici].map(([codice, nome]) => ({ user_id: userId, codice, nome })),
+      { onConflict: 'user_id,codice', ignoreDuplicates: true }));
+  }
+  if (righeProventi.length) {
+    ok(await sb.from('fnz_proventi').upsert(righeProventi, { onConflict: 'sal_transaction_id,product_id', ignoreDuplicates: true }));
+  }
+
+  const visti = new Set(attese.flatMap((a: any) => a.sal_transaction_ids || []));
+  const refUsati = new Set(attese.filter((a: any) => a.source === 'unicredit').map((a: any) => a.source_ref));
+  const usate = new Set<string>(attese.map((a: any) => a.transaction_id).filter(Boolean));
+  let daConfermare = 0;
+  for (const g of gruppi.values()) {
+    const t = abbinato(g.titolo.codice);
+    const aperta = attese.find((a: any) => a.source === 'unicredit' && a.status === 'pending' &&
+      a.codice_banca === g.titolo.codice && a.type === g.type && (a.sal_transaction_ids || []).some((id: string) => g.movimenti.some((m: any) => m.id === id)));
+    const nuovi = g.movimenti.filter((m: any) => !visti.has(m.id));
+    if (!nuovi.length && !(aperta && t && !aperta.product_id)) continue;
+    // Eseguiti arrivati dopo: si sommano alla riga ancora aperta, o ne fanno una nuova.
+    const miei = aperta ? g.movimenti.filter((m: any) => !visti.has(m.id) || aperta.sal_transaction_ids.includes(m.id)) : nuovi;
+    const total = Math.round(Math.abs(miei.reduce((s: number, m: any) => s + Number(m.amount), 0)) * 100) / 100;
+    const simile = t ? giaRegistrata(txs, usate, { product_id: t.product_id, dossier_id: t.dossier_id, type: g.type, date: g.date, total }) : null;
+    if (simile) usate.add(simile.tx.id);
+    const riga: any = {
+      codice_banca: g.titolo.codice, product_name: g.titolo.nome, product_id: t?.product_id || null,
+      portfolio_id: t?.portfolio_id || null, dossier_id: t?.dossier_id || null,
+      type: g.type, total, date: g.date, sal_transaction_ids: miei.map((m: any) => m.id),
+      allinea_transaction_id: simile && !simile.uguale ? simile.tx.id : null,
+      quantity: simile ? Number(simile.tx.quantity) : null,
+      price: simile ? total / Number(simile.tx.quantity) : null,
+      ...(simile?.uguale ? { status: 'confirmed', transaction_id: simile.tx.id, decided_at: new Date().toISOString(), notes: 'Già in Finanza con lo stesso importo' } : {}),
+    };
+    if (aperta) ok(await sb.from('fnz_pending_transactions').update(riga).eq('id', aperta.id));
+    else {
+      let ref = g.ref;
+      for (let n = 2; refUsati.has(ref); n++) ref = `${g.ref}#${n}`;
+      refUsati.add(ref);
+      ok(await sb.from('fnz_pending_transactions').insert({ user_id: userId, source: 'unicredit', source_ref: ref, ...riga }));
+      if (!simile?.uguale) daConfermare++;
+    }
+  }
+  const daAbbinare = [...nuoviCodici].map(([, nome]) => nome);
+  return { proventi: entrati, da_confermare: daConfermare, da_abbinare: daAbbinare };
+}
+
 /** Una riga di coda per canale (Telegram, telefono, browser), come sc-promemoria: la regola
  *  'spese' nasce SPENTA e serve solo come rule_id. */
 async function notifica(sb: any, userId: string, e: any, C: Conto) {
@@ -328,6 +446,10 @@ async function notifica(sb: any, userId: string, e: any, C: Conto) {
         e.senza_categoria ? `${e.senza_categoria} senza categoria` : null,
         e.provvisori ? `⚠️ ${e.provvisori} provvisori da verificare (possibili doppioni)` : null,
         ...(e.rate || []).map((r: any) => `🤝 Rata incassata: ${r.credito}, ${r.importo.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}`),
+        e.titoli?.proventi?.length ? `💶 Cedole e dividendi: ${e.titoli.proventi.map((p: any) => `${p.nome} ${p.importo.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}`).join(', ')}` : null,
+        e.titoli?.da_confermare ? `📥 ${e.titoli.da_confermare} operazioni su titoli da confermare in Finanza` : null,
+        e.titoli?.da_abbinare?.length ? `❓ Titoli da abbinare in Finanza: ${e.titoli.da_abbinare.join(', ')}` : null,
+        e.titoli_errore ? `⚠️ Movimenti su titoli non registrati: ${e.titoli_errore}` : null,
         e.rate_errore ? `⚠️ Rate dei crediti non registrate: ${e.rate_errore}` : null,
         e.saldo != null ? `Saldo: ${Number(e.saldo).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}` : null,
       ].filter(Boolean).join('\n');

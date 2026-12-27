@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.54.0</title>
+  <title>GarsalFinanza v1.55.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -640,8 +640,8 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.54.0';
-const APP_BUILD   = '2026-12-27T12:15:00Z';
+const APP_VERSION = 'v1.55.0';
+const APP_BUILD   = '2026-12-27T16:45:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -3356,7 +3356,8 @@ function renderPortafoglioDetail() {
 }
 /* ══════════════ 📥 DA CONFERMARE ═══════════════════════════════
    Le operazioni lette dalle note informative di Directa (attività programmata
-   della domenica) stanno in fnz_pending_transactions finché non le si guarda qui.
+   della domenica) e dai movimenti su titoli del conto UniCredit (sal-sync, source 'unicredit')
+   stanno in fnz_pending_transactions finché non le si guarda qui.
    ✅ Conferma scrive la transazione vera — creando il prodotto se l'ISIN non è in
    anagrafica — e 🗑 Scarta la mette da parte. Le righe non si cancellano: il numero
    d'ordine (`source_ref`) è quello che impedisce di riproporle. Se la tabella non
@@ -3364,6 +3365,8 @@ function renderPortafoglioDetail() {
 async function loadPending() {
   try { S.pending = await sbQ('fnz_pending_transactions', 'select=*&status=eq.pending&order=date.asc,created_at.asc'); }
   catch (e) { console.warn('Da confermare non letto:', e); S.pending = []; }
+  try { S.titoliBanca = await sbQ('fnz_titoli_banca', 'select=*&order=nome.asc'); }
+  catch (e) { console.warn('Titoli della banca non letti:', e); S.titoliBanca = []; }
   const n = S.pending.length;
   const el = $('nav-pending-count');
   if (el) el.textContent = n ? '(' + n + ')' : '';
@@ -3384,6 +3387,7 @@ function renderDaConfermare() {
   const nomePtf = id => S.portfolios.find(p => p.id === id)?.name || '— nessuno —';
   const nomeDos = id => { const d = S.dossiers.find(x => x.id === id); return d ? d.title + ' (' + d.number + ')' : '—'; };
   const card = r => {
+    if (r.source === 'unicredit') return cardPendingBanca(r);
     const p = prodottoPerPending(r);
     const prodotto = p
       ? `${esc(p.symbol)} · ${esc(p.name)}`
@@ -3412,14 +3416,128 @@ function renderDaConfermare() {
   $('view-da-confermare').innerHTML = `
     <div class="page-header">
       <div><h2 class="page-title">📥 Da confermare</h2>
-      <p class="page-sub">Operazioni lette dalle note informative di Directa. Confermandole diventano transazioni.</p></div>
+      <p class="page-sub">Operazioni lette dalle mail di Directa e dal conto UniCredit. Confermandole diventano transazioni.</p></div>
     </div>
+    ${titoliDaAbbinareHtml()}
     ${rows.length ? rows.map(card).join('') : '<div class="card">Nessuna operazione in attesa.</div>'}`;
+  document.querySelectorAll('#view-da-confermare .pb-qty, #view-da-confermare .pb-ptf').forEach(el => el.addEventListener('input', () => aggiornaPendingBanca(el)));
+}
+/* 🏦 Un'operazione letta dal conto UniCredit. ⚠️ La banca dice l'importo e non le quote: si
+   scrivono qui, e il prezzo è importo / quote (commissioni comprese, quindi commission resta 0).
+   Per una vendita si propongono tutte le quote possedute in quel portafoglio. */
+const optPtf = sel => S.portfolios.filter(p => !isSaldi(p)).map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+function quotePossedute(ptfId, productId) {
+  return computeHoldings(ptfId).find(h => h.product.id === productId)?.qty || 0;
+}
+function leggiQuote(v) { const n = Number(String(v || '').trim().replace(',', '.')); return n > 0 && isFinite(n) ? n : null; }
+function cardPendingBanca(r) {
+  const p = prodottoPerPending(r);
+  const vecchia = r.allinea_transaction_id && S.transactions.find(t => t.id === r.allinea_transaction_id);
+  const q = vecchia ? Number(vecchia.quantity) : r.type === 'SELL' && p ? quotePossedute(r.portfolio_id, p.id) || null : null;
+  const prezzo = q ? fmtNum(r.total / q) + ' €' : '—';
+  return `<div class="card pb-card" data-id="${r.id}" style="margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <strong>${r.type === 'BUY' ? '🟢 Acquisto' : '🔴 Vendita'} · ${fmtDate(r.date)}</strong>
+      <span class="text-sm">🏦 UniCredit</span>
+    </div>
+    <div style="margin-top:8px">${p ? `${esc(p.symbol)} · ${esc(p.name)}` : esc(r.product_name)}</div>
+    <div class="mono fw-600" style="margin-top:4px;font-size:1.15em">${fmtEURc(r.total)}</div>
+    ${!p ? `<p class="text-sm text-muted" style="margin-top:8px">Prima abbina il titolo, qui sopra.</p>` : vecchia ? `
+    <p class="text-sm" style="margin-top:8px">In Finanza c'è già, il ${fmtDate(vecchia.date)}: ${fmtQty(vecchia.quantity)} quote per <strong>${fmtEURc(vecchia.quantity * vecchia.price)}</strong>. Allineandola resta una sola operazione, con l'importo della banca.</p>` : `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:8px;margin-top:10px">
+      <div class="form-group"><label class="form-label">Quante quote?</label>
+        <input class="form-input pb-qty" inputmode="decimal" value="${q ? String(q).replace('.', ',') : ''}" placeholder="es. 10"></div>
+      <div class="form-group"><label class="form-label">Portafoglio</label>
+        <select class="form-input form-select pb-ptf">${optPtf(r.portfolio_id)}</select></div>
+    </div>
+    <div class="text-sm">Prezzo per quota: <span class="mono pb-prezzo">${prezzo}</span></div>`}
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      ${!p ? '' : vecchia
+        ? `<button class="btn btn-primary" data-action="pending-allinea" data-id="${r.id}">✅ Allinea</button>
+           <button class="btn btn-outline" data-action="pending-altra" data-id="${r.id}">È un'altra operazione</button>`
+        : `<button class="btn btn-primary" data-action="pending-confirm" data-id="${r.id}">✅ Conferma</button>`}
+      <button class="btn btn-outline" data-action="pending-discard" data-id="${r.id}">🗑 Scarta</button>
+    </div>
+  </div>`;
+}
+function aggiornaPendingBanca(el) {
+  const c = el.closest('.pb-card');
+  const r = S.pending.find(x => x.id === c.dataset.id);
+  const p = prodottoPerPending(r);
+  if (el.classList.contains('pb-ptf') && r.type === 'SELL' && p) {
+    const n = quotePossedute(el.value, p.id);
+    c.querySelector('.pb-qty').value = n ? String(n).replace('.', ',') : '';
+  }
+  const q = leggiQuote(c.querySelector('.pb-qty').value);
+  c.querySelector('.pb-prezzo').textContent = q ? fmtNum(r.total / q) + ' €' : '—';
+}
+/* I codici titolo della banca visti e non ancora legati a un prodotto: si abbinano una volta sola. */
+function titoliDaAbbinareHtml() {
+  const t = (S.titoliBanca || []).filter(x => !x.product_id || !x.portfolio_id);
+  if (!t.length) return '';
+  const prod = S.products.slice().sort((a, b) => a.name.localeCompare(b.name));
+  return `<div class="card" style="margin-bottom:12px">
+    <div class="card-title">❓ Titoli da abbinare</div>
+    <p class="text-sm text-muted">La banca li chiama così. Di' una volta sola a quale prodotto e portafoglio corrispondono.</p>
+    ${t.map(x => `<div class="tb-riga" data-codice="${esc(x.codice)}" style="border-top:1px solid var(--border,#e5e7eb);padding-top:10px;margin-top:10px">
+      <strong>${esc(x.nome || x.codice)}</strong> <span class="mono text-sm text-muted">${esc(x.codice)}</span>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:8px;margin-top:8px">
+        <select class="form-input form-select tb-prod"><option value="">— prodotto —</option>${prod.map(p => `<option value="${p.id}" ${p.id === x.product_id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
+        <select class="form-input form-select tb-ptf"><option value="">— portafoglio —</option>${optPtf(x.portfolio_id)}</select>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" data-action="titolo-abbina" data-codice="${esc(x.codice)}">Abbina</button>
+        <button class="btn btn-outline btn-sm" data-action="new-product">+ Nuovo prodotto</button>
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+async function abbinaTitolo(codice, btn) {
+  const riga = btn.closest('.tb-riga');
+  const product_id = riga.querySelector('.tb-prod').value, portfolio_id = riga.querySelector('.tb-ptf').value;
+  if (!product_id || !portfolio_id) { alert('Scegli il prodotto e il portafoglio.'); return; }
+  btn.disabled = true;
+  try {
+    // Il dossier è quello degli altri titoli già abbinati: il conto è lo stesso.
+    const dossier_id = (S.titoliBanca || []).find(x => x.dossier_id)?.dossier_id || null;
+    await sbUpd('fnz_titoli_banca', `codice=eq.${encodeURIComponent(codice)}`, { product_id, portfolio_id, dossier_id });
+    await sbFn('sal-sync', { soloTitoli: true });   // rilegge i movimenti in archivio, non la banca
+    await reload();
+  } catch (e) { alert('Errore: ' + e.message); btn.disabled = false; }
+}
+async function allineaPending(id, btn) {
+  const r = S.pending.find(x => x.id === id);
+  const t = r && S.transactions.find(x => x.id === r.allinea_transaction_id);
+  if (!t) return;
+  btn.disabled = true;
+  try {
+    await sbUpd('fnz_transactions', `id=eq.${t.id}`, {
+      price: Number(r.total) / Number(t.quantity), commission: 0, valuta: null, prezzo_valuta: null, cambio: null,
+      notes: `Importo UniCredit: ${fmtEURc(r.total)} (prima ${fmtEURc(t.quantity * t.price)})`,
+    });
+    await sbUpd('fnz_pending_transactions', `id=eq.${id}`, { status: 'confirmed', transaction_id: t.id, decided_at: new Date().toISOString() });
+    await reload();
+  } catch (e) { alert('Errore: ' + e.message); btn.disabled = false; }
+}
+async function pendingAltra(id, btn) {
+  btn.disabled = true;
+  try { await sbUpd('fnz_pending_transactions', `id=eq.${id}`, { allinea_transaction_id: null, quantity: null, price: null }); await reload(); }
+  catch (e) { alert('Errore: ' + e.message); btn.disabled = false; }
 }
 async function confermaPending(id, btn) {
   const r = (S.pending || []).find(x => x.id === id);
   if (!r) return;
-  if (!r.portfolio_id) { alert('Manca il portafoglio: non posso registrarla.'); return; }
+  let quantita = Number(r.quantity), prezzo = Number(r.price), ptf = r.portfolio_id;
+  if (r.source === 'unicredit') {
+    const c = btn.closest('.pb-card');
+    quantita = leggiQuote(c.querySelector('.pb-qty').value);
+    if (!quantita) { alert('Scrivi quante quote.'); return; }
+    ptf = c.querySelector('.pb-ptf').value;
+    prezzo = Number(r.total) / quantita;
+    const p = prodottoPerPending(r), hai = r.type === 'SELL' && p ? quotePossedute(ptf, p.id) : 0;
+    if (r.type === 'SELL' && quantita > hai + 1e-8 && !confirm(`In quel portafoglio risultano ${fmtQty(hai)} quote: ne registro una vendita di ${fmtQty(quantita)}?`)) return;
+  }
+  if (!ptf) { alert('Manca il portafoglio: non posso registrarla.'); return; }
   if (btn) btn.disabled = true;
   try {
     let p = prodottoPerPending(r);
@@ -3434,14 +3552,14 @@ async function confermaPending(id, btn) {
       });
     }
     const tx = await sbIns('fnz_transactions', {
-      user_id: S.session.user.id, portfolio_id: r.portfolio_id, product_id: p.id,
+      user_id: S.session.user.id, portfolio_id: ptf, product_id: p.id,
       dossier_id: r.dossier_id || null, type: r.type,
-      quantity: Number(r.quantity), price: Number(r.price),
+      quantity: quantita, price: prezzo,
       commission: Number(r.commission || 0), date: r.date,
-      notes: 'Directa ordine ' + r.source_ref,
+      notes: r.source === 'unicredit' ? 'Dal conto UniCredit: ' + fmtEURc(r.total) : 'Directa ordine ' + r.source_ref,
     });
     await sbUpd('fnz_pending_transactions', `id=eq.${id}`, {
-      status: 'confirmed', product_id: p.id, transaction_id: tx?.id || null, decided_at: new Date().toISOString(),
+      status: 'confirmed', product_id: p.id, portfolio_id: ptf, quantity: quantita, price: prezzo, transaction_id: tx?.id || null, decided_at: new Date().toISOString(),
     });
     await reload();
   } catch (e) {
@@ -10409,6 +10527,9 @@ document.addEventListener('click', async e => {
     case 'edit-portfolio':  openNewPortfolioModal(t.dataset.id); break;
     case 'pending-confirm': confermaPending(t.dataset.id, t); break;
     case 'pending-discard': scartaPending(t.dataset.id, t); break;
+    case 'pending-allinea': allineaPending(t.dataset.id, t); break;
+    case 'pending-altra':   pendingAltra(t.dataset.id, t); break;
+    case 'titolo-abbina':   abbinaTitolo(t.dataset.codice, t); break;
     case 'pag-reload': S.pagamenti = null; renderPagamenti(); break;
     case 'pag-ricevuta': apriRicevutaPagamento(t.dataset.id); break;
     case 'pag-edit': openPagamentoModal(t.dataset.id); break;
