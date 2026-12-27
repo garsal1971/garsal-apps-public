@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AppSphere v1.21.1</title>
+<title>AppSphere v1.21.2</title>
 <meta name="theme-color" content="#0081C8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2315,8 +2315,8 @@ const GAP = 8; // minimum gap between circles
 
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.21.1';
-const BUILD_TIME  = '2026-12-21T23:32:00Z';
+const APP_VERSION = 'v1.21.2';
+const BUILD_TIME  = '2026-12-27T16:45:00Z';
 
 // ── COOKIE helpers (per refresh_token persistente su mobile) ──────────────────
 function setCookie(name, value, days) {
@@ -3855,7 +3855,7 @@ async function recapTasks(headers) {
   } catch (e) { console.warn('[recap] tasks:', e); return []; }
 }
 
-// 📥 Operazioni Directa lette dall'attività programmata della domenica e non
+// 📥 Operazioni lette dalle mail di Directa o dal conto UniCredit (sal-sync) e non
 // ancora confermate: un box solo, il tocco apre finanza.html → 📥 Da confermare.
 async function recapDaConfermare(headers) {
   try {
@@ -3865,7 +3865,7 @@ async function recapDaConfermare(headers) {
     if (!n) return [];
     return [{
       app: '💰 Finanza', hidden: false, url: 'finanza.html?view=da-confermare', day: localDayStr(),
-      title: n === 1 ? '1 operazione Directa da confermare' : n + ' operazioni Directa da confermare'
+      title: n === 1 ? '1 operazione da confermare' : n + ' operazioni da confermare'
     }];
   } catch (e) { console.warn('[recap] da confermare:', e); return []; }
 }

@@ -3183,8 +3183,8 @@ guadagno totale (di partenza) · guadagno dei soli titoli in portafoglio · valo
   Toccando la scheda si apre l'elenco (v1.54.0, `openProventiModal`): per titolo e riga per riga, in
   quota; dal Cumulativo tutti i portafogli, dal dettaglio solo il suo. Sola lettura.
   ⚠️ Il grafico «Andamento» **non** li comprende, quindi il suo ultimo punto è più basso del KPI.
-  ⚠️ Le righe si scrivono a mano da `sal_transactions` (voci «RICAVO CEDOLE» e «TITOLI - DIVIDENDI»):
-  nessun import automatico. Un accredito cumulativo si divide per titolo, con `stimato = true`.
+  ⚠️ Le righe le scrive `sal-sync` dalle causali del conto (vedi *I movimenti su titoli del conto
+  UniCredit*); quelle fino a dicembre 2026 sono state scritte a mano. Un accredito cumulativo si divide per titolo, con `stimato = true`.
   ⚠️ **Il nativo non li ha ancora**: là il Guadagno totale resta P&L + realizzato.
 - **Nativo**: `FinanzaRepository.vendite`, `FinanzaState.realizzato` / `andamento` e `SchedaAndamento`,
   gemelle di `venditeRealizzate` / `realizzatoPortafoglio` / `ptfSerieSnapshot` / `ptfAndamentoHtml`.
@@ -3425,6 +3425,26 @@ sera**, legge le mail nuove, estrae i dati dal PDF e scrive **una riga per ordin
   con `notes = 'Directa ordine <numero>'` e segna la riga `confirmed` con `transaction_id`.
   **🗑 Scarta** la segna `discarded`.
 - Una tabella mancante non rompe l'avvio: `loadPending` ripiega su un elenco vuoto.
+
+### 🏦 I movimenti su titoli del conto UniCredit (sal-sync v1.4.0, Finanza v1.55.0)
+
+(27 dicembre 2026, `20261227180000_fnz_titoli_banca.sql`.) Dopo ogni lettura del Conto Personale
+`sal-sync` guarda anche le causali dei titoli (regole pure in `_shared/titoli.ts`), da `TITOLI_DAL`
+(1/6/2026) in poi; prima è stato registrato a mano.
+- **Cedole e dividendi** entrano da soli in `fnz_proventi`. Un accredito cumulativo si divide in
+  proporzione all'ultimo accredito certo di ciascun titolo (`stimato = true`); finché un suo codice
+  non è abbinato non entra niente.
+- **Acquisti e vendite** vanno in `fnz_pending_transactions` con `source = 'unicredit'`: la causale
+  ⚠️ **non dice le quote**, quindi `quantity` e `price` sono NULL e si scrivono confermando; il
+  prezzo è importo / quote, commissioni comprese. Acquisto o vendita lo dice il segno dell'importo.
+- **Già in Finanza** (stesso prodotto, verso e dossier, da −7 a +2 giorni): con lo stesso importo
+  (± 0,50 €) si aggancia in silenzio; con un altro si propone «✅ Allinea». ⚠️ Per le operazioni
+  UniCredit **comanda l'importo della banca**.
+- **`fnz_titoli_banca`**: codice titolo della banca → prodotto, portafoglio, dossier. Un codice nuovo
+  entra con `product_id` NULL e si abbina in 📥 Da confermare, che poi chiama `sal-sync` con
+  `{ soloTitoli: true }` (rilegge l'archivio, non la banca). ⚠️ Mai righe di questa tabella in repo.
+- `sal_transaction_ids` dice quali movimenti sono già stati visti: le righe confermate e scartate
+  non si cancellano. «CAPITAL GAIN» è una tassa e si ignora. Directa resta con le mail.
 
 ### 🧾 Pagamenti da Gmail (`fnz_pagamenti`)
 
