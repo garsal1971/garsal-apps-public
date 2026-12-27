@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.53.0</title>
+  <title>GarsalFinanza v1.54.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -640,8 +640,8 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.53.0';
-const APP_BUILD   = '2026-12-27T12:00:00Z';
+const APP_VERSION = 'v1.54.0';
+const APP_BUILD   = '2026-12-27T12:15:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -2385,11 +2385,52 @@ function proventiPortafoglio(p) {
   if (!S.proventi) return null;
   return S.proventi.filter(x => x.portfolio_id === p.id).reduce((s, x) => s + Number(x.importo), 0);
 }
-/* Le due schede in coda al guadagno: i proventi e la somma. «—» se i proventi non si sono letti. */
-function kpiProventiTotale(pnl, realizzato, proventi, quota = '') {
+/* Le due schede in coda al guadagno: i proventi e la somma. «—» se i proventi non si sono letti.
+   La prima si tocca e apre l'elenco; `portfolioId` vuoto = tutti i portafogli (il Cumulativo). */
+function kpiProventiTotale(pnl, realizzato, proventi, quota = '', portfolioId = '') {
   const tot = proventi != null ? pnl + realizzato + proventi : null;
-  return `${kpi('Cedole e dividendi' + quota, proventi != null ? fmtEUR(proventi) : '—', proventi != null ? pnlCls(proventi) : 'neutral')}
+  const apri = proventi ? ` data-action="proventi-dettaglio" data-id="${esc(portfolioId)}" style="cursor:pointer" title="Tocca per l'elenco"` : '';
+  return `<div class="kpi-card"${apri}><div class="kpi-label">Cedole e dividendi${quota}${apri ? ' ›' : ''}</div>
+        <div class="kpi-value mono ${proventi != null ? pnlCls(proventi) : 'neutral'}">${proventi != null ? fmtEUR(proventi) : '—'}</div></div>
       ${kpi('Guadagno totale' + quota, tot != null ? fmtEUR(tot) : '—', tot != null ? pnlCls(tot) : 'neutral')}`;
+}
+/* L'elenco dei proventi, in quota come la scheda da cui si apre: prima per titolo, poi riga per riga. */
+function openProventiModal(portfolioId) {
+  const ptf = portfolioId ? S.portfolios.find(p => p.id === portfolioId) : null;
+  const righe = (S.proventi || []).map(x => {
+    const p = S.portfolios.find(q => q.id === x.portfolio_id);
+    const prod = S.products.find(q => q.id === x.product_id);
+    return { ...x, p, sym: prod?.symbol || '—', nome: prod?.name || 'Titolo non trovato',
+             v: Number(x.importo) * (parseFloat(p?.ownership_percentage) || 100) / 100 };
+  }).filter(x => x.p && (!portfolioId || x.portfolio_id === portfolioId))
+    .sort((a, b) => b.data.localeCompare(a.data) || b.v - a.v);
+  const perTitolo = new Map();
+  for (const x of righe) {
+    const t = perTitolo.get(x.product_id) || { sym: x.sym, nome: x.nome, v: 0, n: 0 };
+    t.v += x.v; t.n++; perTitolo.set(x.product_id, t);
+  }
+  const titoli = [...perTitolo.values()].sort((a, b) => b.v - a.v);
+  const totale = righe.reduce((s, x) => s + x.v, 0);
+  const stimati = righe.some(x => x.stimato);
+  const titolo = x => `<div class="fw-600" style="white-space:normal">${esc(x.nome)}</div><div class="mono text-muted text-sm">${esc(x.sym)}`;
+  openModal(`Cedole e dividendi${ptf ? ': ' + esc(ptf.name) : ''}`, righe.length === 0
+    ? `<div class="empty-sm">Nessuna cedola o dividendo registrato.</div>` : `
+    <p class="text-muted text-sm mb-12">Importi netti accreditati sul conto, in quota · dal ${fmtDate(righe[righe.length - 1].data)}</p>
+    <div class="card-title">Per titolo</div>
+    <div class="table-wrap mb-16"><table class="table">
+      <thead><tr><th>Titolo</th><th style="text-align:right">Totale</th></tr></thead>
+      <tbody>${titoli.map(t => `<tr><td>${titolo(t)} · ${t.n} accredit${t.n === 1 ? 'o' : 'i'}</div></td>
+        <td class="mono" style="text-align:right">${fmtEURc(t.v)}</td></tr>`).join('')}
+        <tr><td class="fw-600">Totale</td><td class="mono fw-600" style="text-align:right">${fmtEURc(totale)}</td></tr></tbody>
+    </table></div>
+    <div class="card-title">Tutti gli accrediti</div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Titolo</th><th style="text-align:right">Netto</th></tr></thead>
+      <tbody>${righe.map(x => `<tr><td>${titolo(x)}</div>
+          <div class="text-muted text-sm" style="white-space:normal">${fmtDate(x.data)} · ${x.tipo === 'cedola' ? 'Cedola' : 'Dividendo'}${ptf ? '' : ' · ' + esc(x.p.name)}</div></td>
+        <td class="mono" style="text-align:right">${fmtEURc(x.v)}${x.stimato ? ' *' : ''}</td></tr>`).join('')}</tbody>
+    </table></div>
+    ${stimati ? `<p class="text-muted text-sm" style="margin-top:8px">* Quota stimata: la banca ha accreditato più titoli con un importo solo.</p>` : ''}`);
 }
 /* Le stesse vendite UNA PER UNA, col loro giorno: serve al grafico, che deve sapere da quando
    ciascuna conta. ⚠️ Regola gemella di `fnz_posizioni` (la vendita toglie costo al costo MEDIO
@@ -3210,7 +3251,7 @@ function renderPortafoglioDetail() {
       ${kpi('Investito (quota)',          fmtEUR(totalInvestito), 'neutral')}
       ${kpi('P&amp;L in corso (quota)',   fmtEUR(totalPnl),  pnlCls(totalPnl))}
       ${kpi('Realizzato vendendo (quota)', fmtEUR(realizzato), pnlCls(realizzato))}
-      ${kpiProventiTotale(totalPnl, realizzato, proventi, ' (quota)')}
+      ${kpiProventiTotale(totalPnl, realizzato, proventi, ' (quota)', portfolio.id)}
       <div class="kpi-card" data-action="toggle-ptf-pnl-mode" style="cursor:pointer" title="${S.ptfPnlMode === 'daily' ? 'Clicca per rendimento totale' : 'Clicca per rendimento giornaliero'}">
         <div class="kpi-label">${S.ptfPnlMode === 'daily' ? 'Var. % 1d ⇄' : 'Rendimento ⇄'}</div>
         <div class="kpi-value mono ${S.ptfPnlMode === 'daily' ? pnlCls(totalDailyPct) : pnlCls(totalPct)}">${S.ptfPnlMode === 'daily' ? fmtPct(totalDailyPct) : fmtPct(totalPct)}</div>
@@ -3330,7 +3371,7 @@ async function loadPending() {
 /* Cedole e dividendi netti, dagli accrediti del conto. ⚠️ Se non si leggono restano `null` e non
    un elenco vuoto: un guadagno senza proventi si leggerebbe come un guadagno vero. */
 async function loadProventi() {
-  try { S.proventi = await sbQTutto('fnz_proventi', 'select=portfolio_id,data,importo&order=data.asc,id.asc'); }
+  try { S.proventi = await sbQTutto('fnz_proventi', 'select=id,portfolio_id,product_id,tipo,data,importo,stimato&order=data.asc,id.asc'); }
   catch (e) { console.warn('Cedole e dividendi non letti:', e); S.proventi = null; }
 }
 function prodottoPerPending(r) {
@@ -10363,6 +10404,7 @@ document.addEventListener('click', async e => {
     case 'tit-periodo':     S.titPeriodo = t.dataset.tf; renderTitoloCumulativo(); break;
     case 'pos-tx-info':     { const el = $('pos-tx-info'); if (el) el.textContent = t.dataset.tip; break; }
     case 'pos-tit-periodo': S.posTitPeriodo = t.dataset.tf; if (S.posTit) disegnaGraficoPosizione(S.posTit.productId, S.posTit.txs); break;
+    case 'proventi-dettaglio': openProventiModal(t.dataset.id); break;
     case 'new-portfolio':   openNewPortfolioModal(); break;
     case 'edit-portfolio':  openNewPortfolioModal(t.dataset.id); break;
     case 'pending-confirm': confermaPending(t.dataset.id, t); break;
