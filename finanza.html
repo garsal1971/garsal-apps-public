@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.52.0</title>
+  <title>GarsalFinanza v1.53.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -640,8 +640,8 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.52.0';
-const APP_BUILD   = '2026-12-26T10:00:00Z';
+const APP_VERSION = 'v1.53.0';
+const APP_BUILD   = '2026-12-27T12:00:00Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -699,6 +699,7 @@ const S = {
   // L'andamento di un portafoglio: il periodo scelto e gli snapshot già letti.
   // `righe` porta `details`, che è pesante: si legge una volta per periodo.
   ptfSnapTf: '3m',
+  proventi: [],           // cedole e dividendi netti (fnz_proventi); null = non letti
   ptfAndModo: 'totale',   // andamento: 'totale' | 'aperti' | 'valore' (vedi ptfSerieSnapshot)
   ptfSnaps: { tf: null, righe: null, errore: null, inCorso: false },
   chartPctView: false,
@@ -882,7 +883,7 @@ async function loadAll() {
   S.bankConnections   = bankConnections;
   S.institutions      = institutions;
   await Promise.all([loadPosizioni(), loadQuoteFondi(), loadSaldi(), loadCrediti()]);
-  await loadPending();
+  await Promise.all([loadPending(), loadProventi()]);
   if (tagCats.length === 0) {
     await Promise.all(DEFAULT_TAG_CATS.map(tc => sbIns('fnz_tag_categories', { ...tc, user_id: S.session.user.id })));
     S.tagCats = await sbQ('fnz_tag_categories', 'select=*&order=name.asc');
@@ -934,7 +935,7 @@ async function reload() {
   S.bankConnections   = bankConnections;
   S.institutions      = institutions;
   await Promise.all([loadPosizioni(), loadQuoteFondi(), loadSaldi(), loadCrediti()]);
-  await loadPending();
+  await Promise.all([loadPending(), loadProventi()]);
   await loadPricesFromCache();
   await caricaPriceHistory();
   computePricesFromHistory();
@@ -2378,6 +2379,18 @@ function realizzatoPortafoglio(p) {
   if (isSaldi(p)) return 0;
   return computeHoldings(p.id).reduce((s, h) => s + h.costBasis, 0) - portfolioNetSpent(p.id);
 }
+/* Cedole e dividendi incassati da un portafoglio, netti e in euro interi (non in quota).
+   `null` se non si sono letti. */
+function proventiPortafoglio(p) {
+  if (!S.proventi) return null;
+  return S.proventi.filter(x => x.portfolio_id === p.id).reduce((s, x) => s + Number(x.importo), 0);
+}
+/* Le due schede in coda al guadagno: i proventi e la somma. «—» se i proventi non si sono letti. */
+function kpiProventiTotale(pnl, realizzato, proventi, quota = '') {
+  const tot = proventi != null ? pnl + realizzato + proventi : null;
+  return `${kpi('Cedole e dividendi' + quota, proventi != null ? fmtEUR(proventi) : '—', proventi != null ? pnlCls(proventi) : 'neutral')}
+      ${kpi('Guadagno totale' + quota, tot != null ? fmtEUR(tot) : '—', tot != null ? pnlCls(tot) : 'neutral')}`;
+}
 /* Le stesse vendite UNA PER UNA, col loro giorno: serve al grafico, che deve sapere da quando
    ciascuna conta. ⚠️ Regola gemella di `fnz_posizioni` (la vendita toglie costo al costo MEDIO
    del momento): la loro somma deve dare `realizzatoPortafoglio`.
@@ -2490,7 +2503,7 @@ function ptfAndamentoHtml(portfolio) {
       · ${validi.length} giorn${validi.length === 1 ? 'o' : 'i'} in archivio
     </p>
     <p class="text-muted text-sm">${{
-      totale: 'Guadagno dei titoli che avevi quel giorno, più quello già realizzato con le vendite. I versamenti non lo muovono. Cedole e dividendi non sono compresi.',
+      totale: 'Guadagno dei titoli che avevi quel giorno, più quello già realizzato con le vendite. I versamenti non lo muovono. Cedole e dividendi non sono compresi: stanno solo nel Guadagno totale qui sopra.',
       aperti: 'Solo i titoli che hai oggi: quelli venduti del tutto sono tolti anche dai giorni passati. Cedole e dividendi non sono compresi.',
       valore: `Titoli più liquidità${portfolio ? '' : ' dei fondi, senza il Conto Spese Personali'}. Sale anche quando versi o compri.`,
     }[modo]}</p>`;
@@ -2637,7 +2650,7 @@ async function leggiSaldoSal() {
 }
 function cumulativoStats() {
   const righe = new Map();
-  let cash = 0, versato = 0, valoreSenzaCostoEscluso = 0, realizzato = 0;
+  let cash = 0, versato = 0, valoreSenzaCostoEscluso = 0, realizzato = 0, proventi = S.proventi ? 0 : null;
   // IN QUOTA, come gli altri portafogli: gli importi si moltiplicano per il possesso %
   // di ciascun portafoglio; quantità e prezzi restano interi (come in renderPortafoglioDetail).
   for (const p of S.portfolios) {
@@ -2645,6 +2658,7 @@ function cumulativoStats() {
     const h = computeHoldings(p.id);
     cash += computePortfolioCash(p.id) * own;
     realizzato += realizzatoPortafoglio(p) * own;
+    if (proventi != null) proventi += proventiPortafoglio(p) * own;
     const vIntero = versatoSaldi(p);
     const v = vIntero != null ? vIntero * own : null;
     if (v != null) versato += v;
@@ -2686,7 +2700,7 @@ function cumulativoStats() {
   const contoSal = S.salSaldo ? Number(S.salSaldo.importo) : 0;
   return {
     titoli, cash: cash + contoSal, cashFondi: cash, contoSal, salSaldo: S.salSaldo || null,
-    totTitoli, totale: totTitoli + cash + contoSal, investito, pnl, realizzato,
+    totTitoli, totale: totTitoli + cash + contoSal, investito, pnl, realizzato, proventi,
     pnlPct: investito > 0 ? pnl / investito * 100 : null,
     dailyPct: prevClose > 0 ? (totTitoli - prevClose) / prevClose * 100 : null,
   };
@@ -2817,7 +2831,7 @@ function renderPortafoglioCumulativo() {
       ${kpi('Investito', fmtEUR(c.investito), 'neutral')}
       ${kpi('P&amp;L in corso', `${fmtEUR(c.pnl)}${c.pnlPct != null ? ` · ${fmtPct(c.pnlPct)}` : ''}`, pnlCls(c.pnl))}
       ${kpi('Realizzato vendendo', fmtEUR(c.realizzato), pnlCls(c.realizzato))}
-      ${kpi('Guadagno totale', fmtEUR(c.pnl + c.realizzato), pnlCls(c.pnl + c.realizzato))}
+      ${kpiProventiTotale(c.pnl, c.realizzato, c.proventi)}
       ${kpi('Var. % 1d', fmtPct(c.dailyPct), pnlCls(c.dailyPct))}
     </div>
     <div class="card mb-16" id="cumul-andamento">${ptfAndamentoHtml(null)}</div>
@@ -3157,6 +3171,8 @@ function renderPortafoglioDetail() {
   const totalPnl  = versato != null ? totalTitoli - totalInvestito : totalTitoli - totalSenzaCosto - totalCost;
   const totalPct  = totalInvestito > 0 ? (totalPnl / totalInvestito) * 100 : 0;
   const realizzato = realizzatoPortafoglio(portfolio) * own;
+  const provInteri = proventiPortafoglio(portfolio);
+  const proventi   = provInteri != null ? provInteri * own : null;
   const totalDailyPnl = holdings.reduce((s, h) => s + (h.pd?.change_amt != null ? h.pd.change_amt * h.qty * own : 0), 0);
   const totalDailyPct = (totalTitoli - totalDailyPnl) > 0 ? (totalDailyPnl / (totalTitoli - totalDailyPnl)) * 100 : 0;
   const totalTax  = holdings.reduce((s, h) => s + h.taxDue, 0) * own;
@@ -3194,7 +3210,7 @@ function renderPortafoglioDetail() {
       ${kpi('Investito (quota)',          fmtEUR(totalInvestito), 'neutral')}
       ${kpi('P&amp;L in corso (quota)',   fmtEUR(totalPnl),  pnlCls(totalPnl))}
       ${kpi('Realizzato vendendo (quota)', fmtEUR(realizzato), pnlCls(realizzato))}
-      ${kpi('Guadagno totale (quota)', fmtEUR(totalPnl + realizzato), pnlCls(totalPnl + realizzato))}
+      ${kpiProventiTotale(totalPnl, realizzato, proventi, ' (quota)')}
       <div class="kpi-card" data-action="toggle-ptf-pnl-mode" style="cursor:pointer" title="${S.ptfPnlMode === 'daily' ? 'Clicca per rendimento totale' : 'Clicca per rendimento giornaliero'}">
         <div class="kpi-label">${S.ptfPnlMode === 'daily' ? 'Var. % 1d ⇄' : 'Rendimento ⇄'}</div>
         <div class="kpi-value mono ${S.ptfPnlMode === 'daily' ? pnlCls(totalDailyPct) : pnlCls(totalPct)}">${S.ptfPnlMode === 'daily' ? fmtPct(totalDailyPct) : fmtPct(totalPct)}</div>
@@ -3310,6 +3326,12 @@ async function loadPending() {
   const n = S.pending.length;
   const el = $('nav-pending-count');
   if (el) el.textContent = n ? '(' + n + ')' : '';
+}
+/* Cedole e dividendi netti, dagli accrediti del conto. ⚠️ Se non si leggono restano `null` e non
+   un elenco vuoto: un guadagno senza proventi si leggerebbe come un guadagno vero. */
+async function loadProventi() {
+  try { S.proventi = await sbQTutto('fnz_proventi', 'select=portfolio_id,data,importo&order=data.asc,id.asc'); }
+  catch (e) { console.warn('Cedole e dividendi non letti:', e); S.proventi = null; }
 }
 function prodottoPerPending(r) {
   if (r.product_id) { const p = S.products.find(x => x.id === r.product_id); if (p) return p; }
