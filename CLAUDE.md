@@ -3176,7 +3176,14 @@ guadagno totale (di partenza) · guadagno dei soli titoli in portafoglio · valo
 - ⚠️ Una vendita conta dal giorno in cui è **registrata**, se è dopo la sua data: fino ad allora lo
   snapshot ha ancora il titolo.
 - «Soli titoli in portafoglio» toglie i titoli che oggi non si hanno **anche dai giorni passati**.
-- Cedole e dividendi restano fuori (esistono solo BUY e SELL). Snapshot e tabelle non cambiano.
+- **Cedole e dividendi** (27 dicembre 2026, Finanza v1.53.0, `20261227120000_fnz_proventi.sql`): stanno
+  in `fnz_proventi`, una riga per titolo col **netto** accreditato sul conto, e hanno la loro scheda
+  KPI; il **Guadagno totale** li comprende (`proventiPortafoglio`, `kpiProventiTotale`). Se non si
+  leggono, proventi e totale sono «—».
+  ⚠️ Il grafico «Andamento» **non** li comprende, quindi il suo ultimo punto è più basso del KPI.
+  ⚠️ Le righe si scrivono a mano da `sal_transactions` (voci «RICAVO CEDOLE» e «TITOLI - DIVIDENDI»):
+  nessun import automatico. Un accredito cumulativo si divide per titolo, con `stimato = true`.
+  ⚠️ **Il nativo non li ha ancora**: là il Guadagno totale resta P&L + realizzato.
 - **Nativo**: `FinanzaRepository.vendite`, `FinanzaState.realizzato` / `andamento` e `SchedaAndamento`,
   gemelle di `venditeRealizzate` / `realizzatoPortafoglio` / `ptfSerieSnapshot` / `ptfAndamentoHtml`.
   Il realizzato di qua è la somma delle vendite; se non si leggono, realizzato e totale sono «—».
