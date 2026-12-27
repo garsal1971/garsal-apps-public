@@ -3180,6 +3180,8 @@ guadagno totale (di partenza) · guadagno dei soli titoli in portafoglio · valo
   in `fnz_proventi`, una riga per titolo col **netto** accreditato sul conto, e hanno la loro scheda
   KPI; il **Guadagno totale** li comprende (`proventiPortafoglio`, `kpiProventiTotale`). Se non si
   leggono, proventi e totale sono «—».
+  Toccando la scheda si apre l'elenco (v1.54.0, `openProventiModal`): per titolo e riga per riga, in
+  quota; dal Cumulativo tutti i portafogli, dal dettaglio solo il suo. Sola lettura.
   ⚠️ Il grafico «Andamento» **non** li comprende, quindi il suo ultimo punto è più basso del KPI.
   ⚠️ Le righe si scrivono a mano da `sal_transactions` (voci «RICAVO CEDOLE» e «TITOLI - DIVIDENDI»):
   nessun import automatico. Un accredito cumulativo si divide per titolo, con `stimato = true`.
