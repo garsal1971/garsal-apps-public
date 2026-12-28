@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.55.0</title>
+  <title>GarsalFinanza v1.56.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -640,8 +640,8 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.55.0';
-const APP_BUILD   = '2026-12-27T16:45:00Z';
+const APP_VERSION = 'v1.56.0';
+const APP_BUILD   = '2026-12-28T00:09:25Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -2455,6 +2455,44 @@ function venditeRealizzate(p) {
   }
   return out;
 }
+/* I titoli venduti del tutto in un portafoglio: comprati, venduti, e oggi a zero. Importi in euro
+   interi (non in quota), commissioni comprese. Un titolo ricomprato torna fra le posizioni aperte
+   e da qui sparisce, e chi ne ha ancora una parte non c'è mai stato. */
+function posizioniChiuse(p) {
+  if (isSaldi(p)) return [];
+  const per = new Map();
+  for (const t of S.transactions) {
+    if (t.portfolio_id !== p.id) continue;
+    const x = per.get(t.product_id) || { product_id: t.product_id, q: 0, costo: 0, incasso: 0, dal: null, al: null };
+    per.set(t.product_id, x);
+    const q = Number(t.quantity), lordo = q * Number(t.price), comm = Number(t.commission) || 0;
+    const giorno = String(t.date).slice(0, 10);
+    if (t.type === 'BUY') { x.q += q; x.costo += lordo + comm; if (!x.dal || giorno < x.dal) x.dal = giorno; }
+    else                  { x.q -= q; x.incasso += lordo - comm; if (!x.al || giorno > x.al) x.al = giorno; }
+  }
+  return [...per.values()].filter(x => x.al && Math.abs(x.q) < 1e-6)
+    .map(x => ({ ...x, product: S.products.find(q => q.id === x.product_id), guadagno: x.incasso - x.costo }))
+    .sort((a, b) => b.al.localeCompare(a.al) || b.guadagno - a.guadagno);
+}
+function posizioniChiuseHtml(p, own) {
+  const righe = posizioniChiuse(p);
+  if (!righe.length) return '';
+  const tot = righe.reduce((s, x) => s + x.guadagno, 0) * own;
+  return `<div class="card mb-16">
+      <div class="card-title">Posizioni chiuse (${righe.length})</div>
+      <p class="text-muted text-sm mb-12">Titoli venduti del tutto, dal più recente. Cedole e dividendi non compresi. Tocca un titolo per le sue transazioni.</p>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Titolo</th><th style="text-align:right">Guadagno (quota)</th></tr></thead>
+        <tbody>${righe.map(x => `<tr data-action="open-position-transactions" data-product-id="${esc(x.product_id)}" data-portfolio-id="${esc(p.id)}" style="cursor:pointer">
+          <td style="white-space:normal"><div class="fw-600">${esc(x.product?.name || 'Titolo non trovato')}</div>
+            <div class="text-muted text-sm"><span class="mono">${esc(x.product?.symbol || '—')}</span> · ${x.dal ? fmtDate(x.dal) : '—'} → ${fmtDate(x.al)}</div>
+            <div class="text-muted text-sm">Costo <span class="mono">${fmtEUR(x.costo * own)}</span> · Incasso <span class="mono">${fmtEUR(x.incasso * own)}</span></div></td>
+          <td class="mono" style="text-align:right"><div class="fw-600 ${pnlCls(x.guadagno)}">${fmtEUR(x.guadagno * own)}</div>
+            <div class="text-sm ${pnlCls(x.guadagno)}">${x.costo > 0 ? fmtPct(x.guadagno / x.costo * 100) : '—'}</div></td></tr>`).join('')}
+          <tr><td class="fw-600">Totale</td><td class="mono fw-600 ${pnlCls(tot)}" style="text-align:right">${fmtEUR(tot)}</td></tr></tbody>
+      </table></div>
+    </div>`;
+}
 const PTF_AND_MODI = [
   ['totale', 'Guadagno totale'],
   ['aperti', 'Solo titoli in portafoglio'],
@@ -3314,7 +3352,7 @@ function renderPortafoglioDetail() {
         }
       </div>
     </div>
-    ${saldi ? registroSaldiHtml(portfolio, txs) : ''}
+    ${saldi ? registroSaldiHtml(portfolio, txs) : posizioniChiuseHtml(portfolio, own)}
     ${!saldi && txs.length > 0 ? `
       <div class="card">
         <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">Storico transazioni<button class="btn btn-outline btn-sm" data-action="reload-portfolio-detail">🔄 Aggiorna</button></div>

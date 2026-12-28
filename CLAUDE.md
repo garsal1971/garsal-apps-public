@@ -3186,6 +3186,10 @@ guadagno totale (di partenza) · guadagno dei soli titoli in portafoglio · valo
   ⚠️ Le righe le scrive `sal-sync` dalle causali del conto (vedi *I movimenti su titoli del conto
   UniCredit*); quelle fino a dicembre 2026 sono state scritte a mano. Un accredito cumulativo si divide per titolo, con `stimato = true`.
   ⚠️ **Il nativo non li ha ancora**: là il Guadagno totale resta P&L + realizzato.
+- **Posizioni chiuse** (28 dicembre 2026, v1.56.0, `posizioniChiuse` / `posizioniChiuseHtml`): nel
+  dettaglio di un portafoglio, sotto le posizioni aperte, i titoli con quantità tornata a zero: date,
+  costo, incasso, guadagno in quota. Il totale **non** è «Realizzato vendendo», che comprende anche
+  le vendite parziali dei titoli che si hanno ancora. Cedole escluse. ⚠️ Il nativo non le ha ancora.
 - **Nativo**: `FinanzaRepository.vendite`, `FinanzaState.realizzato` / `andamento` e `SchedaAndamento`,
   gemelle di `venditeRealizzate` / `realizzatoPortafoglio` / `ptfSerieSnapshot` / `ptfAndamentoHtml`.
   Il realizzato di qua è la somma delle vendite; se non si leggono, realizzato e totale sono «—».
