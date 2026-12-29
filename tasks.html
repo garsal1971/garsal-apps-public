@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="Content-Language" content="it-IT">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tasks v19.39.0</title>
+    <title>Da fare v19.39.1</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
@@ -1574,7 +1574,7 @@
     <div id="authOverlay" style="display:none; position:fixed; inset:0; background:rgba(15,15,30,0.97); z-index:9999; flex-direction:column; align-items:center; justify-content:center; gap:1.5rem; font-family:inherit;">
         <div style="font-size:3.5rem;">🔐</div>
         <h2 style="color:#fff; margin:0; font-size:1.4rem; font-weight:700;">Accesso richiesto</h2>
-        <p style="color:#aaa; margin:0; text-align:center; max-width:320px; line-height:1.6;">Apri <strong style="color:#FF3366;">Tasks</strong> da AppSphere per accedere con il tuo account Google.</p>
+        <p style="color:#aaa; margin:0; text-align:center; max-width:320px; line-height:1.6;">Apri <strong style="color:#FF3366;">Da fare</strong> da AppSphere per accedere con il tuo account Google.</p>
         <a href="/" style="margin-top:0.5rem; padding:0.8rem 2rem; background:#FF3366; color:#fff; border-radius:10px; text-decoration:none; font-weight:700; font-size:0.95rem;">Vai ad AppSphere</a>
     </div>
 
@@ -1833,7 +1833,7 @@
                     <h3 style="margin-bottom: 1rem;">Informazioni Sistema</h3>
                     <div class="task-detail-row">
                         <span class="task-detail-label">Versione:</span>
-                        <span>Tasks v19.19.7</span>
+                        <span>Da fare v19.39.1</span>
                     </div>
                     <div class="task-detail-row">
                         <span class="task-detail-label">Database:</span>
@@ -2446,8 +2446,8 @@
     <script>
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-        const APP_VERSION = 'v19.39.0';
-        const BUILD_TIME  = '2026-12-24T14:33:00Z';
+        const APP_VERSION = 'v19.39.1';
+        const BUILD_TIME  = '2026-12-29T10:04:54Z';
 
         // ── Icone SVG per tipo task e azioni (usate nei renderTaskCard) ──────
         const TASK_TYPE_SVG = {
@@ -2465,7 +2465,7 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
             salta:    `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F39C12" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`
         };
 
-        console.log('%c● Tasks ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
+        console.log('%c● Da fare ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
             'background:#FF3366;color:#fff;font-weight:bold;padding:2px 8px;border-radius:3px 0 0 3px',
             'background:#222;color:#aaa;padding:2px 8px;border-radius:0 3px 3px 0');
 
@@ -2671,7 +2671,7 @@ function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + 
                 if (debugLogDiv) {
                     debugLogDiv.innerHTML =
                         `<div style="margin:0 0 0.4rem;padding:0.3rem 0.6rem;background:#1a0010;border-left:4px solid #FF3366;color:#FF3366;font-weight:bold;letter-spacing:.04em;">` +
-                        `● Tasks ${APP_VERSION} ` +
+                        `● Da fare ${APP_VERSION} ` +
                         `<span style="color:#666;font-weight:normal;font-size:.85em;">build: ${BUILD_TIME}</span>` +
                         `</div>` + debugLogDiv.innerHTML;
                 }
