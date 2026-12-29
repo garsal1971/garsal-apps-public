@@ -30,7 +30,7 @@ import java.time.format.DateTimeFormatter
  * nata prima della colonna — è una [NOTA], che è il `DEFAULT` del database.
  */
 enum class TipoScheda(val chiave: String, val icona: String, val etichetta: String) {
-    NOTA("nota", "📄", "Nota"),
+    NOTA("nota", "📄", "Appunto"),
     LISTA("lista", "☑️", "Lista"),
     DIARIO("diario", "📊", "Diario"),
     LINK("link", "🔗", "Link"),
@@ -39,7 +39,7 @@ enum class TipoScheda(val chiave: String, val icona: String, val etichetta: Stri
     /** Come `KIND_TITLES` nel web: il nome della Tab. */
     val plurale: String
         get() = when (this) {
-            NOTA -> "Note"
+            NOTA -> "Appunti"
             LISTA -> "Liste"
             DIARIO -> "Diari"
             LINK -> "Link"
@@ -49,7 +49,7 @@ enum class TipoScheda(val chiave: String, val icona: String, val etichetta: Stri
     /** «Nuova nota», «Nuova lista», «Nuovo diario». */
     val nuova: String
         get() = when (this) {
-            NOTA -> "Nuova nota"
+            NOTA -> "Nuovo appunto"
             LISTA -> "Nuova lista"
             DIARIO -> "Nuovo diario"
             LINK -> "Nuovo link"
@@ -64,7 +64,7 @@ enum class TipoScheda(val chiave: String, val icona: String, val etichetta: Stri
      */
     val cerca: String
         get() = when (this) {
-            NOTA -> "le note"
+            NOTA -> "gli appunti"
             LISTA -> "le liste"
             DIARIO -> "i diari"
             LINK -> "i link"
@@ -74,7 +74,7 @@ enum class TipoScheda(val chiave: String, val icona: String, val etichetta: Stri
     /** L'elenco vuoto: `KIND_NOMI[…].nessuno` del web. */
     val nessuna: String
         get() = when (this) {
-            NOTA -> "Nessuna nota"
+            NOTA -> "Nessun appunto"
             LISTA -> "Nessuna lista"
             DIARIO -> "Nessun diario"
             LINK -> "Nessun link"
