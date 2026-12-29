@@ -152,7 +152,7 @@ fun AbituatiScreen(
     Scaffold(
         topBar = {
             GarsalTopBar(
-                titolo = "Abituati",
+                titolo = "Abitudini",
                 onIndietro = onIndietro,
             )
         },

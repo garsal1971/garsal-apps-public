@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AppSphere v1.21.3</title>
+<title>AppSphere v1.21.4</title>
 <meta name="theme-color" content="#0081C8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2123,7 +2123,7 @@
   <div id="cat-modal">
     <div id="cat-modal-header">
       <h2>🏷️ Categorie</h2>
-      <span>condivise da «Da fare», Abituati, Memo, Decisioni, Obiettivi</span>
+      <span>condivise da «Da fare», Abitudini, Memo, Decisioni, Obiettivi</span>
       <button id="cat-modal-close" onclick="closeCategorie()" aria-label="Chiudi">✕</button>
     </div>
     <div id="cat-modal-body"></div>
@@ -2315,8 +2315,8 @@ const GAP = 8; // minimum gap between circles
 
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.21.3';
-const BUILD_TIME  = '2026-12-29T17:27:11Z';
+const APP_VERSION = 'v1.21.4';
+const BUILD_TIME  = '2026-12-29T17:28:21Z';
 
 // ── COOKIE helpers (per refresh_token persistente su mobile) ──────────────────
 function setCookie(name, value, days) {
@@ -4252,7 +4252,7 @@ async function caricaRecap() {
   const scadenze = [
     ...daConfermare, ...decisioni, ...tasks, ...obiettivi, ...piante, ...tafiri,
     ...spunt.map(i => ({ ...i, app: '✅ Spuntiamola', day: oggi })),
-    ...abitudini.map(i => ({ ...i, app: '🔁 Abituati', day: oggi })),
+    ...abitudini.map(i => ({ ...i, app: '🔁 Abitudini', day: oggi })),
     ...peso.compito
   ];
   return { finanza, peso: peso.info, amazon, scadenze, promemoria, letto: oggi };
@@ -4751,7 +4751,7 @@ async function openNotifiche() {
     // alias usato nel render
     const latestFireAt = closestFireAt;
 
-    const appLabel  = { habits: '🔄 Habit Tracker', tasks: '✅ Da fare', events: '📋 Registro' };
+    const appLabel  = { habits: '🔄 Abitudini', tasks: '✅ Da fare', events: '📋 Registro' };
     const freqLabel = { daily: 'Giornaliero', weekly: 'Settimanale', daily_multiple: 'Multi-orario' };
     const chanLabel = { telegram: '✈ Telegram', push: '📲 Push', email: '✉ Email' };
 

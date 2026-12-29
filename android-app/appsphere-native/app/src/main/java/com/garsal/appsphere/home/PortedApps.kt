@@ -95,7 +95,7 @@ object PortedApps {
         ),
         "habit-tracker.html" to AppPortata(
             route = Route.ABITUATI,
-            titoloDiRipiego = "Abituati",
+            titoloDiRipiego = "Abitudini",
             descrizioneDiRipiego = "Abitudini a stack",
             coloreDiRipiego = "#1A1A1A",
         ),
