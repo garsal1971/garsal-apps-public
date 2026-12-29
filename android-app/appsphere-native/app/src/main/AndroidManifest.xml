@@ -117,7 +117,7 @@
                 nel menù "Condividi": dice dove va a finire, mentre il nome
                 dell'app da solo non lo direbbe.
             -->
-            <intent-filter android:label="Salva in Memo">
+            <intent-filter android:label="Salva in Note">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />

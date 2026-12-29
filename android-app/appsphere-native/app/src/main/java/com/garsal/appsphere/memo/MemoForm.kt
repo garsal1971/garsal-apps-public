@@ -479,7 +479,7 @@ fun MemoForm(
                         "Dev'essere un numero intero."
                     else
                         "La somma dei punti di tutti i premiati è il numero della bolla " +
-                            "di Memo in AppSphere, e si aggiunge al totale che paga i premi.",
+                            "di Note in AppSphere, e si aggiunge al totale che paga i premi.",
                     color = if (b.punti == null) Palette.danger else Palette.muted,
                     style = MaterialTheme.typography.bodySmall,
                 )
