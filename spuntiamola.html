@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>✅ Spuntiamola v1.3.5</title>
+    <title>✅ Conto alla rovescia v1.3.6</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@500;700;800;900&display=swap" rel="stylesheet">
@@ -1073,7 +1073,7 @@
     <div class="topbar-spacer"></div>
     <div class="header-right">
         <span class="sync-badge" id="syncBadge" title="Stato sincronizzazione">···</span>
-        <span class="app-version" id="versionBadge">v1.3.2</span>
+        <span class="app-version" id="versionBadge">v1.3.6</span>
         <button class="btn-icon" id="btnSettings" title="Impostazioni">⚙️</button>
     </div>
 </div>
@@ -1149,7 +1149,7 @@
 </div>
 
 <footer class="app-footer">
-    Spuntiamola <span id="versionFooter">v1.3.2</span> &nbsp;·&nbsp; un giorno alla volta ✌️
+    Conto alla rovescia <span id="versionFooter">v1.3.6</span> &nbsp;·&nbsp; un giorno alla volta ✌️
 </footer>
 
 <!-- TOAST -->
@@ -1162,7 +1162,7 @@
 <div id="authOverlay">
     <div class="auth-box">
         <div class="auth-icon">✅</div>
-        <div class="auth-title">Spuntiamola</div>
+        <div class="auth-title">Conto alla rovescia</div>
         <div class="auth-desc">Apri questa app da AppSphere per accedere.</div>
     </div>
 </div>
@@ -1322,9 +1322,9 @@
 <div class="confetti-layer" id="confettiLayer"></div>
 
 <script>
-var APP_VERSION = 'v1.3.5';
-var BUILD_TIME  = '2026-10-06T21:40:00Z';
-console.log('%c ✅ SPUNTIAMOLA ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
+var APP_VERSION = 'v1.3.6';
+var BUILD_TIME  = '2026-12-29T17:30:16Z';
+console.log('%c ✅ CONTO ALLA ROVESCIA ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
     'background:#00B894;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
     'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
 
@@ -1862,7 +1862,7 @@ function initWithToken(token) {
     });
     var payload = decodeJWT(token);
     currentUserId = payload && payload.sub ? payload.sub : null;
-    console.log('✅ Supabase autenticato (Spuntiamola ' + APP_VERSION + ')');
+    console.log('✅ Supabase autenticato (Conto alla rovescia ' + APP_VERSION + ')');
     document.getElementById('authOverlay').style.display = 'none';
     startApp();
 }
@@ -1883,7 +1883,7 @@ function handleAuthError(error) {
 window.addEventListener('message', function(e) {
     if (!e.data) return;
     if (e.data.type === 'SB_TOKEN' && e.data.token) {
-        console.log('✅ SB_TOKEN ricevuto dal launcher (Spuntiamola)');
+        console.log('✅ SB_TOKEN ricevuto dal launcher (Conto alla rovescia)');
         initWithToken(e.data.token);
     }
 });
@@ -3007,7 +3007,7 @@ document.addEventListener('keydown', function(e) {
 // ============================================================
 // AVVIO
 // ============================================================
-console.log('%c✅ Spuntiamola ' + APP_VERSION, 'color:#00B894;font-size:16px;font-weight:bold;');
+console.log('%c✅ Conto alla rovescia ' + APP_VERSION, 'color:#00B894;font-size:16px;font-weight:bold;');
 console.log('%cbuild: ' + BUILD_TIME, 'color:#888;font-size:11px;');
 console.log('%cambiente: ' + (_IS_DEV ? '🧪 Development' : '🚀 Production'), 'color:#888;font-size:11px;');
 

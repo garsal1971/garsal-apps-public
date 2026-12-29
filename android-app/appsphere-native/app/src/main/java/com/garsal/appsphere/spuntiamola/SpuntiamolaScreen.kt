@@ -67,7 +67,7 @@ fun SpuntiamolaScreen(
     Scaffold(
         topBar = {
             GarsalTopBar(
-                titolo = "Spuntiamola",
+                titolo = "Conto alla rovescia",
                 onIndietro = onIndietro,
                 azioni = {
                     Icon(

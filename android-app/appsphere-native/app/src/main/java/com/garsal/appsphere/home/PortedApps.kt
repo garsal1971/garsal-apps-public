@@ -60,7 +60,7 @@ object PortedApps {
     val perHtmlFile: Map<String, AppPortata> = mapOf(
         "spuntiamola.html" to AppPortata(
             route = Route.SPUNTIAMOLA,
-            titoloDiRipiego = "Spuntiamola",
+            titoloDiRipiego = "Conto alla rovescia",
             descrizioneDiRipiego = "Conto alla rovescia a spunte",
             coloreDiRipiego = "#7C3AED",
         ),
