@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Memorandum v1.2.3</title>
+    <title>Note v1.2.4</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
     <style>
@@ -807,7 +807,7 @@
 <div id="authOverlay" style="display:flex;">
     <div class="auth-box">
         <div class="auth-icon">📋</div>
-        <div class="auth-title">Memorandum</div>
+        <div class="auth-title">Note</div>
         <div class="auth-desc">Apri questa app da AppSphere per accedere.</div>
     </div>
 </div>
@@ -1027,7 +1027,7 @@
             <label class="form-label" for="cardPunteggio">Punteggio</label>
             <div style="font-size:0.9rem;color:var(--muted);margin-bottom:0.4rem;">
                 I punti di questo premiato. La somma dei punti di tutti i premiati
-                è il numero della bolla di Memo in AppSphere, e si aggiunge al
+                è il numero della bolla di Note in AppSphere, e si aggiunge al
                 totale che paga i premi.
             </div>
             <input type="number" class="form-input" id="cardPunteggio" inputmode="numeric"
@@ -1342,9 +1342,9 @@ window.addEventListener('unhandledrejection', e => _debugWrite('ERR', ['Unhandle
 
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-var APP_VERSION = 'v1.2.3';
-var BUILD_TIME  = '2026-12-21T23:32:00Z';
-console.log('%c Memorandum ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
+var APP_VERSION = 'v1.2.4';
+var BUILD_TIME  = '2026-12-29T17:32:32Z';
+console.log('%c Note ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
     'background:#2563EB;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
     'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
 
@@ -1485,7 +1485,7 @@ function initWithToken(token) {
     });
     const payload = decodeJWT(token);
     currentUserId = payload?.sub || null;
-    console.log('✅ Supabase autenticato (Memorandum ' + APP_VERSION + ')');
+    console.log('✅ Supabase autenticato (Note ' + APP_VERSION + ')');
     document.getElementById('authOverlay').style.display = 'none';
     startApp();
 }
@@ -1511,7 +1511,7 @@ function decodeJWT(token) {
 window.addEventListener('message', (e) => {
     if (!e.data) return;
     if (e.data.type === 'SB_TOKEN' && e.data.token) {
-        console.log('✅ SB_TOKEN ricevuto dal launcher (Memorandum)');
+        console.log('✅ SB_TOKEN ricevuto dal launcher (Note)');
         initWithToken(e.data.token);
     } else if (e.data.type === 'HIDDEN_MODE') {
         applyHiddenMode(e.data.active);
@@ -1594,7 +1594,7 @@ function startApp() {
     loadMemoFontScale();
 
     log('===========================================');
-    log('MEMORANDUM ' + APP_VERSION + ' — build: ' + BUILD_TIME);
+    log('NOTE ' + APP_VERSION + ' — build: ' + BUILD_TIME);
     log('===========================================');
 
     Promise.all([loadCategories(), loadCards()]).then(() => {
@@ -1604,7 +1604,7 @@ function startApp() {
     });
 }
 
-function log(msg) { console.log('%c[MEMO]%c ' + msg, 'color:#2563EB;font-weight:bold', 'color:inherit'); }
+function log(msg) { console.log('%c[NOTE]%c ' + msg, 'color:#2563EB;font-weight:bold', 'color:inherit'); }
 
 // ============================================================
 // LOAD DATA
@@ -4008,7 +4008,7 @@ CREATE POLICY "mm_attachments: utente vede solo i suoi" ON mm_attachments
 -- 9. Registro app in AppSphere
 INSERT INTO cm_apps (title, description, html_file, score_query, active)
 VALUES (
-  'Memorandum',
+  'Note',
   'Schede con note, immagini e categorie',
   'memo.html',
   'SELECT COUNT(*)::int FROM mm_cards WHERE user_id = auth.uid()',

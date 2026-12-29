@@ -101,7 +101,7 @@ object PortedApps {
         ),
         "memo.html" to AppPortata(
             route = Route.MEMO,
-            titoloDiRipiego = "Memo",
+            titoloDiRipiego = "Note",
             descrizioneDiRipiego = "Schede e appunti",
             coloreDiRipiego = "#2563EB",
         ),
