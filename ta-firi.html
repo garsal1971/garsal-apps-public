@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ta Firi? v1.1.15</title>
+    <title>Sfida v1.1.16</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
@@ -237,7 +237,7 @@
     <div id="authOverlay">
         <div style="font-size:3.5rem;">🔐</div>
         <h2 style="color:#fff; margin:0; font-size:1.4rem; font-weight:700;">Accesso richiesto</h2>
-        <p style="color:#aaa; margin:0; text-align:center; max-width:320px; line-height:1.6;">Apri <strong style="color:#8E44AD;">Ta Firi?</strong> da AppSphere per accedere con il tuo account Google.</p>
+        <p style="color:#aaa; margin:0; text-align:center; max-width:320px; line-height:1.6;">Apri <strong style="color:#8E44AD;">Sfida</strong> da AppSphere per accedere con il tuo account Google.</p>
         <a href="/" style="margin-top:0.5rem; padding:0.8rem 2rem; background:#8E44AD; color:#fff; border-radius:10px; text-decoration:none; font-weight:700; font-size:0.95rem;">Vai ad AppSphere</a>
     </div>
 
@@ -255,7 +255,7 @@
     <div class="app-container">
         <aside class="sidebar">
             <div class="sidebar-logo">
-                <div class="sidebar-logo-title">🎯 Ta Firi?</div>
+                <div class="sidebar-logo-title">🎯 Sfida</div>
             </div>
             <ul class="nav-menu">
                 <li class="nav-item active" data-page="dashboard" onclick="showPage('dashboard')">📋 Dashboard</li>
@@ -345,9 +345,9 @@
         // ==========================================
         // VERSION
         // ==========================================
-        const APP_VERSION = 'v1.1.15';
-        const BUILD_TIME  = '2026-10-06T21:40:00Z';
-        console.log('%c TA FIRI? ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
+        const APP_VERSION = 'v1.1.16';
+        const BUILD_TIME  = '2026-12-29T15:39:30Z';
+        console.log('%c SFIDA ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
             'background:#8E44AD;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
             'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
 
@@ -375,7 +375,7 @@
                 auth:   { persistSession: false, autoRefreshToken: false },
                 global: { headers: { Authorization: 'Bearer ' + token } }
             });
-            console.log('✅ Supabase autenticato con token Google (Ta Firi? ' + APP_VERSION + ')');
+            console.log('✅ Supabase autenticato con token Google (Sfida ' + APP_VERSION + ')');
             document.getElementById('authOverlay').style.display = 'none';
             init();
         }
@@ -905,7 +905,7 @@
         // INIT
         // ==========================================
         async function init() {
-            console.log('🚀 Inizializzazione Ta Firi?...');
+            console.log('🚀 Inizializzazione Sfida...');
             await loadAll();
             console.log('✅ App inizializzata');
         }
@@ -916,7 +916,7 @@
         window.addEventListener('message', (e) => {
             if (!e.data) return;
             if (e.data.type === 'SB_TOKEN' && e.data.token) {
-                console.log('✅ SB_TOKEN ricevuto dal launcher (Ta Firi?)');
+                console.log('✅ SB_TOKEN ricevuto dal launcher (Sfida)');
                 initWithToken(e.data.token);
             }
         });
