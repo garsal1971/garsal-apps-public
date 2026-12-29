@@ -10,8 +10,8 @@ This file provides context for AI assistants working in this repository.
 
 The suite is branded **AppSphere** and the UI language is **Italian**.
 
-⚠️ **Nomi a schermo** (29 dicembre 2026): Tasks si chiama **Da fare**, Events Log **Registro**, Ta Firi? **Sfida**, Abituati **Abitudini**, Spuntiamola **Conto alla rovescia**, Decidi **Decisioni** (solo web), Memo **Note** —
-titolo in `cm_apps`, pagine, recap e APK nativa (1.0.205). File, tabelle e nomi interni restano quelli di prima, qui compresi.
+⚠️ **Nomi a schermo** (29 dicembre 2026): Tasks si chiama **Da fare**, Events Log **Registro**, Ta Firi? **Sfida**, Abituati **Abitudini**, Spuntiamola **Conto alla rovescia**, Decidi **Decisioni** (solo web), Memo **Note** (e la sua scheda 📄 Note **Appunti**, `kind` resta `nota`) —
+titolo in `cm_apps`, pagine, recap e APK nativa (1.0.206). File, tabelle e nomi interni restano quelli di prima, qui compresi.
 
 ---
 

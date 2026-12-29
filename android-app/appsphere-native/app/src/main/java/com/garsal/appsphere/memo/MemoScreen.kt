@@ -117,7 +117,7 @@ fun MemoScreen(
         scope.launch {
             val bozza = BozzaScheda.daCondivisione(arrivata)
             avvisoCondivisione = if (bozza.tipo == TipoScheda.NOTA)
-                "⚠️ Nessun link nel testo condiviso: lo salvo come nota" else null
+                "⚠️ Nessun link nel testo condiviso: lo salvo come appunto" else null
             // Quel che era aperto si chiude: la condivisione prende lo schermo,
             // e sotto al form non deve restare una scheda che riappare uscendo.
             apertaId = null

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Note v1.2.4</title>
+    <title>Note v1.2.5</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Darker+Grotesque:wght@300;500;700;900&display=swap" rel="stylesheet">
     <style>
@@ -832,7 +832,7 @@
     <!-- SIDEBAR -->
     <aside class="sidebar" id="sidebar">
         <nav class="nav-menu">
-            <div class="nav-item active" data-text="Note" data-section="schede" data-kind="nota"
+            <div class="nav-item active" data-text="Appunti" data-section="schede" data-kind="nota"
                  onclick="showKind('nota', this)">📄</div>
             <div class="nav-item" data-text="Liste" data-section="schede" data-kind="lista"
                  onclick="showKind('lista', this)">☑️</div>
@@ -855,7 +855,7 @@
         <!-- PAGE: SCHEDE -->
         <section class="page active" id="page-schede">
             <div class="page-header" style="margin-bottom:1rem;">
-                <div class="page-title" id="kindTitle">Note</div>
+                <div class="page-title" id="kindTitle">Appunti</div>
             </div>
             <div class="search-bar">
                 <div class="search-input-wrap">
@@ -963,7 +963,7 @@
         title="Mostra solo le riservate">🙈</button>
 
 <!-- FAB — crea una scheda del tipo della Tab aperta -->
-<button class="fab" id="fabNew" onclick="newCardOfKind(currentKind)" title="Nuova nota">+</button>
+<button class="fab" id="fabNew" onclick="newCardOfKind(currentKind)" title="Nuovo appunto">+</button>
 
 <!-- ========================================================= -->
 <!-- MODAL: CARD EDITOR                                        -->
@@ -1342,8 +1342,8 @@ window.addEventListener('unhandledrejection', e => _debugWrite('ERR', ['Unhandle
 
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-var APP_VERSION = 'v1.2.4';
-var BUILD_TIME  = '2026-12-29T17:32:32Z';
+var APP_VERSION = 'v1.2.5';
+var BUILD_TIME  = '2026-12-29T17:33:27Z';
 console.log('%c Note ' + APP_VERSION + ' %c build: ' + BUILD_TIME,
     'background:#2563EB;color:#fff;font-weight:bold;padding:2px 6px;border-radius:3px 0 0 3px',
     'background:#222;color:#aaa;padding:2px 6px;border-radius:0 3px 3px 0');
@@ -1391,7 +1391,7 @@ let searchQuery = '';
 // la scheda: nell'elenco bastano i conteggi, che arrivano già
 // con la query delle schede.
 const KINDS = {
-    nota:     { icon: '📄', label: 'Nota'     },
+    nota:     { icon: '📄', label: 'Appunto'    },
     lista:    { icon: '☑️', label: 'Lista'    },
     diario:   { icon: '📊', label: 'Diario'   },
     link:     { icon: '🔗', label: 'Link'     },
@@ -1403,7 +1403,7 @@ const KINDS = {
 // (`cerca`), e scriverlo in quattro posti diversi è il modo migliore
 // per farli divergere
 const KIND_NOMI = {
-    nota:     { nome: 'nota',     nuovo: 'Nuova nota',     nessuno: 'Nessuna nota',     cerca: 'le note'     },
+    nota:     { nome: 'appunto',  nuovo: 'Nuovo appunto',  nessuno: 'Nessun appunto',   cerca: 'gli appunti' },
     lista:    { nome: 'lista',    nuovo: 'Nuova lista',    nessuno: 'Nessuna lista',    cerca: 'le liste'    },
     diario:   { nome: 'diario',   nuovo: 'Nuovo diario',   nessuno: 'Nessun diario',    cerca: 'i diari'     },
     link:     { nome: 'link',     nuovo: 'Nuovo link',     nessuno: 'Nessun link',      cerca: 'i link'      },
@@ -2002,7 +2002,7 @@ function openCard(cardId) {
     return openCardModal(cardId);
 }
 
-const KIND_TITLES = { nota: 'Note', lista: 'Liste', diario: 'Diari', link: 'Link', premiato: 'Premiati' };
+const KIND_TITLES = { nota: 'Appunti', lista: 'Liste', diario: 'Diari', link: 'Link', premiato: 'Premiati' };
 
 function showKind(kind, navEl) {
     currentKind = kind;
