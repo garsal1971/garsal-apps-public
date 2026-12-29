@@ -8813,6 +8813,10 @@ frequente invece che raro. ⚠️ **Il fallimento è solo il commit**: il carica
 prima ed era già passato, quindi quell'APK era scaricabile ma non risultava in archivio — cioè
 il contrario del difetto che l'ordine dei due passi esiste per evitare.
 
+⚠️ **Nella build nativa la nuova annulla la vecchia** (`concurrency` in `build-appsphere-native.yml`,
+29 dicembre 2026): con push ravvicinati pubblicava per ultima la build che finiva per ultima, e la
+scheda della 1.0.205 ha coperto quella della 1.0.206. Gli altri workflow di build non ce l'hanno.
+
 ⚠️ **Il workflow non usa `supabase link`.** Fra le altre cose `link` chiama
 `GET /v1/projects/{ref}/api-keys`, che dal 7 agosto 2026 risponde con un errore di validazione
 del suo stesso schema (`SchemaError` su `inserted_at`): l'intero deploy moriva lì, portandosi
