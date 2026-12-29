@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AppSphere v1.21.4</title>
+<title>AppSphere v1.21.5</title>
 <meta name="theme-color" content="#0081C8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2315,8 +2315,8 @@ const GAP = 8; // minimum gap between circles
 
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.21.4';
-const BUILD_TIME  = '2026-12-29T17:28:21Z';
+const APP_VERSION = 'v1.21.5';
+const BUILD_TIME  = '2026-12-29T17:30:16Z';
 
 // ── COOKIE helpers (per refresh_token persistente su mobile) ──────────────────
 function setCookie(name, value, days) {
@@ -4251,7 +4251,7 @@ async function caricaRecap() {
   const oggi = localDayStr();
   const scadenze = [
     ...daConfermare, ...decisioni, ...tasks, ...obiettivi, ...piante, ...tafiri,
-    ...spunt.map(i => ({ ...i, app: '✅ Spuntiamola', day: oggi })),
+    ...spunt.map(i => ({ ...i, app: '✅ Conto alla rovescia', day: oggi })),
     ...abitudini.map(i => ({ ...i, app: '🔁 Abitudini', day: oggi })),
     ...peso.compito
   ];

@@ -372,7 +372,7 @@ object RecapRepository {
         val titolo = if (chiave != null) {
             "⭐ Oggi è una giornata chiave" + (chiave.s("label")?.takeIf { it.isNotBlank() }?.let { " — $it" } ?: "") + " e non l'hai spuntata!"
         } else "Oggi non l'hai ancora spuntato — " + (s.s("emoji") ?: "🎯") + " " + (s.s("goal") ?: "")
-        return listOf(RecapVoce("✅ Spuntiamola", titolo, false, Route.SPUNTIAMOLA, o))
+        return listOf(RecapVoce("✅ Conto alla rovescia", titolo, false, Route.SPUNTIAMOLA, o))
     }
 
     /** Gemella di loadHomeAlertHabits: le attività previste oggi e senza nessuna riga. */
