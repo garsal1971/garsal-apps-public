@@ -402,10 +402,10 @@ object RecapRepository {
                 for (raw in orari) {
                     val t = raw.take(5)
                     val chiusa = mie.any { (it.s("period_key") ?: "") == "$o-$t" || (it.s("completed_at") ?: "").let { c -> c.length >= 16 && c.substring(11, 16) == t } }
-                    if (!chiusa) out += RecapVoce("🔁 Abituati", "$nome · $t", h.b("riservato"), Route.ABITUATI, o)
+                    if (!chiusa) out += RecapVoce("🔁 Abitudini", "$nome · $t", h.b("riservato"), Route.ABITUATI, o)
                 }
             } else if (mie.isEmpty()) {
-                out += RecapVoce("🔁 Abituati", nome, h.b("riservato"), Route.ABITUATI, o)
+                out += RecapVoce("🔁 Abitudini", nome, h.b("riservato"), Route.ABITUATI, o)
             }
         }
         return out
