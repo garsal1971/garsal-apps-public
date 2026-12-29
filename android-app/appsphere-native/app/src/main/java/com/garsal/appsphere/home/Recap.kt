@@ -320,7 +320,7 @@ object RecapRepository {
             val nascosto = t.s("nascosto_fino")?.take(10)
             if (giorno < o && nascosto != null && nascosto >= o) return@mapNotNull null
             val ora = if (raw.length > 15) raw.substring(11, 16) else ""
-            RecapVoce("📋 Tasks", t.s("title") ?: "", t.b("riservato"), Route.TASKS, giorno, if (ora == "00:00") "" else ora)
+            RecapVoce("📋 Da fare", t.s("title") ?: "", t.b("riservato"), Route.TASKS, giorno, if (ora == "00:00") "" else ora)
         }
     }
 
@@ -356,7 +356,7 @@ object RecapRepository {
             order("day_date", Order.ASCENDING)
         }.mapNotNull { k ->
             val c = perId[k.s("challenge_id")] ?: return@mapNotNull null
-            RecapVoce("🔥 Ta Firi?", c.s("title") ?: "", false, Route.TA_FIRI,
+            RecapVoce("🔥 Sfida", c.s("title") ?: "", false, Route.TA_FIRI,
                 (k.s("day_date") ?: o).take(10), (c.s("checkin_time") ?: "").take(5))
         }
     }

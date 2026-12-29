@@ -91,7 +91,7 @@ fun TasksScreen(
     Scaffold(
         topBar = {
             GarsalTopBar(
-                titolo = "Tasks",
+                titolo = "Da fare",
                 onIndietro = onIndietro,
             )
         },
