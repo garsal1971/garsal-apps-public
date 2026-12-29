@@ -10,6 +10,14 @@ on:
       - '.github/workflows/build-appsphere-native.yml'
   workflow_dispatch:
 
+# Una build per volta: quella nuova annulla la vecchia. Senza, con push ravvicinati
+# pubblica per ultima la build che FINISCE per ultima, anche se è la più vecchia
+# (29 dicembre 2026: la scheda della 1.0.205 ha coperto quella della 1.0.206).
+# Il gruppo non porta il ramo: tutte pubblicano sullo stesso bucket e su master.
+concurrency:
+  group: build-appsphere-native
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
