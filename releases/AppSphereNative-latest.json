@@ -1,9 +1,9 @@
 {
   "app": "AppSphere nativa",
-  "version": "1.0.205",
-  "versionCode": 206,
-  "builtAt": "2026-12-29T17:38:21Z",
-  "commit": "782ec2e61e3b9b53f2b378a6711edf8941211e03",
+  "version": "1.0.206",
+  "versionCode": 207,
+  "builtAt": "2026-12-29T17:46:25Z",
+  "commit": "1d9c7bff503afee1af8793e47a5542a9afbab849",
   "bytes": 48551724,
-  "sha256": "41d90590653efb4d1c0f46b2be86b3096cfefcf49c9d3a1a3cde3ad7a911fb6d"
+  "sha256": "d01ed2c31688392fb32a83dd30ea6d56a8ddaae74220cf84fde94b11739de564"
 }
