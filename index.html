@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AppSphere v1.21.2</title>
+<title>AppSphere v1.21.3</title>
 <meta name="theme-color" content="#0081C8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2123,7 +2123,7 @@
   <div id="cat-modal">
     <div id="cat-modal-header">
       <h2>🏷️ Categorie</h2>
-      <span>condivise da Tasks, Abituati, Memo, Decisioni, Obiettivi</span>
+      <span>condivise da «Da fare», Abituati, Memo, Decisioni, Obiettivi</span>
       <button id="cat-modal-close" onclick="closeCategorie()" aria-label="Chiudi">✕</button>
     </div>
     <div id="cat-modal-body"></div>
@@ -2148,7 +2148,7 @@
   <div id="priorities-modal">
     <div id="priorities-modal-header">
       <h2>Priorità</h2>
-      <span>cm_priorities — condivise con Tasks</span>
+      <span>cm_priorities — condivise con «Da fare»</span>
       <button id="priorities-modal-close" onclick="closePrioritiesSettings()">✕</button>
     </div>
     <div id="priorities-modal-body"></div>
@@ -2315,8 +2315,8 @@ const GAP = 8; // minimum gap between circles
 
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.21.2';
-const BUILD_TIME  = '2026-12-27T16:45:00Z';
+const APP_VERSION = 'v1.21.3';
+const BUILD_TIME  = '2026-12-29T17:27:11Z';
 
 // ── COOKIE helpers (per refresh_token persistente su mobile) ──────────────────
 function setCookie(name, value, days) {
@@ -3849,7 +3849,7 @@ async function recapTasks(headers) {
       if (!day || day > oggi) continue;
       if (day < oggi && t.nascosto_fino && String(t.nascosto_fino).slice(0, 10) >= oggi) continue;
       const ora = raw.length > 15 ? raw.slice(11, 16) : '';
-      out.push({ app: '📋 Tasks', title: t.title, hidden: !!t.riservato, url: 'tasks.html', day, ora: ora === '00:00' ? '' : ora });
+      out.push({ app: '📋 Da fare', title: t.title, hidden: !!t.riservato, url: 'tasks.html', day, ora: ora === '00:00' ? '' : ora });
     }
     return out;
   } catch (e) { console.warn('[recap] tasks:', e); return []; }
@@ -3930,7 +3930,7 @@ async function recapTaFiri(headers) {
     if (!kRes.ok) return [];
     return (await kRes.json()).filter(k => byId.has(k.challenge_id)).map(k => {
       const c = byId.get(k.challenge_id);
-      return { app: '🔥 Ta Firi?', title: c.title, hidden: false, url: 'ta-firi.html',
+      return { app: '🔥 Sfida', title: c.title, hidden: false, url: 'ta-firi.html',
                day: String(k.day_date).slice(0, 10), ora: String(c.checkin_time || '').slice(0, 5) };
     });
   } catch (e) { console.warn('[recap] ta firi:', e); return []; }
@@ -4751,7 +4751,7 @@ async function openNotifiche() {
     // alias usato nel render
     const latestFireAt = closestFireAt;
 
-    const appLabel  = { habits: '🔄 Habit Tracker', tasks: '✅ Tasks', events: '📋 Events Log' };
+    const appLabel  = { habits: '🔄 Habit Tracker', tasks: '✅ Da fare', events: '📋 Registro' };
     const freqLabel = { daily: 'Giornaliero', weekly: 'Settimanale', daily_multiple: 'Multi-orario' };
     const chanLabel = { telegram: '✈ Telegram', push: '📲 Push', email: '✉ Email' };
 
@@ -5325,7 +5325,7 @@ function renderCategorie() {
         <input type="color" class="pr-color-input" id="cat-color-${c.id}" value="${colore}"
           oninput="document.getElementById('cat-dot-${c.id}').style.background=this.value">
       </div>
-      <label class="cat-check"><input type="checkbox" id="cat-dash-${c.id}" ${c.show_in_dashboard ? 'checked' : ''}> in panoramica Tasks</label>
+      <label class="cat-check"><input type="checkbox" id="cat-dash-${c.id}" ${c.show_in_dashboard ? 'checked' : ''}> in panoramica Da fare</label>
       <div class="cat-usi ${usata ? '' : 'zero'}">${catUsiTesto(c.id)}</div>
       <span class="cat-status" id="cat-status-${c.id}"></span>
       <div class="cat-btns">
@@ -5343,7 +5343,7 @@ function renderCategorie() {
         <input type="color" class="pr-color-input" id="cat-color-new" value="#0081C8"
           oninput="document.getElementById('cat-dot-new').style.background=this.value">
       </div>
-      <label class="cat-check"><input type="checkbox" id="cat-dash-new"> in panoramica Tasks</label>
+      <label class="cat-check"><input type="checkbox" id="cat-dash-new"> in panoramica Da fare</label>
       <span class="cat-status" id="cat-status-new"></span>
       <div class="cat-btns"><button class="aggiungi" onclick="aggiungiCategoria()">+ Aggiungi</button></div>
     </div>`;

@@ -96,7 +96,7 @@ fun TaFiriScreen(
     Scaffold(
         topBar = {
             GarsalTopBar(
-                titolo = "Ta Firi?",
+                titolo = "Sfida",
                 onIndietro = onIndietro,
             )
         },

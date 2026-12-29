@@ -60,7 +60,7 @@ fun EventsLogScreen(
     Scaffold(
         topBar = {
             GarsalTopBar(
-                titolo = "Events Log",
+                titolo = "Registro",
                 onIndietro = onIndietro,
                 azioni = {
                     // Il 🙈/👁 compare **solo a modalità nascosta accesa**, come

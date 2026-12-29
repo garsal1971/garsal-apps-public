@@ -77,20 +77,20 @@ object PortedApps {
         ),
         "tasks.html" to AppPortata(
             route = Route.TASKS,
-            titoloDiRipiego = "Tasks",
+            titoloDiRipiego = "Da fare",
             descrizioneDiRipiego = "Task e ricorrenze",
             coloreDiRipiego = "#FF3366",
         ),
         "events-log.html" to AppPortata(
             route = Route.EVENTS_LOG,
-            titoloDiRipiego = "Events Log",
+            titoloDiRipiego = "Registro",
             descrizioneDiRipiego = "Registro di eventi e attività",
             coloreDiRipiego = "#00A651",
         ),
         "ta-firi.html" to AppPortata(
             route = Route.TA_FIRI,
-            titoloDiRipiego = "Ta Firi?",
-            descrizioneDiRipiego = "Sfide a tempo — Ta Firi?",
+            titoloDiRipiego = "Sfida",
+            descrizioneDiRipiego = "Sfide a tempo",
             coloreDiRipiego = "#8E44AD",
         ),
         "habit-tracker.html" to AppPortata(
