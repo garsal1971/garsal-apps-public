@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -76,6 +78,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * fra la richiesta e la navigazione possono esserci il login e l'impronta.
  */
 private val rottaChiesta = MutableStateFlow<String?>(null)
+
+/**
+ * La schermata a vista è stata aperta da una sfera di «Home Sfere»: uscendone
+ * si torna lì e non alla home a bolle. Si accende solo a navigazione fatta.
+ */
+private var apertaDaHomeSfere = false
 
 /**
  * Unica Activity dell'app: tutto il resto è Compose.
@@ -216,7 +224,12 @@ class MainActivity : FragmentActivity() {
      * recenti Android ripropone l'intent di allora, che non è una richiesta.
      */
     private fun leggiRottaChiesta(intent: Intent?) {
-        val rotta = intent?.getStringExtra("route") ?: return
+        val rotta = intent?.getStringExtra("route")
+        if (rotta == null) {
+            // Riaperta dalla sua icona: l'indietro torna a portare alla home a bolle.
+            if (intent?.action == Intent.ACTION_MAIN) apertaDaHomeSfere = false
+            return
+        }
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         if (PortedApps.perHtmlFile.values.any { it.route == rotta }) rottaChiesta.value = rotta
     }
@@ -365,12 +378,12 @@ private fun AppRoot(activity: FragmentActivity) {
             rifiutata = biometriaRifiutata,
             onRiprova = { chiediSblocco() },
         )
-        else -> Navigazione()
+        else -> Navigazione(activity)
     }
 }
 
 @Composable
-private fun Navigazione() {
+private fun Navigazione(activity: FragmentActivity) {
     val nav = rememberNavController()
     val chiesta by rottaChiesta.collectAsStateWithLifecycle()
 
@@ -486,10 +499,26 @@ private fun Navigazione() {
     LaunchedEffect(chiesta) {
         val rotta = chiesta ?: return@LaunchedEffect
         rottaChiesta.value = null
+        apertaDaHomeSfere = false
         // Se è già aperta la si lascia com'è, con quel che si stava scrivendo.
         if (nav.currentDestination?.route != rotta) {
             nav.navigate(rotta) { popUpTo(Route.HOME) }
         }
+        apertaDaHomeSfere = true
+    }
+
+    // Si guarda dove si arriva e non il tasto premuto: vale così per la freccia
+    // in alto, per il gesto di Android e per qualunque schermata, e i moduli
+    // aperti dentro una schermata continuano a chiudersi per primi.
+    DisposableEffect(nav, activity) {
+        val ascolto = NavController.OnDestinationChangedListener { _, arrivo, _ ->
+            if (apertaDaHomeSfere && arrivo.route == Route.HOME) {
+                apertaDaHomeSfere = false
+                activity.moveTaskToBack(true)
+            }
+        }
+        nav.addOnDestinationChangedListener(ascolto)
+        onDispose { nav.removeOnDestinationChangedListener(ascolto) }
     }
 }
 

@@ -4652,7 +4652,9 @@ tenendo premuta un'app.
   🗄️ cassetto restano fuori. Cambiando le
   colonne del provider va cambiato anche `SfereDiAppSphere` in `Dati.kt`.
 - Toccare una sfera apre AppSphere con l'extra `route`; `MainActivity` accetta solo le rotte del
-  registro e naviga **dopo** login e impronta.
+  registro e naviga **dopo** login e impronta. Uscendo da quella schermata si torna a Home Sfere e
+  non alla home a bolle (APK nativa 1.0.208, `apertaDaHomeSfere`: quando la navigazione arriva a
+  `Route.HOME` l'app va in secondo piano); riaprendo AppSphere dalla sua icona torna tutto normale.
 - ⚠️ **Le sfere si spostano solo dopo una pressione lunga**: qui strisciare il dito cambia pagina.
   Le posizioni si salvano, a differenza della home di AppSphere.
 - **La barra in basso** (`Barra.kt`, v1.0.1): tre app scelte a mano, **fuori dal pager**, quindi ferma
