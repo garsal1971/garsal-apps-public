@@ -2466,6 +2466,13 @@ login Google, chi chiede, **Autorizza / Nega**.
   da terzi e non si apre in un riquadro (`_headers`).
 
 ### Scorte Amazon (`amz_`)
+⚠️ **DISABILITATA il 30 dicembre 2026** (web v1.22.0, APK nativa 1.0.210, AppSfera Web 1.2.16,
+`20261230200000_amz_app_disabilitata.sql`), senza cancellare niente: bolla spenta (`cm_apps.active =
+false`), box tolto dai due recap (`recapAmazon` e `RecapRepository.amazon` sono nella storia di git),
+icona «Prezzi Amazon» con `android:enabled="false"`, attività programmata «Scorte Amazon — lettura
+mail» spenta. Restano `scorte-amazon.html` (aprendola a mano funziona), tabelle, RPC e storico. Quel
+che segue descrive com'era.
+
 | Table | Purpose |
 |---|---|
 | `amz_abbonamenti` | Un abbonamento «Iscriviti e risparmia»: formato di una confezione (`pezzi` × `misura` `unita` g\|ml\|pz), `quantita` per consegna, frequenza (`freq_valore` + `freq_unita` settimane\|mesi), `prossima_consegna`, `attivo`, `da_verificare`, e la `scorta_contata` facoltativa con la sua data |
