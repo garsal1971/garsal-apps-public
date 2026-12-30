@@ -1,9 +1,9 @@
 {
   "app": "Home Sfere",
-  "version": "1.0.2",
-  "versionCode": 3,
-  "builtAt": "2026-12-30T10:00:13Z",
-  "commit": "825c2b5c6f0d5c67a1fa9bec60e59e09ef0cd3ef",
-  "bytes": 19376170,
-  "sha256": "caf1ee011679bcd84e8753849f8b2fbc4567ebd206e51aa33f93e4e52e89dbf3"
+  "version": "1.0.3",
+  "versionCode": 4,
+  "builtAt": "2026-12-30T10:46:31Z",
+  "commit": "2bc0548f8608f327c166edcf2c831e53fc1e9b32",
+  "bytes": 19376166,
+  "sha256": "8085653a10455be2264a1069ebf56a75e235ab4a4e567d143de162997aeb71a0"
 }
