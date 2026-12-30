@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AppSphere v1.21.6</title>
+<title>AppSphere v1.22.0</title>
 <meta name="theme-color" content="#0081C8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -2315,8 +2315,8 @@ const GAP = 8; // minimum gap between circles
 
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.21.6';
-const BUILD_TIME  = '2026-12-29T17:32:32Z';
+const APP_VERSION = 'v1.22.0';
+const BUILD_TIME  = '2026-12-30T20:10:00Z';
 
 // ── COOKIE helpers (per refresh_token persistente su mobile) ──────────────────
 function setCookie(name, value, days) {
@@ -3509,8 +3509,7 @@ async function loadApps(forceRender = false) {
 // della giornata su questo dispositivo (`appsphere_recap_giorno` in localStorage,
 // giorno locale), e quando si vuole dal 📋 in alto a sinistra.
 // In tre sezioni, in quest'ordine (v1.12.0):
-//   ℹ️ Info      — 💶 Finanza (il totale portafogli), ⚖️ Peso e Calorie (recapPeso)
-//                  e 📦 Scorte Amazon (recapAmazon, i soli avvisi);
+//   ℹ️ Info      — 💶 Finanza (il totale portafogli), ⚖️ Peso e Calorie (recapPeso);
 //   ✅ Compiti   — 📅 Oggi e ⚠️ Scadute, sempre separate: le scadenze di TUTTE le
 //                  app che hanno una data, di oggi e rimaste indietro;
 //   🔔 Promemoria aperti — le righe di cm_notification_queue non ancora consegnate.
@@ -4086,39 +4085,6 @@ async function recapPeso(headers) {
   } catch (e) { console.warn('[recap] peso:', e); return vuoto; }
 }
 
-// 📦 Scorte Amazon: i soli avvisi di amz_situazione() — prezzi, scorte e
-// consegne vicine li calcola il database, qui si scrivono e basta.
-// ⚠️ I testi sono gemelli di AVVISI in scorte-amazon.html: cambiali insieme.
-async function recapAmazon(headers) {
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/amz_situazione`, {
-      method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_oggi: localDayStr() })
-    });
-    if (!res.ok) return [];
-    const euro = v => Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-    const testi = {
-      consegna_passata: r => 'consegna del ' + recapDataBreve(r.prossima_consegna) + ' da aggiornare',
-      finisce_prima: r => 'finisce verso il ' + recapDataBreve(r.esaurimento) + ', prima della consegna',
-      prezzo_su: r => 'prezzo salito ' + euro(r.prezzo_prima) + ' → ' + euro(r.prezzo),
-      prezzo_giu: r => 'prezzo sceso ' + euro(r.prezzo_prima) + ' → ' + euro(r.prezzo),
-      troppa_scorta: () => 'scorta abbondante: puoi saltare la consegna',
-      consegna_vicina: r => 'consegna il ' + recapDataBreve(r.prossima_consegna) + ', ancora modificabile',
-      da_verificare: () => 'da verificare'
-    };
-    const out = [];
-    for (const r of await res.json()) {
-      if (!r.attivo) continue;
-      for (const c of r.avvisi || []) {
-        if (!testi[c]) continue;
-        const nome = String(r.titolo).split(/[,(|]/)[0].trim();
-        out.push({ title: nome + ': ' + testi[c](r), url: 'scorte-amazon.html' });
-      }
-    }
-    return out;
-  } catch (e) { console.warn('[recap] amazon:', e); return []; }
-}
-
 // Promemoria aperti: tutte le righe della coda non ancora consegnate né chiuse,
 // di qualunque app. ⚠️ Si accorpano per TITOLO + GIORNO LOCALE: la stessa
 // occorrenza su due canali (due righe, due rule_id) e lo stesso promemoria a più
@@ -4229,7 +4195,7 @@ async function caricaRecap() {
     return { ospite: true, scuola: await recapScuola(headers), scadenze: [], promemoria: [], letto: localDayStr() };
   }
   // I task riservati servono anche per nascondere i loro promemoria.
-  const [finanza, decisioni, tasks, obiettivi, piante, tafiri, spunt, abitudini, peso, amazon, daConfermare] = await Promise.all([
+  const [finanza, decisioni, tasks, obiettivi, piante, tafiri, spunt, abitudini, peso, daConfermare] = await Promise.all([
     loadHomeAlertPortfolioTotal(headers),
     recapDecisioni(uid, headers),
     recapTasks(headers),
@@ -4239,7 +4205,6 @@ async function caricaRecap() {
     loadHomeAlertSpuntiamola(headers),
     loadHomeAlertHabits(headers),
     recapPeso(headers),
-    recapAmazon(headers),
     recapDaConfermare(headers)
   ]);
   const riservati = new Set();
@@ -4255,7 +4220,7 @@ async function caricaRecap() {
     ...abitudini.map(i => ({ ...i, app: '🔁 Abitudini', day: oggi })),
     ...peso.compito
   ];
-  return { finanza, peso: peso.info, amazon, scadenze, promemoria, letto: oggi };
+  return { finanza, peso: peso.info, scadenze, promemoria, letto: oggi };
 }
 
 function recapAperto() {
@@ -4459,15 +4424,13 @@ function disegnaRecap(caricamento) {
     return;
   }
 
-  // ℹ️ Info: Finanza, Peso e Calorie, Scorte Amazon.
+  // ℹ️ Info: Finanza, Peso e Calorie.
   const finanza = !tolti.has('finanza') && (_recap.finanza || []).length ? _recap.finanza : [];
   const peso    = !tolti.has('peso')    && (_recap.peso    || []).length ? _recap.peso    : [];
-  const amazon  = !tolti.has('amazon')  && (_recap.amazon  || []).length ? _recap.amazon  : [];
   html += sezione('ℹ️ Info', [
     sub('💶 Finanza', finanza.length ? '<div class="home-alert-chips">' + finanza.map(i => chip(i, 'finanza', 'finanza')).join('') + '</div>' : ''),
     // Un box solo: le righe una sotto l'altra, un tocco apre weight-quest.html.
     sub('⚖️ Peso e Calorie', peso.length ? boxRighe('peso', 'weight-quest.html', peso) : ''),
-    sub('📦 Scorte Amazon', amazon.length ? boxRighe('amazon', 'scorte-amazon.html', amazon) : ''),
   ]);
 
   // ✅ Compiti: Oggi e Scadute, sempre separate.

@@ -11,8 +11,8 @@ android {
         applicationId "com.garsalapps"
         minSdk 28          // Android 9 — supporto biometria completo
         targetSdk 36
-        versionCode 58
-        versionName "1.2.15"
+        versionCode 59
+        versionName "1.2.16"
     }
 
     buildTypes {

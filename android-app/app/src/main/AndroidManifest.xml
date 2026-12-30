@@ -87,9 +87,12 @@
             Stesso processo, stesso login, stessa biometria: MainActivity la riconosce
             dal nome del componente (destinazioneDa). ⚠️ Il nome .PrezziAmazon è un
             contratto con quel controllo: cambiato qui solo, l'icona apre il launcher.
+            ⚠️ SPENTA dalla 1.2.16 (Scorte Amazon disabilitata): con enabled="false" l'icona
+            non compare. Per riaccenderla basta togliere quella riga.
         -->
         <activity-alias
             android:name=".PrezziAmazon"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_prezzi"
             android:roundIcon="@mipmap/ic_prezzi"
