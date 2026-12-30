@@ -40,6 +40,7 @@
         <package android:name="com.google.android.apps.healthdata" />       <!-- HC da Play Store (Android 9-13) -->
         <package android:name="com.android.healthconnect.controller" />     <!-- HC integrato Android 14+ -->
         <package android:name="com.renpho.health" />                        <!-- Renpho — aperta da «⚖️ Salute» -->
+        <package android:name="com.garsal.home" />                          <!-- Home Sfere — SfereProvider ne verifica la firma -->
     </queries>
 
     <application
@@ -263,6 +264,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!--
+            Le sfere per «Home Sfere» (android-app/home-sfere). `exported` senza
+            un permesso nel manifest: chi può leggere lo decide il provider
+            confrontando la firma — vedi SfereProvider.
+        -->
+        <provider
+            android:name=".home.SfereProvider"
+            android:authorities="${applicationId}.sfere"
+            android:exported="true" />
+
     </application>
 
 </manifest>

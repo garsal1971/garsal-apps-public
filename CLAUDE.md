@@ -4637,6 +4637,34 @@ con lo storico dei tentativi e il ripasso delle frasi sbagliate. Le sei fasi son
 - `Aggiornamento.kt` è il **sesto gemello** del controllo aggiornamenti (vedi *Il pulsante di
   download deve dire quale versione scarica*).
 
+## Home Sfere — la schermata Home del telefono
+
+`android-app/home-sfere/` è un progetto Gradle standalone in Kotlin/Compose, `applicationId`
+`com.garsal.home`, APK `HomeSfere-latest.apk` su R2, workflow `build-home-sfere.yml`. Si propone ad
+Android come **launcher**: tre pagine da sfogliare col dito — a sinistra **tutte le app** con la
+ricerca, dalla più usata; al centro le **sfere** di AppSphere; a destra le **preferite**, scelte
+tenendo premuta un'app.
+
+- **Non parla col database.** Le sfere arrivano da AppSphere nativa via `SfereProvider`
+  (`content://com.garsal.appsphere.sfere/sfere`), che espone la cache della sua home e risponde
+  **solo a chi ha la stessa firma**. Quali sfere esistono si decide quindi in `PortedApps.kt` e
+  basta. ⚠️ Il prezzo: i punteggi sono quelli dell'ultima apertura di AppSphere. Riservate e bolle nel
+  🗄️ cassetto restano fuori. Cambiando le
+  colonne del provider va cambiato anche `SfereDiAppSphere` in `Dati.kt`.
+- Toccare una sfera apre AppSphere con l'extra `route`; `MainActivity` accetta solo le rotte del
+  registro e naviga **dopo** login e impronta.
+- ⚠️ **Le sfere si spostano solo dopo una pressione lunga**: qui strisciare il dito cambia pagina.
+  Le posizioni si salvano, a differenza della home di AppSphere.
+- **L'ordine d'uso ha due fonti** (`Frequenza.kt`, coi test): le aperture fatte dalla Home, che si
+  dimezzano ogni 14 giorni, e — solo se si concede l'accesso ai dati di utilizzo — tutte quelle
+  degli ultimi 7 giorni, che hanno la precedenza. Si riordina al ritorno sulla Home, mai sotto il
+  dito.
+- `Aggiornamento.kt` è un altro gemello del controllo aggiornamenti (⚙️ → Versione app).
+- ⚠️ Su Xiaomi (MIUI/HyperOS) una Home di terze parti di solito fa perdere i gesti a schermo
+  intero: è un limite del sistema, non un difetto dell'app.
+
+---
+
 ## AppSphere nativa — l'unico modulo Android che non è un WebView
 
 `android-app/appsphere-native/` è un progetto Gradle standalone (come `situazione-rosa/`)

@@ -1,0 +1,138 @@
+package com.garsal.home
+
+import android.app.Application
+import android.content.pm.LauncherApps
+import android.os.UserHandle
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+data class HomeState(
+    val sfere: List<Sfera> = emptyList(),
+    val posizioni: Map<String, Pair<Float, Float>> = emptyMap(),
+    /** Già in ordine d'uso. */
+    val app: List<AppInstallata> = emptyList(),
+    val chiaviPreferite: List<String> = emptyList(),
+    val caricamento: Boolean = true,
+    val accessoUtilizzo: Boolean = false,
+) {
+    /**
+     * Le preferite nell'ordine scelto. Una disinstallata non si vede ma resta
+     * in elenco: reinstallandola torna al suo posto, e un aggiornamento in
+     * corso — quando per un attimo l'app non c'è — non la perde.
+     */
+    val preferite: List<AppInstallata>
+        get() = app.associateBy { it.chiave }.let { m -> chiaviPreferite.mapNotNull { m[it] } }
+}
+
+class HomeViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val memoria = Memoria(app)
+    private val telefono = AppDelTelefono(app)
+    private val appSphere = SfereDiAppSphere(app)
+
+    private var installate: List<AppInstallata> = emptyList()
+    private var usi = memoria.usi
+    private var letturaApp: Job? = null
+
+    private val _stato = MutableStateFlow(
+        HomeState(
+            sfere = memoria.sfere,
+            posizioni = memoria.posizioni,
+            chiaviPreferite = memoria.preferite,
+        )
+    )
+    val stato = _stato.asStateFlow()
+
+    private val cambiApp = object : LauncherApps.Callback() {
+        override fun onPackageRemoved(p: String?, u: UserHandle?) = rileggiApp()
+        override fun onPackageAdded(p: String?, u: UserHandle?) = rileggiApp()
+        override fun onPackageChanged(p: String?, u: UserHandle?) = rileggiApp()
+        override fun onPackagesAvailable(p: Array<out String>?, u: UserHandle?, r: Boolean) = rileggiApp()
+        override fun onPackagesUnavailable(p: Array<out String>?, u: UserHandle?, r: Boolean) = rileggiApp()
+    }
+
+    init {
+        telefono.launcherApps.registerCallback(cambiApp)
+        rileggiApp()
+    }
+
+    override fun onCleared() = telefono.launcherApps.unregisterCallback(cambiApp)
+
+    private fun rileggiApp() {
+        letturaApp?.cancel()
+        letturaApp = viewModelScope.launch {
+            val lato = (52 * getApplication<Application>().resources.displayMetrics.density).roundToInt()
+            installate = withContext(Dispatchers.IO) { telefono.elenco(lato) }
+            riordina()
+        }
+    }
+
+    /**
+     * L'ordine si rifà al ritorno sulla Home e non a ogni tocco: le icone non
+     * devono scambiarsi di posto sotto il dito.
+     */
+    private suspend fun riordina() {
+        val (accesso, aperture) = withContext(Dispatchers.IO) {
+            telefono.accessoUtilizzo() to telefono.aperture()
+        }
+        val ordinate = ordinaPerUso(installate, usi, aperture, System.currentTimeMillis())
+        _stato.update {
+            it.copy(app = ordinate, accessoUtilizzo = accesso, caricamento = installate.isEmpty())
+        }
+    }
+
+    fun alRitorno() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { appSphere.leggi() }?.let { nuove ->
+                memoria.sfere = nuove
+                _stato.update { it.copy(sfere = nuove) }
+            }
+        }
+        if (installate.isNotEmpty()) viewModelScope.launch { riordina() }
+    }
+
+    fun apri(app: AppInstallata): Boolean {
+        if (!telefono.apri(app)) return false
+        usi = usi + (app.chiave to (usi[app.chiave] ?: Uso.MAI).conApertura(System.currentTimeMillis()))
+        memoria.usi = usi
+        return true
+    }
+
+    fun apriSfera(sfera: Sfera): Boolean = appSphere.apri(sfera.route)
+    fun apriAppSphere(): Boolean = appSphere.apri(null)
+    fun apriScheda(app: AppInstallata) = telefono.apriScheda(app)
+
+    fun cambiaPreferita(app: AppInstallata) = salvaPreferite(
+        _stato.value.chiaviPreferite.let { if (app.chiave in it) it - app.chiave else it + app.chiave }
+    )
+
+    /** Scambia con la vicina **visibile**: una disinstallata in mezzo non conta. */
+    fun spostaPreferita(app: AppInstallata, passo: Int) {
+        val visibili = _stato.value.preferite
+        val vicina = visibili.getOrNull(visibili.indexOf(app) + passo) ?: return
+        val chiavi = _stato.value.chiaviPreferite.toMutableList()
+        val a = chiavi.indexOf(app.chiave)
+        val b = chiavi.indexOf(vicina.chiave)
+        chiavi[a] = vicina.chiave
+        chiavi[b] = app.chiave
+        salvaPreferite(chiavi)
+    }
+
+    private fun salvaPreferite(chiavi: List<String>) {
+        memoria.preferite = chiavi
+        _stato.update { it.copy(chiaviPreferite = chiavi) }
+    }
+
+    fun salvaPosizioni(p: Map<String, Pair<Float, Float>>) {
+        memoria.posizioni = p
+        _stato.update { it.copy(posizioni = p) }
+    }
+}
