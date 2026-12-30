@@ -4648,9 +4648,8 @@ tenendo premuta un'app.
 - **Non parla col database.** Le sfere arrivano da AppSphere nativa via `SfereProvider`
   (`content://com.garsal.appsphere.sfere/sfere`), che espone la cache della sua home e risponde
   **solo a chi ha la stessa firma**. Quali sfere esistono si decide quindi in `PortedApps.kt` e
-  basta. ⚠️ Il prezzo: i punteggi sono quelli dell'ultima apertura di AppSphere. Riservate e bolle nel
-  🗄️ cassetto restano fuori. Cambiando le
-  colonne del provider va cambiato anche `SfereDiAppSphere` in `Dati.kt`.
+  basta. ⚠️ Il prezzo: i punteggi sono quelli dell'ultima apertura di AppSphere. Le riservate restano
+  fuori. Cambiando le colonne del provider va cambiato anche `SfereDiAppSphere` in `Dati.kt`.
 - Toccare una sfera apre AppSphere con l'extra `route`; `MainActivity` accetta solo le rotte del
   registro e naviga **dopo** login e impronta. Uscendo da quella schermata si torna a Home Sfere e
   non alla home a bolle (APK nativa 1.0.208, `apertaDaHomeSfere`: quando la navigazione arriva a
@@ -4664,6 +4663,10 @@ tenendo premuta un'app.
   riempiono dalla pressione lunga su un'app, anche dall'elenco di tutte le app (v1.0.3); **grandi
   quanto un'icona**, quattro miniature e poi «+N». Un'app sta in un posto solo, una cartella vuota sparisce, niente cartelle dentro cartelle.
   Stanno nelle preferenze del telefono: `cartelle`, coi loro id mescolati alle app in `preferite`.
+- 🗄️ **Il cassetto** (`Cassetto.kt`, v1.0.4), in alto a destra: ci si trascina sopra una sfera (conta
+  il **dito**, non la sfera) e toccandolo si apre l'elenco. ⚠️ È **separato** da quello di AppSphere,
+  per scelta: il provider manda anche le bolle che di là sono nel cassetto. Misura fissa e visibile
+  anche da vuoto, o il campo cambierebbe altezza durante il trascinamento.
 - **L'ordine d'uso ha due fonti** (`Frequenza.kt`, coi test): le aperture fatte dalla Home, che si
   dimezzano ogni 14 giorni, e — solo se si concede l'accesso ai dati di utilizzo — tutte quelle
   degli ultimi 7 giorni, che hanno la precedenza. Si riordina al ritorno sulla Home, mai sotto il

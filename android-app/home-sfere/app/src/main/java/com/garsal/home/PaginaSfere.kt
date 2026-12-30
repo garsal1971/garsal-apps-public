@@ -34,11 +34,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
@@ -57,7 +61,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
-private val Bordo = Color(0xFF111111)
+internal val Bordo = Color(0xFF111111)
 private val Ombra = Shadow(Color(0xB3000000), Offset(0f, 2f), 8f)
 
 @Composable
@@ -66,23 +70,48 @@ fun PaginaSfere(
     onApri: (Sfera) -> Unit,
     onApriAppSphere: () -> Unit,
     onSalvaPosizioni: (Map<String, Pair<Float, Float>>) -> Unit,
+    onCassetto: (Sfera, Boolean) -> Unit,
 ) {
     var impostazioni by remember { mutableStateOf(false) }
+    var elencoCassetto by remember { mutableStateOf(false) }
+    var sopraCassetto by remember { mutableStateOf(false) }
+    var areaCassetto by remember { mutableStateOf(Rect.Zero) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Orologio(onImpostazioni = { impostazioni = true })
+        Orologio(onImpostazioni = { impostazioni = true }) {
+            if (stato.sfere.isNotEmpty()) Cassetto(
+                sfere = stato.sfereNelCassetto,
+                evidenziato = sopraCassetto,
+                onClick = { elencoCassetto = true },
+                modifier = Modifier.onGloballyPositioned { areaCassetto = it.boundsInRoot() },
+            )
+        }
         if (stato.sfere.isEmpty()) {
             SenzaSfere(onApriAppSphere)
-        } else {
-            CampoSfere(stato.sfere, stato.posizioni, onApri, onSalvaPosizioni)
+        } else if (stato.sfereInHome.isNotEmpty()) {
+            CampoSfere(
+                stato.sfereInHome, stato.posizioni, onApri, onSalvaPosizioni,
+                // Conta il dito e non la sfera, che dal suo campo non esce.
+                onDito = { sopraCassetto = it != null && areaCassetto.contains(it) },
+                onLasciata = { sfera ->
+                    if (sopraCassetto) onCassetto(sfera, true)
+                    sopraCassetto = false
+                },
+            )
         }
     }
 
+    if (elencoCassetto) DialogoCassetto(
+        sfere = stato.sfereNelCassetto,
+        onApri = { elencoCassetto = false; onApri(it) },
+        onRimetti = { onCassetto(it, false) },
+        onChiudi = { elencoCassetto = false },
+    )
     if (impostazioni) DialogoImpostazioni(stato.accessoUtilizzo) { impostazioni = false }
 }
 
 @Composable
-private fun Orologio(onImpostazioni: () -> Unit) {
+private fun Orologio(onImpostazioni: () -> Unit, accanto: @Composable () -> Unit) {
     var adesso by remember { mutableStateOf(LocalDateTime.now()) }
     var visibile by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
@@ -98,7 +127,7 @@ private fun Orologio(onImpostazioni: () -> Unit) {
     }
     val stile = TextStyle(color = Color.White, shadow = Ombra)
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -114,6 +143,7 @@ private fun Orologio(onImpostazioni: () -> Unit) {
         IconButton(onClick = onImpostazioni) {
             Icon(Icons.Default.Settings, "Impostazioni della Home", tint = Color.White)
         }
+        accanto()
     }
 }
 
@@ -141,10 +171,14 @@ private fun CampoSfere(
     salvate: Map<String, Pair<Float, Float>>,
     onApri: (Sfera) -> Unit,
     onSalvaPosizioni: (Map<String, Pair<Float, Float>>) -> Unit,
+    /** Dov'è il dito mentre trascina, rispetto allo schermo; `null` a gesto annullato. */
+    onDito: (Offset?) -> Unit,
+    onLasciata: (Sfera) -> Unit,
 ) {
     val densita = LocalDensity.current.density
+    var origine by remember { mutableStateOf(Offset.Zero) }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origine = it.positionInRoot() }) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
 
@@ -180,6 +214,7 @@ private fun CampoSfere(
                 raggio = raggi[i],
                 centro = posizioni[i],
                 onApri = { onApri(sfera) },
+                onDito = { nelCampo -> onDito(nelCampo?.plus(origine)) },
                 onTrascina = { d ->
                     val nodi = posizioni.mapIndexed { j, p -> BubbleLayout.Nodo(j, p.x, p.y, raggi[j]) }
                     nodi[i].x += d.x
@@ -187,7 +222,7 @@ private fun CampoSfere(
                     BubbleLayout.risolviTrascinamento(nodi, i, w, h)
                     posizioni = nodi.map { Offset(it.x, it.y) }
                 },
-                onLasciata = { salva() },
+                onLasciata = { salva(); onLasciata(sfera) },
             )
         }
     }
@@ -199,6 +234,7 @@ private fun SferaCerchio(
     raggio: Float,
     centro: Offset,
     onApri: () -> Unit,
+    onDito: (Offset?) -> Unit,
     onTrascina: (Offset) -> Unit,
     onLasciata: () -> Unit,
 ) {
@@ -206,6 +242,9 @@ private fun SferaCerchio(
     val vibra = LocalHapticFeedback.current
     val trascina by rememberUpdatedState(onTrascina)
     val lasciata by rememberUpdatedState(onLasciata)
+    val seguiDito by rememberUpdatedState(onDito)
+    val centroAttuale by rememberUpdatedState(centro)
+    val raggioAttuale by rememberUpdatedState(raggio)
 
     val sfondo = coloreDaHex(sfera.colore)
     val testo = if (sfondo.luminance() > 0.6f) Colori.scuro else Color.White
@@ -229,12 +268,26 @@ private fun SferaCerchio(
             // Sta **dopo** `clickable`, quindi vede il gesto per primo: il dito
             // che si alza a fine spostamento non deve anche aprire l'app.
             .pointerInput(sfera.file) {
+                var dito = Offset.Zero
+                // Finita nel cassetto la sfera sparisce, e il gesto già chiuso
+                // verrebbe anche annullato: si conclude una volta sola.
+                var inMano = false
+                fun concludi() {
+                    if (inMano) lasciata()
+                    inMano = false
+                }
                 detectDragGesturesAfterLongPress(
-                    onDragStart = { vibra.performHapticFeedback(HapticFeedbackType.LongPress) },
-                    onDragEnd = { lasciata() },
-                    onDragCancel = { lasciata() },
+                    onDragStart = { tocco ->
+                        vibra.performHapticFeedback(HapticFeedbackType.LongPress)
+                        inMano = true
+                        dito = centroAttuale - Offset(raggioAttuale, raggioAttuale) + tocco
+                    },
+                    onDragEnd = { concludi() },
+                    onDragCancel = { if (inMano) seguiDito(null); concludi() },
                 ) { cambio, d ->
                     cambio.consume()
+                    dito += d
+                    seguiDito(dito)
                     trascina(d)
                 }
             },
@@ -265,6 +318,6 @@ private fun SferaCerchio(
     }
 }
 
-private fun coloreDaHex(hex: String): Color =
+internal fun coloreDaHex(hex: String): Color =
     hex.trim().removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)
         ?.let { Color(0xFF000000 or it) } ?: Colori.blu

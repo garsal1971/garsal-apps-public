@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,10 +20,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
@@ -40,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
@@ -105,8 +109,8 @@ fun PaginaTutte(
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp),
             ) {
                 items(trovate, key = { it.chiave }) { app ->
-                    IconaApp(app, onApri) { chiudi ->
-                        val gia = app.chiave in stato.preferite
+                    val gia = app.chiave in stato.preferite
+                    IconaApp(app, onApri, spunta = gia) { chiudi ->
                         Voce(if (gia) "★ Togli dalle preferite" else "☆ Aggiungi alle preferite") {
                             chiudi()
                             azioni.cambiaPreferite { if (gia) it.togli(app.chiave) else it.aggiungi(app.chiave) }
@@ -137,11 +141,21 @@ internal fun Messaggio(testo: String) {
 internal fun IconaApp(
     app: AppInstallata,
     onApri: (AppInstallata) -> Unit,
+    spunta: Boolean = false,
     menu: @Composable ColumnScope.(chiudi: () -> Unit) -> Unit,
 ) {
     Casella(app.nome, onClick = { onApri(app) }, menu = menu) {
         val lato = Modifier.size(52.dp * scalaIcone())
-        if (app.icona != null) Image(app.icona, null, lato) else Box(lato)
+        Box {
+            if (app.icona != null) Image(app.icona, null, lato) else Box(lato)
+            // Il bordo bianco la stacca dalle icone blu.
+            if (spunta) Icon(
+                Icons.Default.Check, "Nelle preferite", tint = Color.White,
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp)
+                    .size(22.dp).clip(CircleShape).background(Color.White).padding(2.dp)
+                    .clip(CircleShape).background(Colori.blu).padding(2.dp),
+            )
+        }
     }
 }
 
