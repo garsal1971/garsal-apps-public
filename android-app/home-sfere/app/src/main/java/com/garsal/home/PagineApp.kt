@@ -42,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,7 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-private fun Pannello(contenuto: @Composable ColumnScope.() -> Unit) {
+internal fun Pannello(contenuto: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(24.dp)).background(Colori.pannello),
@@ -106,46 +105,11 @@ fun PaginaTutte(
             ) {
                 items(trovate, key = { it.chiave }) { app ->
                     IconaApp(app, onApri) { chiudi ->
-                        val gia = app.chiave in stato.chiaviPreferite
+                        val gia = app.chiave in stato.preferite
                         Voce(if (gia) "★ Togli dalle preferite" else "☆ Aggiungi alle preferite") {
-                            chiudi(); azioni.cambiaPreferita(app)
+                            chiudi()
+                            azioni.cambiaPreferite { if (gia) it.togli(app.chiave) else it.aggiungi(app.chiave) }
                         }
-                        VociComuni(app, azioni, chiudi)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Pagina di destra: le preferite, nell'ordine scelto a mano. */
-@Composable
-fun PaginaPreferite(stato: HomeState, onApri: (AppInstallata) -> Unit, azioni: Azioni) {
-    val preferite = stato.preferite
-    Pannello {
-        Text(
-            "Preferite", color = Colori.scuro, fontWeight = FontWeight.Bold, fontSize = 20.sp,
-            modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 8.dp),
-        )
-        if (preferite.isEmpty()) {
-            Messaggio(
-                if (stato.caricamento) "Leggo le app del telefono…"
-                else "Ancora nessuna.\n\nVai alla pagina di sinistra, tieni premuta un'app e " +
-                    "scegli «Aggiungi alle preferite»."
-            )
-        } else {
-            LazyVerticalGrid(
-                columns = colonne(),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp),
-            ) {
-                items(preferite, key = { it.chiave }) { app ->
-                    IconaApp(app, onApri) { chiudi ->
-                        // Il menù resta aperto: per spostarla di tre posti si
-                        // tocca tre volte, senza ricominciare da capo.
-                        if (app != preferite.first()) Voce("← Sposta prima") { azioni.spostaPreferita(app, -1) }
-                        if (app != preferite.last()) Voce("→ Sposta dopo") { azioni.spostaPreferita(app, 1) }
-                        Voce("★ Togli dalle preferite") { chiudi(); azioni.cambiaPreferita(app) }
                         VociComuni(app, azioni, chiudi)
                     }
                 }
@@ -156,42 +120,62 @@ fun PaginaPreferite(stato: HomeState, onApri: (AppInstallata) -> Unit, azioni: A
 
 /** Colonne che si allargano coi caratteri di sistema: quattro, o tre se grandi. */
 @Composable
-private fun colonne() =
+internal fun colonne() =
     GridCells.Adaptive(80.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f))
 
 @Composable
-private fun Messaggio(testo: String) {
+internal fun Messaggio(testo: String) {
     Text(
         testo, color = Colori.spento, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(28.dp),
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun IconaApp(
+internal fun IconaApp(
     app: AppInstallata,
     onApri: (AppInstallata) -> Unit,
     menu: @Composable ColumnScope.(chiudi: () -> Unit) -> Unit,
 ) {
+    Casella(app.nome, onClick = { onApri(app) }, menu = menu) {
+        val lato = Modifier.size(52.dp * scalaIcone())
+        if (app.icona != null) Image(app.icona, null, lato) else Box(lato)
+    }
+}
+
+@Composable
+internal fun scalaIcone() = LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
+
+/**
+ * Anche il testo cresce fino a un tetto, lo stesso delle colonne: oltre,
+ * «WhatsApp» non sta più in una riga e si spezza a metà parola.
+ */
+@Composable
+internal fun frenoTesto() = (1.4f / LocalDensity.current.fontScale).coerceAtMost(1f)
+
+/** Un posto della griglia: la figura, il nome sotto e il menù della pressione lunga. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Casella(
+    nome: String,
+    onClick: () -> Unit,
+    menu: @Composable ColumnScope.(chiudi: () -> Unit) -> Unit,
+    figura: @Composable () -> Unit,
+) {
     var aperto by remember { mutableStateOf(false) }
-    val scala = LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
-    // Anche il nome cresce fino a un tetto, lo stesso delle colonne: oltre,
-    // «WhatsApp» non sta più in una riga e si spezza a metà parola.
-    val freno = (1.4f / LocalDensity.current.fontScale).coerceAtMost(1f)
+    val freno = frenoTesto()
     Box {
         Column(
             Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .combinedClickable(onLongClick = { aperto = true }) { onApri(app) }
+                .combinedClickable(onLongClick = { aperto = true }) { onClick() }
                 .padding(horizontal = 1.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val lato = Modifier.size(52.dp * scala)
-            if (app.icona != null) Image(app.icona, null, lato) else Box(lato)
+            figura()
             Text(
-                app.nome, color = Colori.scuro, textAlign = TextAlign.Center,
+                nome, color = Colori.scuro, textAlign = TextAlign.Center,
                 fontSize = 13.sp * freno, lineHeight = 16.sp * freno, letterSpacing = 0.sp,
                 // Sempre due righe: con nomi di lunghezza diversa le file si
                 // sfalserebbero.
@@ -209,7 +193,7 @@ internal fun Voce(testo: String, onClick: () -> Unit) =
     DropdownMenuItem(text = { Text(testo) }, onClick = onClick)
 
 @Composable
-private fun VociComuni(app: AppInstallata, azioni: Azioni, chiudi: () -> Unit) {
+internal fun VociComuni(app: AppInstallata, azioni: Azioni, chiudi: () -> Unit) {
     val context = LocalContext.current
     Voce("Informazioni app") { chiudi(); azioni.apriScheda(app) }
     if (app.disinstallabile) Voce("Disinstalla…") { chiudi(); context.disinstalla(app.pacchetto) }

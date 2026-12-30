@@ -195,12 +195,34 @@ class Memoria(context: Context) {
         }
     }
 
-    var preferite: List<String>
-        get() = leggi("preferite", emptyList()) { s ->
-            val a = JSONArray(s)
-            List(a.length()) { a.getString(it) }
+    /** Due voci distinte: `preferite` è quella di prima delle cartelle. */
+    var preferite: Preferite
+        get() = Preferite(
+            ordine = leggi("preferite", emptyList()) { JSONArray(it).stringhe() },
+            cartelle = leggi("cartelle", emptyList()) { s ->
+                val a = JSONArray(s)
+                List(a.length()) { i ->
+                    val o = a.getJSONObject(i)
+                    Cartella(
+                        o.getString("id"), o.getString("nome"),
+                        o.getJSONArray("app").stringhe(), o.optBoolean("larga", true),
+                    )
+                }
+            },
+        ).sistemate()
+        set(v) {
+            val a = JSONArray()
+            v.cartelle.forEach {
+                a.put(
+                    JSONObject().put("id", it.id).put("nome", it.nome)
+                        .put("app", JSONArray(it.app)).put("larga", it.larga)
+                )
+            }
+            prefs.edit().putString("preferite", JSONArray(v.ordine).toString())
+                .putString("cartelle", a.toString()).apply()
         }
-        set(v) = prefs.edit().putString("preferite", JSONArray(v).toString()).apply()
+
+    private fun JSONArray.stringhe() = List(length()) { getString(it) }
 
     /** Le app della barra fissa, una chiave per posto; stringa vuota = posto libero. */
     var barra: List<String>
