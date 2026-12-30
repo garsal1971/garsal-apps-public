@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
+const val POSTI_BARRA = 3
+
 data class HomeState(
     val sfere: List<Sfera> = emptyList(),
     val posizioni: Map<String, Pair<Float, Float>> = emptyMap(),
@@ -22,6 +24,7 @@ data class HomeState(
     val chiaviPreferite: List<String> = emptyList(),
     val caricamento: Boolean = true,
     val accessoUtilizzo: Boolean = false,
+    val chiaviBarra: List<String> = List(POSTI_BARRA) { "" },
 ) {
     /**
      * Le preferite nell'ordine scelto. Una disinstallata non si vede ma resta
@@ -30,6 +33,10 @@ data class HomeState(
      */
     val preferite: List<AppInstallata>
         get() = app.associateBy { it.chiave }.let { m -> chiaviPreferite.mapNotNull { m[it] } }
+
+    /** Un posto per elemento; `null` = libero, o app al momento non installata. */
+    val barra: List<AppInstallata?>
+        get() = app.associateBy { it.chiave }.let { m -> chiaviBarra.map { m[it] } }
 }
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -47,6 +54,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             sfere = memoria.sfere,
             posizioni = memoria.posizioni,
             chiaviPreferite = memoria.preferite,
+            chiaviBarra = memoria.barra,
         )
     )
     val stato = _stato.asStateFlow()
@@ -131,8 +139,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _stato.update { it.copy(chiaviPreferite = chiavi) }
     }
 
+    fun scegliPerBarra(posto: Int, app: AppInstallata?) {
+        val nuove = conSceltaInBarra(_stato.value.chiaviBarra, posto, app?.chiave.orEmpty())
+        memoria.barra = nuove
+        _stato.update { it.copy(chiaviBarra = nuove) }
+    }
+
     fun salvaPosizioni(p: Map<String, Pair<Float, Float>>) {
         memoria.posizioni = p
         _stato.update { it.copy(posizioni = p) }
     }
 }
+
+/** Un'app sta in un posto solo: scelta di nuovo altrove, si sposta. */
+internal fun conSceltaInBarra(barra: List<String>, posto: Int, chiave: String): List<String> =
+    barra.mapIndexed { i, c -> if (i == posto) chiave else if (c == chiave) "" else c }

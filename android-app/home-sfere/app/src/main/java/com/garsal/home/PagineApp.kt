@@ -205,7 +205,7 @@ private fun IconaApp(
 }
 
 @Composable
-private fun Voce(testo: String, onClick: () -> Unit) =
+internal fun Voce(testo: String, onClick: () -> Unit) =
     DropdownMenuItem(text = { Text(testo) }, onClick = onClick)
 
 @Composable

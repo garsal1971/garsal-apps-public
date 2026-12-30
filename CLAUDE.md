@@ -4655,6 +4655,9 @@ tenendo premuta un'app.
   registro e naviga **dopo** login e impronta.
 - ⚠️ **Le sfere si spostano solo dopo una pressione lunga**: qui strisciare il dito cambia pagina.
   Le posizioni si salvano, a differenza della home di AppSphere.
+- **La barra in basso** (`Barra.kt`, v1.0.1): tre app scelte a mano, **fuori dal pager**, quindi ferma
+  cambiando pagina. Un posto vuoto si tocca per riempirlo; uno pieno, tenuto premuto, si cambia o si
+  svuota. Un'app sta in un posto solo (`conSceltaInBarra`).
 - **L'ordine d'uso ha due fonti** (`Frequenza.kt`, coi test): le aperture fatte dalla Home, che si
   dimezzano ogni 14 giorni, e — solo se si concede l'accesso ai dati di utilizzo — tutte quelle
   degli ultimi 7 giorni, che hanno la precedenza. Si riordina al ritorno sulla Home, mai sotto il
