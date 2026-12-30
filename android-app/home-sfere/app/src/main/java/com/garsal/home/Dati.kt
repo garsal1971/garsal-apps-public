@@ -202,6 +202,14 @@ class Memoria(context: Context) {
         }
         set(v) = prefs.edit().putString("preferite", JSONArray(v).toString()).apply()
 
+    /** Le app della barra fissa, una chiave per posto; stringa vuota = posto libero. */
+    var barra: List<String>
+        get() = leggi("barra", List(POSTI_BARRA) { "" }) { s ->
+            val a = JSONArray(s)
+            List(POSTI_BARRA) { a.optString(it) }
+        }
+        set(v) = prefs.edit().putString("barra", JSONArray(v).toString()).apply()
+
     var usi: Map<String, Uso>
         get() = leggi("usi", emptyMap()) { s ->
             val o = JSONObject(s)

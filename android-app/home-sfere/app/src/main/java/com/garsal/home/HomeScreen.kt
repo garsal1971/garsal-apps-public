@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -56,6 +61,7 @@ class Azioni(
     val cambiaPreferita: (AppInstallata) -> Unit,
     val spostaPreferita: (AppInstallata, Int) -> Unit,
     val salvaPosizioni: (Map<String, Pair<Float, Float>>) -> Unit,
+    val scegliPerBarra: (Int, AppInstallata?) -> Unit,
 )
 
 @Composable
@@ -65,6 +71,9 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
     val fuoco = LocalFocusManager.current
     val context = LocalContext.current
     var ricerca by remember { mutableStateOf("") }
+    var altezzaSotto by remember { mutableIntStateOf(0) }
+    /** Il posto della barra che si sta riempiendo. */
+    var postoDaRiempire by remember { mutableStateOf<Int?>(null) }
 
     fun avvisa(testo: String) = Toast.makeText(context, testo, Toast.LENGTH_SHORT).show()
 
@@ -73,6 +82,7 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
     }
 
     LaunchedEffect(tornaAlCentro) {
+        postoDaRiempire = null
         if (tornaAlCentro > 0) pagine.animateScrollToPage(Pagina.SFERE)
     }
     // Lasciata la pagina di ricerca si chiude la tastiera e si azzera il
@@ -98,7 +108,11 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
         Column(Modifier.fillMaxSize()) {
             HorizontalPager(
                 state = pagine,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                // Quel che sta sotto le pagine è già coperto dalla tastiera: senza
+                // dirlo, l'elenco si alzerebbe due volte per la stessa altezza.
+                modifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(
+                    PaddingValues(bottom = with(LocalDensity.current) { altezzaSotto.toDp() })
+                ),
                 // Tutt'e tre pronte: scorrendo non si vede comporre l'elenco.
                 beyondViewportPageCount = 2,
             ) { pagina ->
@@ -121,18 +135,38 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
                     else -> PaginaPreferite(stato = stato, onApri = apriApp, azioni = azioni)
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            Column(
+                Modifier.onSizeChanged { altezzaSotto = it.height }
+                    .fillMaxWidth().navigationBarsPadding(),
             ) {
-                repeat(3) { i ->
-                    Box(
-                        Modifier.size(8.dp).clip(CircleShape).background(
-                            if (i == pagine.currentPage) Color.White else Color(0x80FFFFFF)
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                ) {
+                    repeat(3) { i ->
+                        Box(
+                            Modifier.size(8.dp).clip(CircleShape).background(
+                                if (i == pagine.currentPage) Color.White else Color(0x80FFFFFF)
+                            )
                         )
-                    )
+                    }
                 }
+                // Fuori dal pager: cambiando pagina resta ferma.
+                BarraApp(
+                    stato,
+                    onApri = apriApp,
+                    onScegli = { fuoco.clearFocus(); postoDaRiempire = it },
+                    onTogli = { azioni.scegliPerBarra(it, null) },
+                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp),
+                )
             }
+        }
+        postoDaRiempire?.let { posto ->
+            SceltaApp(
+                app = stato.app,
+                onScelta = { azioni.scegliPerBarra(posto, it); postoDaRiempire = null },
+                onChiudi = { postoDaRiempire = null },
+            )
         }
     }
 }

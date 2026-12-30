@@ -45,4 +45,11 @@ class FrequenzaTest {
         assertEquals(listOf("Banca", "Città", "Alba"), cerca(tutte, "a").map { it.nome })
         assertEquals(4, cerca(tutte, "  ").size)
     }
+
+    @Test
+    fun `nella barra un'app sta in un posto solo`() {
+        assertEquals(listOf("", "b", "a"), conSceltaInBarra(listOf("a", "b", ""), 2, "a"))
+        assertEquals(listOf("", "b", ""), conSceltaInBarra(listOf("a", "b", ""), 0, ""))
+        assertEquals(listOf("a", "b", ""), conSceltaInBarra(listOf("a", "b", ""), 0, "a"))
+    }
 }
