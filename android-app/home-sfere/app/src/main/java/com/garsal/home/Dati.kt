@@ -229,6 +229,14 @@ class Memoria(context: Context) {
         }
         set(v) = prefs.edit().putString("barra", JSONArray(v).toString()).apply()
 
+    /** I `file` delle sfere messe nel cassetto di questa Home. */
+    var cassetto: List<String>
+        get() = leggi("cassetto", emptyList()) { s ->
+            val a = JSONArray(s)
+            List(a.length()) { a.getString(it) }
+        }
+        set(v) = prefs.edit().putString("cassetto", JSONArray(v).toString()).apply()
+
     var usi: Map<String, Uso>
         get() = leggi("usi", emptyMap()) { s ->
             val o = JSONObject(s)

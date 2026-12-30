@@ -25,6 +25,8 @@ data class HomeState(
     val caricamento: Boolean = true,
     val accessoUtilizzo: Boolean = false,
     val chiaviBarra: List<String> = List(POSTI_BARRA) { "" },
+    /** I `file` delle sfere nel cassetto, nell'ordine in cui ci sono finite. */
+    val cassetto: List<String> = emptyList(),
 ) {
     /**
      * Le preferite nell'ordine scelto, cartelle comprese (quelle con almeno
@@ -41,6 +43,10 @@ data class HomeState(
                     ?.let { VocePreferita.Gruppo(c, it) }
             }
         }
+
+    val sfereInHome: List<Sfera> get() = sfere.filter { it.file !in cassetto }
+    val sfereNelCassetto: List<Sfera>
+        get() = sfere.associateBy { it.file }.let { m -> cassetto.mapNotNull { m[it] } }
 
     /** Un posto per elemento; `null` = libero, o app al momento non installata. */
     val barra: List<AppInstallata?>
@@ -63,6 +69,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             posizioni = memoria.posizioni,
             preferite = memoria.preferite,
             chiaviBarra = memoria.barra,
+            cassetto = memoria.cassetto,
         )
     )
     val stato = _stato.asStateFlow()
@@ -136,6 +143,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val nuove = conSceltaInBarra(_stato.value.chiaviBarra, posto, app?.chiave.orEmpty())
         memoria.barra = nuove
         _stato.update { it.copy(chiaviBarra = nuove) }
+    }
+
+    fun mettiNelCassetto(sfera: Sfera, dentro: Boolean) {
+        val nuovo = _stato.value.cassetto - sfera.file + if (dentro) listOf(sfera.file) else emptyList()
+        memoria.cassetto = nuovo
+        _stato.update { it.copy(cassetto = nuovo) }
     }
 
     fun salvaPosizioni(p: Map<String, Pair<Float, Float>>) {

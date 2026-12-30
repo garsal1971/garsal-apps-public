@@ -39,7 +39,6 @@ private data class BollaSalvata(
 internal object CacheBolle {
     const val PREFS = "appsphere"
     const val CHIAVE = "bolle_cache"
-    const val CASSETTO = "home_cassetto"
 }
 
 data class HomeState(
@@ -389,7 +388,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
         /** I 15 secondi di inattività dopo cui il widget si richiude (web: `captureTimeout`). */
         const val ATTESA_CATTURA = 15_000L
-        const val CHIAVE_CASSETTO = CacheBolle.CASSETTO
+        const val CHIAVE_CASSETTO = "home_cassetto"
         const val CHIAVE_RECAP_GIORNO = "recap_giorno"
         const val CHIAVE_TOLTI = "recap_tolti"
         const val CHIAVE_TOLTI_GIORNO = "recap_tolti_giorno"

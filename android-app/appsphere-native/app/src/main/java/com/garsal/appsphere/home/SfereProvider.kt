@@ -23,7 +23,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * Sono quelle in cache, cioè dell'ultima volta che questa home si è caricata:
  * qui non si parla col database, perché la Home del telefono si apre di
  * continuo e deve rispondere subito, anche senza rete. Le riservate in cache
- * non ci sono mai (`salvaCache`), e si scartano comunque.
+ * non ci sono mai (`salvaCache`), e si scartano comunque. Quelle nel 🗄️
+ * cassetto invece ci sono: Home Sfere ha un cassetto suo, separato.
  *
  * ⚠️ **Risponde solo a chi ha la nostra stessa firma.** Il controllo è qui e
  * non in un permesso del manifest: un permesso `signature` dipende da quale
@@ -45,14 +46,11 @@ class SfereProvider : ContentProvider() {
         if (firma != PackageManager.SIGNATURE_MATCH) throw SecurityException("firma diversa")
 
         val righe = MatrixCursor(COLONNE)
-        val prefs = ctx.getSharedPreferences(CacheBolle.PREFS, Context.MODE_PRIVATE)
-        val grezzo = prefs.getString(CacheBolle.CHIAVE, null) ?: return righe
-        // Le bolle messe nel 🗄️ cassetto restano fuori anche dalla Home del telefono.
-        val cassetto = prefs.getStringSet(CacheBolle.CASSETTO, null).orEmpty()
+        val grezzo = ctx.getSharedPreferences(CacheBolle.PREFS, Context.MODE_PRIVATE)
+            .getString(CacheBolle.CHIAVE, null) ?: return righe
         try {
             Json.parseToJsonElement(grezzo).jsonArray.map { it.jsonObject }.forEach { b ->
                 val file = b.getValue("htmlFile").jsonPrimitive.content
-                if (file in cassetto) return@forEach
                 val portata = PortedApps.perHtmlFile[file] ?: return@forEach
                 if (b["riservata"]?.jsonPrimitive?.boolean == true) return@forEach
                 righe.addRow(
