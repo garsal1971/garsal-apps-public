@@ -35,6 +35,13 @@ private data class BollaSalvata(
     val contaPunti: Boolean = false,
 )
 
+/** Le preferenze della home che legge anche [SfereProvider]. */
+internal object CacheBolle {
+    const val PREFS = "appsphere"
+    const val CHIAVE = "bolle_cache"
+    const val CASSETTO = "home_cassetto"
+}
+
 data class HomeState(
     val bolle: List<Bolla> = emptyList(),
     /**
@@ -106,7 +113,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
-    private val prefs = app.getSharedPreferences("appsphere", Context.MODE_PRIVATE)
+    private val prefs = app.getSharedPreferences(CacheBolle.PREFS, Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
     /** Chiude il widget del codice se nessuno lo tocca più: i 15 s del web. */
@@ -376,13 +383,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
-        const val CHIAVE_CACHE = "bolle_cache"
+        const val CHIAVE_CACHE = CacheBolle.CHIAVE
         const val CHIAVE_LORDO = "totale_lordo"
         const val CHIAVE_SPESI = "punti_spesi"
 
         /** I 15 secondi di inattività dopo cui il widget si richiude (web: `captureTimeout`). */
         const val ATTESA_CATTURA = 15_000L
-        const val CHIAVE_CASSETTO = "home_cassetto"
+        const val CHIAVE_CASSETTO = CacheBolle.CASSETTO
         const val CHIAVE_RECAP_GIORNO = "recap_giorno"
         const val CHIAVE_TOLTI = "recap_tolti"
         const val CHIAVE_TOLTI_GIORNO = "recap_tolti_giorno"
