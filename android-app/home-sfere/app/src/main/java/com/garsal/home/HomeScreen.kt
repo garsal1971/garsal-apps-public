@@ -73,6 +73,8 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
     var altezzaSotto by remember { mutableIntStateOf(0) }
     /** Il posto della barra che si sta riempiendo. */
     var postoDaRiempire by remember { mutableStateOf<Int?>(null) }
+    /** L'app per cui si sta scegliendo la cartella. */
+    var daMettere by remember { mutableStateOf<AppInstallata?>(null) }
 
     fun avvisa(testo: String) = Toast.makeText(context, testo, Toast.LENGTH_SHORT).show()
 
@@ -82,6 +84,7 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
 
     LaunchedEffect(tornaAlCentro) {
         postoDaRiempire = null
+        daMettere = null
         if (tornaAlCentro > 0) pagine.animateScrollToPage(Pagina.SFERE)
     }
     // Lasciata la pagina di ricerca si chiude la tastiera e si azzera il
@@ -121,6 +124,7 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
                         ricerca = ricerca,
                         onRicerca = { ricerca = it },
                         onApri = apriApp,
+                        onMetti = { fuoco.clearFocus(); daMettere = it },
                         azioni = azioni,
                     )
                     Pagina.SFERE -> PaginaSfere(
@@ -131,7 +135,9 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
                         },
                         onSalvaPosizioni = azioni.salvaPosizioni,
                     )
-                    else -> PaginaPreferite(stato, tornaAlCentro, onApri = apriApp, azioni = azioni)
+                    else -> PaginaPreferite(
+                        stato, tornaAlCentro, onApri = apriApp, onMetti = { daMettere = it }, azioni = azioni,
+                    )
                 }
             }
             Column(
@@ -160,6 +166,7 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
                 )
             }
         }
+        daMettere?.let { app -> SceltaCartella(app, stato.preferite, azioni) { daMettere = null } }
         postoDaRiempire?.let { posto ->
             SceltaApp(
                 app = stato.app,

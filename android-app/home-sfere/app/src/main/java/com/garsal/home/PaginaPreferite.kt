@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -44,16 +43,20 @@ private const val MINIATURE = 4
 
 /** Pagina di destra: le preferite, nell'ordine scelto a mano, anche in cartelle. */
 @Composable
-fun PaginaPreferite(stato: HomeState, tornaAlCentro: Int, onApri: (AppInstallata) -> Unit, azioni: Azioni) {
+fun PaginaPreferite(
+    stato: HomeState,
+    tornaAlCentro: Int,
+    onApri: (AppInstallata) -> Unit,
+    onMetti: (AppInstallata) -> Unit,
+    azioni: Azioni,
+) {
     val voci = remember(stato.app, stato.preferite) { stato.vociPreferite }
     var idAperta by remember { mutableStateOf<String?>(null) }
-    var daMettere by remember { mutableStateOf<AppInstallata?>(null) }
     var daRinominare by remember { mutableStateOf<Cartella?>(null) }
 
     // Il tasto Home chiude quel che è aperto, come le altre finestre.
     LaunchedEffect(tornaAlCentro) {
         idAperta = null
-        daMettere = null
         daRinominare = null
     }
 
@@ -74,18 +77,11 @@ fun PaginaPreferite(stato: HomeState, tornaAlCentro: Int, onApri: (AppInstallata
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp),
             ) {
-                items(
-                    voci,
-                    key = { it.chiave },
-                    span = {
-                        val larga = it is VocePreferita.Gruppo && it.cartella.larga
-                        GridItemSpan(if (larga) minOf(2, maxLineSpan) else 1)
-                    },
-                ) { voce ->
+                items(voci, key = { it.chiave }) { voce ->
                     when (voce) {
                         is VocePreferita.Singola -> IconaApp(voce.app, onApri) { chiudi ->
                             VociSposta(voce.chiave, voci.map { it.chiave }, azioni)
-                            Voce("📁 Metti in una cartella…") { chiudi(); daMettere = voce.app }
+                            Voce("📁 Metti in una cartella…") { chiudi(); onMetti(voce.app) }
                             Voce("★ Togli dalle preferite") {
                                 chiudi(); azioni.cambiaPreferite { it.togli(voce.chiave) }
                             }
@@ -95,13 +91,8 @@ fun PaginaPreferite(stato: HomeState, tornaAlCentro: Int, onApri: (AppInstallata
                             voce.cartella.nome,
                             onClick = { idAperta = voce.chiave },
                             menu = { chiudi ->
-                                val larga = voce.cartella.larga
                                 VociSposta(voce.chiave, voci.map { it.chiave }, azioni)
                                 Voce("Rinomina…") { chiudi(); daRinominare = voce.cartella }
-                                Voce(if (larga) "Stringi a un posto" else "Allarga a due posti") {
-                                    chiudi()
-                                    azioni.cambiaPreferite { p -> p.cambia(voce.chiave) { it.copy(larga = !larga) } }
-                                }
                                 Voce("Sciogli la cartella") {
                                     chiudi(); azioni.cambiaPreferite { it.sciogli(voce.chiave) }
                                 }
@@ -118,13 +109,10 @@ fun PaginaPreferite(stato: HomeState, tornaAlCentro: Int, onApri: (AppInstallata
             gruppo = gruppo,
             // Tornando dall'app si ritrova la Home, non la cartella aperta.
             onApri = { idAperta = null; onApri(it) },
-            onSposta = { idAperta = null; daMettere = it },
+            onSposta = { idAperta = null; onMetti(it) },
             onChiudi = { idAperta = null },
             azioni = azioni,
         )
-    }
-    daMettere?.let { app ->
-        SceltaCartella(app, stato.preferite, azioni) { daMettere = null }
     }
     daRinominare?.let { c ->
         var nome by remember(c.id) { mutableStateOf(c.nome) }
@@ -159,15 +147,12 @@ private fun VociSposta(chiave: String, visibili: List<String>, azioni: Azioni) {
     }
 }
 
-/** La cartella chiusa, alta come un'icona: quattro in fila se larga, due per due se stretta. */
+/** La cartella chiusa, grande come un'icona: due miniature per due. */
 @Composable
 private fun Miniature(gruppo: VocePreferita.Gruppo) {
-    val scala = scalaIcone()
-    val larga = gruppo.cartella.larga
-    val lato = (if (larga) 34.dp else 22.dp) * scala
+    val lato = 22.dp * scalaIcone()
     val mostrate = if (gruppo.app.size > MINIATURE) gruppo.app.take(MINIATURE - 1) else gruppo.app
     val altre = gruppo.app.size - mostrate.size
-    val fondo = Modifier.clip(RoundedCornerShape(16.dp)).background(Colori.blu.copy(alpha = 0.14f))
 
     @Composable
     fun Posto(i: Int) = Box(Modifier.size(lato), contentAlignment = Alignment.Center) {
@@ -176,19 +161,15 @@ private fun Miniature(gruppo: VocePreferita.Gruppo) {
             app?.icona != null -> Image(app.icona, null, Modifier.size(lato))
             app == null && i == mostrate.size && altre > 0 -> Text(
                 "+$altre", color = Colori.scuro, fontWeight = FontWeight.Bold, maxLines = 1,
-                fontSize = (if (larga) 14.sp else 10.sp) * frenoTesto(), letterSpacing = 0.sp,
+                fontSize = 10.sp * frenoTesto(), letterSpacing = 0.sp,
             )
         }
     }
 
-    if (larga) Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp).then(fondo)
-            .heightIn(min = 52.dp * scala).padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) { repeat(MINIATURE) { Posto(it) } }
-    else Column(
-        fondo.size(52.dp * scala), Arrangement.Center, Alignment.CenterHorizontally,
+    Column(
+        Modifier.clip(RoundedCornerShape(16.dp)).background(Colori.blu.copy(alpha = 0.14f))
+            .size(52.dp * scalaIcone()),
+        Arrangement.Center, Alignment.CenterHorizontally,
     ) { repeat(2) { riga -> Row { repeat(2) { Posto(riga * 2 + it) } } } }
 }
 
@@ -233,7 +214,7 @@ private fun CartellaAperta(
 
 /** Una delle cartelle che ci sono già, o una nuova scrivendone il nome. */
 @Composable
-private fun SceltaCartella(app: AppInstallata, preferite: Preferite, azioni: Azioni, onChiudi: () -> Unit) {
+internal fun SceltaCartella(app: AppInstallata, preferite: Preferite, azioni: Azioni, onChiudi: () -> Unit) {
     var nome by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onChiudi,
