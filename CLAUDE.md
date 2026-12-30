@@ -4660,6 +4660,10 @@ tenendo premuta un'app.
 - **La barra in basso** (`Barra.kt`, v1.0.1): tre app scelte a mano, **fuori dal pager**, quindi ferma
   cambiando pagina. Un posto vuoto si tocca per riempirlo; uno pieno, tenuto premuto, si cambia o si
   svuota. Un'app sta in un posto solo (`conSceltaInBarra`).
+- 📁 **Cartelle nelle preferite** (`Cartelle.kt` coi test, `PaginaPreferite.kt`, v1.0.2): si creano dalla
+  pressione lunga su un'app; larghe **al massimo due posti** (riducibili a uno), quattro miniature e
+  poi «+N». Un'app sta in un posto solo, una cartella vuota sparisce, niente cartelle dentro cartelle.
+  Stanno nelle preferenze del telefono: `cartelle`, coi loro id mescolati alle app in `preferite`.
 - **L'ordine d'uso ha due fonti** (`Frequenza.kt`, coi test): le aperture fatte dalla Home, che si
   dimezzano ogni 14 giorni, e — solo se si concede l'accesso ai dati di utilizzo — tutte quelle
   degli ultimi 7 giorni, che hanno la precedenza. Si riordina al ritorno sulla Home, mai sotto il

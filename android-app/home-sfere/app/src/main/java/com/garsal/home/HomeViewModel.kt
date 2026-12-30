@@ -21,18 +21,26 @@ data class HomeState(
     val posizioni: Map<String, Pair<Float, Float>> = emptyMap(),
     /** Già in ordine d'uso. */
     val app: List<AppInstallata> = emptyList(),
-    val chiaviPreferite: List<String> = emptyList(),
+    val preferite: Preferite = Preferite(),
     val caricamento: Boolean = true,
     val accessoUtilizzo: Boolean = false,
     val chiaviBarra: List<String> = List(POSTI_BARRA) { "" },
 ) {
     /**
-     * Le preferite nell'ordine scelto. Una disinstallata non si vede ma resta
+     * Le preferite nell'ordine scelto, cartelle comprese (quelle con almeno
+     * un'app da mostrare). Una disinstallata non si vede ma resta
      * in elenco: reinstallandola torna al suo posto, e un aggiornamento in
      * corso — quando per un attimo l'app non c'è — non la perde.
      */
-    val preferite: List<AppInstallata>
-        get() = app.associateBy { it.chiave }.let { m -> chiaviPreferite.mapNotNull { m[it] } }
+    val vociPreferite: List<VocePreferita>
+        get() = app.associateBy { it.chiave }.let { m ->
+            preferite.ordine.mapNotNull { k ->
+                val c = preferite.cartella(k)
+                if (c == null) m[k]?.let { VocePreferita.Singola(it) }
+                else c.app.mapNotNull { m[it] }.takeIf { it.isNotEmpty() }
+                    ?.let { VocePreferita.Gruppo(c, it) }
+            }
+        }
 
     /** Un posto per elemento; `null` = libero, o app al momento non installata. */
     val barra: List<AppInstallata?>
@@ -53,7 +61,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         HomeState(
             sfere = memoria.sfere,
             posizioni = memoria.posizioni,
-            chiaviPreferite = memoria.preferite,
+            preferite = memoria.preferite,
             chiaviBarra = memoria.barra,
         )
     )
@@ -118,25 +126,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun apriAppSphere(): Boolean = appSphere.apri(null)
     fun apriScheda(app: AppInstallata) = telefono.apriScheda(app)
 
-    fun cambiaPreferita(app: AppInstallata) = salvaPreferite(
-        _stato.value.chiaviPreferite.let { if (app.chiave in it) it - app.chiave else it + app.chiave }
-    )
-
-    /** Scambia con la vicina **visibile**: una disinstallata in mezzo non conta. */
-    fun spostaPreferita(app: AppInstallata, passo: Int) {
-        val visibili = _stato.value.preferite
-        val vicina = visibili.getOrNull(visibili.indexOf(app) + passo) ?: return
-        val chiavi = _stato.value.chiaviPreferite.toMutableList()
-        val a = chiavi.indexOf(app.chiave)
-        val b = chiavi.indexOf(vicina.chiave)
-        chiavi[a] = vicina.chiave
-        chiavi[b] = app.chiave
-        salvaPreferite(chiavi)
-    }
-
-    private fun salvaPreferite(chiavi: List<String>) {
-        memoria.preferite = chiavi
-        _stato.update { it.copy(chiaviPreferite = chiavi) }
+    fun cambiaPreferite(come: (Preferite) -> Preferite) {
+        val nuove = come(_stato.value.preferite)
+        memoria.preferite = nuove
+        _stato.update { it.copy(preferite = nuove) }
     }
 
     fun scegliPerBarra(posto: Int, app: AppInstallata?) {

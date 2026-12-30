@@ -58,8 +58,7 @@ class Azioni(
     val apriSfera: (Sfera) -> Boolean,
     val apriAppSphere: () -> Boolean,
     val apriScheda: (AppInstallata) -> Unit,
-    val cambiaPreferita: (AppInstallata) -> Unit,
-    val spostaPreferita: (AppInstallata, Int) -> Unit,
+    val cambiaPreferite: ((Preferite) -> Preferite) -> Unit,
     val salvaPosizioni: (Map<String, Pair<Float, Float>>) -> Unit,
     val scegliPerBarra: (Int, AppInstallata?) -> Unit,
 )
@@ -132,7 +131,7 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
                         },
                         onSalvaPosizioni = azioni.salvaPosizioni,
                     )
-                    else -> PaginaPreferite(stato = stato, onApri = apriApp, azioni = azioni)
+                    else -> PaginaPreferite(stato, tornaAlCentro, onApri = apriApp, azioni = azioni)
                 }
             }
             Column(
