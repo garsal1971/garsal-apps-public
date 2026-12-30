@@ -203,10 +203,7 @@ class Memoria(context: Context) {
                 val a = JSONArray(s)
                 List(a.length()) { i ->
                     val o = a.getJSONObject(i)
-                    Cartella(
-                        o.getString("id"), o.getString("nome"),
-                        o.getJSONArray("app").stringhe(), o.optBoolean("larga", true),
-                    )
+                    Cartella(o.getString("id"), o.getString("nome"), o.getJSONArray("app").stringhe())
                 }
             },
         ).sistemate()
@@ -215,7 +212,7 @@ class Memoria(context: Context) {
             v.cartelle.forEach {
                 a.put(
                     JSONObject().put("id", it.id).put("nome", it.nome)
-                        .put("app", JSONArray(it.app)).put("larga", it.larga)
+                        .put("app", JSONArray(it.app))
                 )
             }
             prefs.edit().putString("preferite", JSONArray(v.ordine).toString())

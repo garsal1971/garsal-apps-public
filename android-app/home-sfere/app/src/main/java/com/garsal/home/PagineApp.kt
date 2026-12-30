@@ -64,6 +64,7 @@ fun PaginaTutte(
     ricerca: String,
     onRicerca: (String) -> Unit,
     onApri: (AppInstallata) -> Unit,
+    onMetti: (AppInstallata) -> Unit,
     azioni: Azioni,
 ) {
     val trovate = remember(stato.app, ricerca) { cerca(stato.app, ricerca) }
@@ -110,6 +111,7 @@ fun PaginaTutte(
                             chiudi()
                             azioni.cambiaPreferite { if (gia) it.togli(app.chiave) else it.aggiungi(app.chiave) }
                         }
+                        Voce("📁 Metti in una cartella…") { chiudi(); onMetti(app) }
                         VociComuni(app, azioni, chiudi)
                     }
                 }

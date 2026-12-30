@@ -1,7 +1,7 @@
 package com.garsal.home
 
-/** Una cartella delle preferite. [larga]: occupa due posti della griglia, mai di più. */
-data class Cartella(val id: String, val nome: String, val app: List<String>, val larga: Boolean = true)
+/** Una cartella delle preferite: nella griglia occupa un posto, come un'app. */
+data class Cartella(val id: String, val nome: String, val app: List<String>)
 
 /**
  * Le preferite: [ordine] porta le chiavi delle app sciolte e gli id delle
@@ -21,12 +21,13 @@ data class Preferite(val ordine: List<String> = emptyList(), val cartelle: List<
 
     fun togli(chiave: String) = staccata(chiave).senzaVuote()
 
+    /** Vale anche per un'app che fra le preferite non c'era. */
     fun metti(chiave: String, id: String): Preferite {
         if (cartella(id) == null || cartellaDi(chiave)?.id == id) return this
         return staccata(chiave).cambia(id) { it.copy(app = it.app + chiave) }.senzaVuote()
     }
 
-    /** La cartella nuova nasce al posto dell'app con cui la si crea. */
+    /** La cartella nuova nasce al posto dell'app con cui la si crea, o in fondo. */
     fun nuova(chiave: String, id: String, nome: String): Preferite {
         val sciolta = estrai(chiave).aggiungi(chiave)
         return Preferite(

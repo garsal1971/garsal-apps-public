@@ -12,7 +12,6 @@ class CartelleTest {
     @Test fun `la cartella nasce al posto dell'app`() {
         assertEquals("aFc", ordine(base))
         assertEquals("b", dentro(base))
-        assertEquals(true, base.cartella("F")!!.larga)
     }
 
     @Test fun `un'app sta in un posto solo`() {
@@ -22,6 +21,13 @@ class CartelleTest {
         assertEquals(p, p.metti("a", "F"))
         assertEquals(p, p.aggiungi("a"))
         assertEquals(p, p.metti("c", "non esiste"))
+    }
+
+    @Test fun `dall'elenco delle app si va dritti in cartella`() {
+        val p = base.metti("z", "F")
+        assertEquals("aFc", ordine(p))
+        assertEquals("bz", dentro(p))
+        assertEquals("aFcG", ordine(base.nuova("z", "G", "Altro")))
     }
 
     @Test fun `da una cartella all'altra`() {
