@@ -13,14 +13,31 @@ import java.time.LocalDate
 val QUANTE = listOf(5, 10, 20)
 
 /**
- * Il voto di una sessione, da 1 a 10: per ogni elemento il punteggio migliore
- * fra i suoi tentativi, la media, diviso 10 e arrotondato. Il migliore e non
- * l'ultimo: si sta misurando dove si arriva, e un tentativo andato male prima
- * di quello buono non deve abbassarlo. ⚠️ Sotto 1 non si scende: la metrica
+ * Com'è andato un elemento della sessione: il primo tentativo e il migliore.
+ *
+ * v1.40.0: il [punti] pesa il primo il doppio del migliore. Fino alla v1.39.1
+ * contava solo il migliore, e chi sbagliava due volte e riusciva alla terza —
+ * dopo averla riascoltata piano — prendeva quanto chi la sapeva già. Il
+ * migliore resta un terzo: correggersi deve valere qualcosa.
+ * ⚠️ I voti nuovi in Obiettivi escono quindi più bassi di quelli di prima.
+ */
+data class Prova(val primo: Double, val migliore: Double) {
+    val punti: Double get() = (primo * 2 + migliore) / 3
+    fun con(voto: Double) = copy(migliore = maxOf(migliore, voto))
+}
+
+/** Registra [voto] su [id]: la prima volta fa da primo e da migliore. */
+fun MutableMap<String, Prova>.prova(id: String, voto: Double) {
+    this[id] = this[id]?.con(voto) ?: Prova(voto, voto)
+}
+
+/**
+ * Il voto di una sessione, da 1 a 10: la media dei punti degli elementi
+ * ([Prova.punti]) diviso 10 e arrotondata. ⚠️ Sotto 1 non si scende: la metrica
  * di Obiettivi è una scala 1-10 e `ob_record_measurement` rifiuterebbe lo zero.
  */
-fun votoSessione(migliori: Collection<Double>): Int? =
-    if (migliori.isEmpty()) null else Math.round(migliori.average() / 10).toInt().coerceIn(1, 10)
+fun votoSessione(punti: Collection<Double>): Int? =
+    if (punti.isEmpty()) null else Math.round(punti.average() / 10).toInt().coerceIn(1, 10)
 
 /**
  * Il ponte con Obiettivi: a fine sessione si completa l'azione scelta in

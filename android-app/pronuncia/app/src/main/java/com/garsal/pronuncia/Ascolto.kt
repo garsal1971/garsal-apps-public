@@ -96,15 +96,19 @@ class Ascolto(comunicazione: Boolean) : AutoCloseable {
      * Manda i frame a [push] finché la voce non si ferma per [FINE_MS], o finché
      * Azure non ha già chiuso da sé ([finito]), o al tetto di [MAX_MS].
      */
-    suspend fun inviaFinoAlSilenzio(push: PushAudioInputStream, finito: () -> Boolean) {
+    suspend fun inviaFinoAlSilenzio(push: PushAudioInputStream, finito: () -> Boolean) = inviaFinoAlSilenzio(push, FINE_MS, MAX_MS, finito)
+
+    /** Lo stesso con pausa e tetto a scelta: il parlato libero (v1.40.0) deve
+     *  lasciare il tempo di cercare le parole. */
+    suspend fun inviaFinoAlSilenzio(push: PushAudioInputStream, fineMs: Int, maxMs: Int, finito: () -> Boolean) {
         var zitto = 0
-        repeat(MAX_MS / FRAME_MS) {
+        repeat(maxMs / FRAME_MS) {
             currentCoroutineContext().ensureActive()
             if (finito()) return
             val f = leggi() ?: return
             invia(push, f)
             if (energia(f) > sogliaSilenzio()) zitto = 0
-            else if (++zitto >= FINE_MS / FRAME_MS) return
+            else if (++zitto >= fineMs / FRAME_MS) return
         }
     }
 

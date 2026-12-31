@@ -29,7 +29,9 @@ class Traduzioni(private val ctx: Context, private val auth: Auth) {
     private var lette = false
 
     // v1.37.0: alle traduzioni del catalogo si aggiungono quelle delle voci del corso.
-    private val _mappa = MutableStateFlow(leggiCache() + Corso.traduzioni(ctx))
+    // v1.40.0: e quelle delle coppie simili e delle domande, che stanno nell'app.
+    private fun extra() = Coppie.traduzioni + Domande.tutte.associate { it.id to it.it } + Corso.traduzioni(ctx)
+    private val _mappa = MutableStateFlow(leggiCache() + extra())
     val mappa: StateFlow<Map<String, String>> = _mappa
 
     /** Chiamata dalle schermate che mostrano una frase: la prima volta scarica. */
@@ -39,10 +41,10 @@ class Traduzioni(private val ctx: Context, private val auth: Auth) {
         // Le voci del corso (v1.39.0: da `aggiornaCorso`, che vale anche da sola).
         aggiornaCorso()
         val nuova = runCatching { scarica(jwt) }.getOrNull()
-        if (nuova == null) { _mappa.value = _mappa.value + Corso.traduzioni(ctx); return@withLock }
+        if (nuova == null) { _mappa.value = _mappa.value + extra(); return@withLock }
         lette = true
-        if (nuova.isEmpty()) { _mappa.value = _mappa.value + Corso.traduzioni(ctx); return@withLock }
-        _mappa.value = nuova + Corso.traduzioni(ctx)
+        if (nuova.isEmpty()) { _mappa.value = _mappa.value + extra(); return@withLock }
+        _mappa.value = nuova + extra()
         runCatching {
             val o = JSONObject()
             nuova.forEach { (k, v) -> o.put(k, v) }
@@ -69,7 +71,7 @@ class Traduzioni(private val ctx: Context, private val auth: Auth) {
         try {
             Corso.aggiorna(ctx, jwt)
             corsoLetto = System.currentTimeMillis()
-            _mappa.value = _mappa.value + Corso.traduzioni(ctx)
+            _mappa.value = _mappa.value + extra()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {

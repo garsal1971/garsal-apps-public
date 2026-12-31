@@ -4654,6 +4654,23 @@ con lo storico dei tentativi e il ripasso delle frasi sbagliate. Le sei fasi son
   riconoscono da `tema = 'corso'` e `frase_id = 'c-<uuid>'`**: `fonte` resta la modalità
   (`mani_libere` | `esercizio`, CHECK invariato), scelto apposta per non perderla. Test in
   `CorsoTest.kt` (`testImplementation org.json`, perché nei test JVM org.json è uno stub).
+- **Come si fa il suono, suoni deboli, parlato libero** (v1.40.0):
+  - 💡 `Consigli.kt`: per ogni suono difficile una frase in italiano su come si articola, sotto il
+    difetto, in 🔊 I miei suoni e a voce a mani libere (una volta per suono e per sessione).
+  - 🎯 Tema **«I miei suoni deboli»** (`Frasi.SUONI`, `Ripasso.componiSuoni`): solo elementi coi tre
+    suoni peggiori (senza dati: `ProfiloSuoni.TIPICI`), alternati alle **coppie simili** di
+    `Coppie.kt` («ship or sheep», id `m-<suono>-NN`, tema `coppie`). ⚠️ Coppie e domande si
+    aggiungono **in fondo** alla loro lista: l'id è la posizione. ⚠️ «or» e non una virgola, o la
+    pausa chiuderebbe l'ascolto.
+  - **Voto di sessione**: ogni elemento vale (primo × 2 + migliore) / 3 (`Prova.punti`); prima il
+    solo migliore, quindi i voti in Obiettivi escono più bassi.
+  - **Ripasso severo** (`Ripasso.superata`): «riuscita» è voto + parola + suono con le soglie di
+    adesso, rigiudicando lo storico in Room; il ritmo non c'è. Cambiando le soglie cambia cosa è scaduto.
+  - 🆚 **Confronto** voce inglese + propria: pulsante nell'Esercizio, `RiascoltoCiclo.CONFRONTO` a mani libere.
+  - 🗣️ **Parlato libero** (scheda nuova, `ui/ParlatoLibero.kt`, `Valutatore.libero`, `Parlato.unisci`):
+    40 domande in `Domande.kt`, risposta fino a 45 s, riconoscimento **continuo** senza testo di
+    riferimento. Giudica pronuncia e scioltezza, non grammatica né contenuto; non tocca Obiettivi. Va
+    nello storico con `tema = 'parlato'` e `fonte = 'esercizio'` (il CHECK ne ammette due).
 - ⚠️ **L'audio TTS è in cache su file** (`cacheDir/tts/<sha256 dell'SSML>.mp3`, `Tts.kt`):
   si sintetizza una volta per voce, lingua e velocità e si suona con `MediaPlayer`. Scritto prima
   in `.tmp` e poi rinominato; un file che non si suona si cancella.

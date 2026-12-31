@@ -59,7 +59,7 @@ import com.garsal.pronuncia.Servizi
 import com.garsal.pronuncia.Voce
 
 /**
- * Login, poi quattro schede: 🎯 Esercizio, 🎧 Mani libere, 📈 Storico,
+ * Login, poi cinque schede: 🎯 Esercizio, 🎧 Mani libere, 🗣️ Parlato libero, 📈 Storico,
  * ⚙️ Impostazioni. Si passa dall'una all'altra toccando la linguetta o
  * strusciando a destra e sinistra (`HorizontalPager`).
  *
@@ -92,7 +92,7 @@ fun SchermataPrincipale() {
     }
 }
 
-private val SCHEDE = listOf("🎯 Esercizio", "🎧 Mani libere", "📈 Storico", "⚙️ Impostazioni")
+private val SCHEDE = listOf("🎯 Esercizio", "🎧 Mani libere", "🗣️ Parlato libero", "📈 Storico", "⚙️ Impostazioni")
 
 /** Frasi/parole, livello e tema di una scheda: l'Esercizio e le Mani libere
  *  hanno ciascuna i propri (v1.13.0). Tenute qui perché l'Esercizio si rifaccia
@@ -126,6 +126,7 @@ private fun Filtri(s: Scelte, nota: String? = null) {
             Tendina("Livello", s.livello, listOf(null) + Frasi.LIVELLI, { it ?: "Tutti" }) { s.livello(it) }
             Tendina("Tema", s.tema, listOf(null) + Frasi.temi(s.parole), { it?.let { k -> Frasi.TEMI[k] } ?: "Tutti" }) { s.tema(it) }
             Tendina("Quante in una sessione", s.quante, QUANTE, { "$it ${if (s.parole) "parole" else "frasi"}" }) { s.quante(it) }
+            if (s.tema == Frasi.SUONI) Nota("Solo ${if (s.parole) "parole" else "frasi"} coi tre suoni che ti vengono peggio (📈 Storico → 🔊 I miei suoni), più coppie simili come «ship or sheep», che non hanno un livello. Finché i dati non bastano: th, i corta e h.")
             nota?.let { Nota(it) }
         }
     }
@@ -158,7 +159,7 @@ private fun Schede() {
         }
         HorizontalPager(pager, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { i ->
             when (i) {
-                2 -> SchermataStorico()
+                3 -> SchermataStorico()
                 else -> Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -174,6 +175,7 @@ private fun Schede() {
                             Filtri(scelteCiclo, "Frasi o parole, livello e tema valgono dal prossimo elemento anche a ciclo acceso; quante, dalla prossima sessione.")
                             ManiLibere(scelteCiclo.parole)
                         }
+                        2 -> ParlatoLibero()
                         else -> Impostazioni(accento, { accento = it }, scelte.parole)
                     }
                     Spacer(Modifier.heightIn(min = 24.dp))
@@ -226,7 +228,7 @@ private fun Impostazioni(accento: Accento, onAccento: (Accento) -> Unit, paroleE
         Tendina("Pronuncia", accento, Accento.entries, { it.etichetta }) { onAccento(it); prefs.accento = it }
         Tendina("Voce", voce, Voce.entries, { it.etichetta(accento) }) { voce = it; prefs.voce = it }
         Text("Severità", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-        Nota("Oltre al voto complessivo (almeno 80), boccia se anche solo una parola, un suono o il ritmo resta sotto la sua soglia. Le soglie delle frasi e quelle delle parole singole sono separate; valgono per l'esercizio e per le mani libere.")
+        Nota("Oltre al voto complessivo (almeno 80), boccia se anche solo una parola, un suono o il ritmo resta sotto la sua soglia. Le soglie delle frasi e quelle delle parole singole sono separate; valgono per l'esercizio e per le mani libere, e decidono anche quando una frase torna nel ripasso (il ritmo no).")
         Tendina("Soglie per", soglieParole, listOf(false, true), { if (it) "🔤 Parole singole" else "💬 Frasi intere" }) {
             soglieParole = it
         }
@@ -339,7 +341,7 @@ private fun AreaObiettivo() {
             .onSuccess { azioni = it }
             .onFailure { errore = "Non riesco a leggere le azioni: ${it.message ?: it.javaClass.simpleName}" }
     }
-    Nota("A fine sessione l'app dà un voto da 1 a 10 (la media dei punteggi migliori, diviso 10), completa questa azione e registra il voto sulle sue metriche di autovalutazione.")
+    Nota("A fine sessione l'app dà un voto da 1 a 10 (la media dei punteggi, diviso 10; di ogni elemento il primo tentativo conta il doppio del migliore), completa questa azione e registra il voto sulle sue metriche di autovalutazione.")
     val opzioni = listOf<Obiettivo.Azione?>(null) + (azioni ?: emptyList()).let { l ->
         if (scelta != null && l.none { it.id == scelta!!.id }) l + scelta!! else l
     }

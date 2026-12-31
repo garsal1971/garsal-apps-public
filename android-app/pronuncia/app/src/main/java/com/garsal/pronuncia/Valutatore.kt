@@ -1,6 +1,7 @@
 package com.garsal.pronuncia
 
 import com.microsoft.cognitiveservices.speech.CancellationDetails
+import com.microsoft.cognitiveservices.speech.CancellationReason
 import com.microsoft.cognitiveservices.speech.PronunciationAssessmentConfig
 import com.microsoft.cognitiveservices.speech.PronunciationAssessmentGradingSystem
 import com.microsoft.cognitiveservices.speech.PronunciationAssessmentGranularity
@@ -11,10 +12,13 @@ import com.microsoft.cognitiveservices.speech.SpeechRecognizer
 import com.microsoft.cognitiveservices.speech.audio.AudioConfig
 import com.microsoft.cognitiveservices.speech.audio.AudioInputStream
 import com.microsoft.cognitiveservices.speech.audio.AudioStreamFormat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /** Una parola valutata. `errore` è il codice di Azure: None, Mispronunciation,
  *  Omission, Insertion (più altri che con questa configurazione non arrivano). */
@@ -154,6 +158,86 @@ class Valutatore(private val azure: AzureToken) {
                 }
             }
         }
+    }
+
+    /**
+     * Parlato libero (v1.40.0): nessun testo di riferimento, quindi niente
+     * parole saltate o in più, e una risposta lunga anche con pause in mezzo.
+     *
+     * ⚠️ Riconoscimento CONTINUO: `recognizeOnce` si ferma alla prima pausa, e
+     * qui le pause per cercare le parole sono normali. Azure restituisce un
+     * esito per frase, li riunisce [Parlato.unisci].
+     * Finisce quando [finito] torna vero («Ho finito»), dopo
+     * [LIBERO_PAUSA_MS] di silenzio, o al tetto di [LIBERO_MAX_MS] — che è
+     * anche il tetto dei secondi di Azure per una risposta.
+     */
+    suspend fun libero(accento: Accento, finito: () -> Boolean): Risposta = withContext(Dispatchers.IO) {
+        val t = azure.prendi()
+        Bip.suona(Servizi.tts.comunicazione)
+        Ascolto(Servizi.tts.comunicazione).use { mic ->
+            ultimaVoce = null
+            val inizio = mic.aspettaVoce(LIBERO_ATTESA_MS) ?: throw NessunaVoce()
+            SpeechConfig.fromAuthorizationToken(t.valore, t.regione).use { cfg ->
+                cfg.speechRecognitionLanguage = accento.lingua
+                val push = AudioInputStream.createPushStream(AudioStreamFormat.getWaveFormatPCM(Ascolto.HZ.toLong(), 16, 1))
+                var chiuso = false
+                try {
+                    AudioConfig.fromStreamInput(push).use { audio ->
+                        SpeechRecognizer(cfg, audio).use { rec ->
+                            PronunciationAssessmentConfig(
+                                "",
+                                PronunciationAssessmentGradingSystem.HundredMark,
+                                PronunciationAssessmentGranularity.Phoneme,
+                                false,
+                            ).use { pa ->
+                                pa.setPhonemeAlphabet("IPA")
+                                pa.enableProsodyAssessment()
+                                pa.applyTo(rec)
+                                val parti = ConcurrentLinkedQueue<Parte>()
+                                // Il messaggio dell'errore, o null se è finita bene.
+                                val fine = CompletableDeferred<String?>()
+                                rec.recognized.addEventListener { _, e ->
+                                    if (e.result.reason == ResultReason.RecognizedSpeech && !e.result.text.isNullOrBlank()) runCatching {
+                                        val json = e.result.properties.getProperty(PropertyId.SpeechServiceResponse_JsonResult)
+                                        val o = JSONObject(json)
+                                        // Tempi di Azure in tick da 100 ns.
+                                        val da = o.optLong("Offset") / 1e7
+                                        parti += Parte(leggi(json, e.result.text), da, da + o.optLong("Duration") / 1e7)
+                                    }
+                                }
+                                rec.canceled.addEventListener { _, e ->
+                                    fine.complete(if (e.reason == CancellationReason.Error) "Valutazione annullata: ${e.errorDetails}" else null)
+                                }
+                                rec.sessionStopped.addEventListener { _, _ -> fine.complete(null) }
+                                try {
+                                    runInterruptible { rec.startContinuousRecognitionAsync().get() }
+                                    inizio.forEach { mic.invia(push, it) }
+                                    mic.inviaFinoAlSilenzio(push, LIBERO_PAUSA_MS, LIBERO_MAX_MS) { finito() || fine.isCompleted }
+                                    ultimaVoce = mic.registrazione()
+                                    push.close(); chiuso = true
+                                    val errore = withTimeoutOrNull(LIBERO_RISPOSTA_MS) { fine.await() to Unit }
+                                    errore?.first?.let { throw IllegalStateException(it) }
+                                    if (errore == null && parti.isEmpty()) throw IllegalStateException("Azure non ha risposto: riprova.")
+                                } finally {
+                                    runCatching { rec.stopContinuousRecognitionAsync().get() }
+                                }
+                                Parlato.unisci(parti.toList()) ?: throw NessunaVoce()
+                            }
+                        }
+                    }
+                } finally {
+                    if (!chiuso) runCatching { push.close() }
+                }
+            }
+        }
+    }
+
+    companion object {
+        /** Il tempo per pensare prima di cominciare: in locale, quindi gratis. */
+        const val LIBERO_ATTESA_MS = 15_000
+        const val LIBERO_PAUSA_MS = 3_000
+        const val LIBERO_MAX_MS = 45_000
+        private const val LIBERO_RISPOSTA_MS = 20_000L
     }
 
     private fun leggi(json: String, testo: String): Esito {

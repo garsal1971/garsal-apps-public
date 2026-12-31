@@ -1,7 +1,12 @@
 package com.garsal.pronuncia
 
 /** Un tentativo passato, quel che serve al ripasso. */
-data class Passato(val fraseId: String, val pronuncia: Double, val quando: Long)
+data class Passato(
+    val fraseId: String, val pronuncia: Double, val quando: Long,
+    /** v1.40.0: tutti i controlli superati, non solo il voto (`Ripasso.superata`);
+     *  `null` = non si sa, e vale il solo voto. */
+    val superata: Boolean? = null,
+)
 
 /**
  * Un elemento della sessione. [recente] è la media degli ultimi due voti
@@ -27,9 +32,12 @@ data class Scelta(val frase: Frase, val recente: Double?, val suono: String? = n
  * d'altro con quelle ancora in attesa (dalla più vecchia): la sessione resta di N.
  *
  * ⚠️ Nessuna tabella, come prima: tutto dallo storico, e cancellandolo si azzera.
- * ⚠️ «Riuscita» resta il solo voto complessivo sopra soglia, come nello storico:
- * i controlli severi del `Giudizio` cambiano con le impostazioni, e il ripasso
- * non deve cambiare all'indietro insieme a loro.
+ * ⚠️ v1.40.0: «riuscita» è lo stesso giudizio del «Good» — voto, parola e suono
+ * peggiore con le soglie di ADESSO ([superata]) — e non più il solo voto. Prima
+ * una frase bocciata per un suono («Try again» con 85) risultava riuscita e
+ * spariva per un giorno. Il prezzo, scelto: cambiando le soglie cambia anche
+ * cosa è scaduto. Restano fuori il ritmo, che nello storico non c'è, e i suoni
+ * dei tentativi di prima della v1.33.0, che non li hanno.
  * ⚠️ File senza Android di proposito: si prova coi test (`RipassoTest`).
  */
 object Ripasso {
@@ -46,9 +54,25 @@ object Ripasso {
     /** [tentativi]: quelli di UNA frase, dal più recente; almeno uno. */
     fun stato(tentativi: List<Passato>, soglia: Double): Stato = Stato(
         recente = tentativi.take(2).map { it.pronuncia }.average(),
-        diFila = tentativi.takeWhile { it.pronuncia >= soglia }.size,
+        diFila = tentativi.takeWhile { it.superata ?: (it.pronuncia >= soglia) }.size,
         ultimo = tentativi.first().quando,
     )
+
+    /** Una parola di un tentativo salvato, quel che serve a rigiudicarlo. */
+    data class ParolaPassata(val accuratezza: Double, val errore: String, val fonemi: String?)
+
+    /** Il «Good» del `Giudizio` rifatto su un tentativo dello storico
+     *  (`null` = controllo spento). */
+    fun superata(voto: Double, parole: List<ParolaPassata>, soglia: Double, sogliaParola: Int?, sogliaSuono: Int?): Boolean {
+        if (voto < soglia) return false
+        val nella = parole.filter { it.errore != "Insertion" }
+        val dette = nella.filter { it.errore != "Omission" }
+        if (sogliaParola != null && (nella.size != dette.size || dette.any { it.accuratezza < sogliaParola })) return false
+        if (sogliaSuono != null && dette.any { p ->
+                p.fonemi != null && ProfiloSuoni.decodifica(p.fonemi).any { it.second < sogliaSuono }
+            }) return false
+        return true
+    }
 
     fun giorni(diFila: Int): Int = if (diFila <= 0) 0 else INTERVALLI[minOf(diFila, INTERVALLI.size) - 1]
 
@@ -93,5 +117,48 @@ object Ripasso {
 
         // Alternate, una nuova e una già fatta: le difficili non tutte in fila.
         return (0 until maxOf(nuove.size, vecchie.size)).flatMap { i -> listOfNotNull(nuove.getOrNull(i), vecchie.getOrNull(i)) }
+    }
+
+    /**
+     * La sessione «🎯 I miei suoni deboli» (v1.40.0): solo elementi che
+     * contengono uno dei [suoni], a turno fra i suoni e, per ciascuno, a turno
+     * fra le coppie simili ([coppie]) e il [catalogo].
+     *
+     * Dentro ogni gruppo vengono prima le scadute dalla peggiore, poi le mai
+     * fatte a caso, e in fondo quelle ancora in attesa: chi è riuscito aspetta
+     * il suo intervallo anche qui, finché c'è altro da fare.
+     */
+    fun componiSuoni(
+        catalogo: List<Frase>, coppie: (String) -> List<Frase>, storia: List<Passato>, n: Int, ora: Long,
+        soglia: Double, suoni: List<String>, contiene: (Frase, String) -> Boolean,
+        mescola: (List<Frase>) -> List<Frase> = { it.shuffled() },
+    ): List<Scelta> {
+        if (n <= 0 || suoni.isEmpty()) return emptyList()
+        val stati = storia.groupBy { it.fraseId }
+            .mapValues { (_, l) -> stato(l.sortedByDescending { it.quando }, soglia) }
+        val inAttesa = { f: Frase -> stati[f.id]?.let { !scaduta(it, ora) } ?: false }
+        fun ordina(l: List<Frase>): List<Frase> {
+            val (fatte, mai) = l.partition { it.id in stati }
+            return fatte.sortedBy { stati.getValue(it.id).recente } + mescola(mai)
+        }
+        // Prima le coppie di ogni suono, poi il catalogo di ogni suono, e da capo.
+        val gruppi = suoni.map { it to coppie(it) } + suoni.map { s -> s to catalogo.filter { contiene(it, s) } }
+        val scelte = LinkedHashMap<String, Scelta>()
+        fun pesca(giro: List<Pair<String, ArrayDeque<Frase>>>) {
+            while (scelte.size < n && giro.any { it.second.isNotEmpty() }) for ((s, coda) in giro) {
+                if (scelte.size >= n) return
+                while (coda.isNotEmpty()) {
+                    val f = coda.removeFirst()
+                    if (f.id in scelte) continue
+                    scelte[f.id] = Scelta(f, stati[f.id]?.recente, s)
+                    break
+                }
+            }
+        }
+        pesca(gruppi.map { (s, l) -> s to ArrayDeque(ordina(l.filterNot(inAttesa))) })
+        // ⚠️ Quelle in attesa solo quando TUTTI i gruppi sono esauriti, non in
+        // coda al loro: o un gruppo piccolo le riproporrebbe prima del nuovo altrui.
+        pesca(gruppi.map { (s, l) -> s to ArrayDeque(l.filter(inAttesa).sortedBy { stati.getValue(it.id).ultimo }) })
+        return scelte.values.toList()
     }
 }

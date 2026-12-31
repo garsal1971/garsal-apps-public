@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.garsal.pronuncia.FonemiParola
+import com.garsal.pronuncia.Consigli
 import com.garsal.pronuncia.Corso
 import com.garsal.pronuncia.Frasi
 import com.garsal.pronuncia.ParolaTentativo
@@ -180,7 +181,7 @@ private fun MieiSuoni(righe: List<FonemiParola>) {
     }
     val deboli = remember(profilo) { ProfiloSuoni.deboli(profilo).map { it.fonema }.toSet() }
     Text(
-        "Dal più debole. I suoni con 🎯 (i primi ${ProfiloSuoni.QUANTI} sotto ${ProfiloSuoni.SOGLIA_DEBOLE.toInt()} di media) guidano la scelta delle parole e delle frasi nuove.",
+        "Dal più debole. I suoni con 🎯 (i primi ${ProfiloSuoni.QUANTI} sotto ${ProfiloSuoni.SOGLIA_DEBOLE.toInt()} di media) guidano la scelta delle parole e delle frasi nuove, e si allenano da soli col tema «🎯 I miei suoni deboli».",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -201,6 +202,7 @@ private fun MieiSuoni(righe: List<FonemiParola>) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Consigli.per(s.fonema)?.let { Text("💡 $it", style = MaterialTheme.typography.bodyMedium) }
         }
         HorizontalDivider()
     }
@@ -231,7 +233,7 @@ private fun MieParole(righe: List<StatParola>, catalogo: Int) {
         Text("Ancora nessuna parola singola: si scelgono con «🔤 Parole singole».")
         return
     }
-    Tendina("Tema", tema, listOf(null) + Frasi.TEMI.keys, { it?.let { k -> Frasi.TEMI[k] } ?: "Tutti" }) { tema = it; quante = 30 }
+    Tendina("Tema", tema, listOf(null) + Frasi.TEMI.keys.filter { it != Frasi.SUONI }, { it?.let { k -> Frasi.TEMI[k] } ?: "Tutti" }) { tema = it; quante = 30 }
     Tendina("Livello", livello, listOf(null) + Frasi.LIVELLI, { it ?: "Tutti" }) { livello = it; quante = 30 }
     Tendina("Ordina", ordine, Ordine.entries.toList(), { it.etichetta }) { ordine = it; quante = 30 }
     val scelte = righe.filter { (tema == null || it.tema == tema) && (livello == null || it.tema == Corso.TEMA || it.livello == livello) }
@@ -248,7 +250,7 @@ private fun MieParole(righe: List<StatParola>, catalogo: Int) {
         Column {
             Text(p.testo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                "${p.livello} · ${Frasi.TEMI[p.tema] ?: p.tema} · ripetuta ${p.volte} ${if (p.volte == 1) "volta" else "volte"}",
+                "${p.livello} · ${Frasi.nomeTema(p.tema)} · ripetuta ${p.volte} ${if (p.volte == 1) "volta" else "volte"}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -282,7 +284,7 @@ private fun RigaTentativo(t: Tentativo) {
 
     Column(Modifier.fillMaxWidth().clickable { aperta = !aperta }.padding(vertical = 4.dp)) {
         Text(
-            "${ora(t.quando)} · ${if (t.fonte == "mani_libere") "🎧" else "🎯"} ${t.livello} · ${Frasi.TEMI[t.tema] ?: t.tema}",
+            "${ora(t.quando)} · ${if (t.fonte == "mani_libere") "🎧" else "🎯"} ${t.livello} · ${Frasi.nomeTema(t.tema)}",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

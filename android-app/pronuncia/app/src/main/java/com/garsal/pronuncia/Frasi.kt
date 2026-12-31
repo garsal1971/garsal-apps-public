@@ -28,12 +28,25 @@ object Frasi {
         "natura" to "🌿 Piante e animali", "citta" to "🏙️ Città e luoghi", "comuni" to "🔗 Parole di uso comune",
         "cibo" to "🍽️ Cibo", "casa" to "🏠 Casa e famiglia", "lavoro" to "💼 Lavoro", "salute" to "🩺 Salute",
         Corso.TEMA to "📘 Corso",
+        // v1.40.0: non è un tema del catalogo ma un modo di comporre la
+        // sessione (`Ripasso.componiSuoni`): solo elementi coi suoni deboli.
+        SUONI to "🎯 I miei suoni deboli",
     )
+
+    const val SUONI = "suoni"
+
+    /** Il nome di un tema dello storico, compresi quelli che non si scelgono
+     *  dalla tendina. */
+    fun nomeTema(t: String): String = when (t) {
+        Coppie.TEMA -> "👂 Coppie simili"
+        Domande.TEMA -> "🗣️ Parlato libero"
+        else -> TEMI[t] ?: t
+    }
 
     /** ⚠️ Le frasi hanno sette temi — i tre di partenza e, dalla v1.33.0, i
      *  quattro quotidiani (cibo, casa, lavoro, salute) — le parole (v1.20.0)
      *  tutti e dieci: un tema senza frasi lascerebbe l'esercizio senza niente da dire. */
-    val TEMI_FRASI = setOf("viaggio", "politica", "storia", "cibo", "casa", "lavoro", "salute", Corso.TEMA)
+    val TEMI_FRASI = setOf("viaggio", "politica", "storia", "cibo", "casa", "lavoro", "salute", Corso.TEMA, SUONI)
 
     /** Un tema rimasto nelle preferenze ma tolto dal catalogo (v1.21.0:
      *  «famosi») vale «tutti»: filtrarci sopra non darebbe niente da dire. */
