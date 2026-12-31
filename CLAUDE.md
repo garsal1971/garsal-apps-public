@@ -4095,7 +4095,7 @@ repo. Si toglie a mano dalla dashboard; finché c'è non fa danni — vuole comu
 ⚠️ **È l'unica app della repo che sta fuori dalla suite, e lo è in tutti i sensi**: nessuna riga in
 `cm_apps` (quindi nessuna bolla in home, né web né nativa), nessun punteggio, nessun login Google,
 nessuna tabella condivisa, e un'**icona propria** — una bicicletta, non il marchio a cinque cerchi
-(vedi *Il marchio vive in cinque posti*). I suoi dati non appartengono a un account: appartengono a
+(vedi *Il marchio vive in sette posti*). I suoi dati non appartengono a un account: appartengono a
 un **codice**.
 
 ### Come si accoppiano i due telefoni
@@ -5593,7 +5593,7 @@ nullo (una ricreazione del sistema ripresenta l'intent di partenza); e si ignora
 `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, perché riaprendo dalle Recenti un task nato dall'icona
 «AppSphere pasto» Android ripresenta quell'intent lì.
 
-⚠️ **L'icona è il marchio, ed è una copia in più** (vedi *Il marchio vive in sei posti*): i cinque
+⚠️ **L'icona è il marchio, ed è una copia in più** (vedi *Il marchio vive in sette posti*): i cinque
 cerchi di `ic_pasto_foreground.xml` sono identici a quelli di `ic_launcher_foreground.xml`, e il
 badge ha la geometria di quello di SOS — alone scuro compreso, che lo stacca dal cerchio rosso.
 ⚠️ **Le posate nel badge sono i tracciati di `ic_scorciatoia_pasto.xml`**, rimpiccioliti con un
@@ -6370,10 +6370,10 @@ Due corollari, entrambi già in codice e da non disfare:
   `access_token`, ormai scaduto o già speso, e lo rimetterebbe al posto di una sessione buona.
   `gestisciDeepLink` azzera `intent.data` appena l'ha letto.
 
-### ⚠️ Il marchio vive in sei posti, e vanno cambiati insieme
+### ⚠️ Il marchio vive in sette posti, e vanno cambiati insieme
 
 Il logo di AppSphere sono **cinque cerchi** — arancio, rosso, verde e viola che si toccano a due a
-due, e il blu al centro sopra a tutti — e sta scritto in sei file:
+due, e il blu al centro sopra a tutti — e sta scritto in sette file:
 
 | Dove | File |
 |---|---|
@@ -6381,6 +6381,7 @@ due, e il blu al centro sopra a tutti — e sta scritto in sei file:
 | Icona di lancio di Smart Blocker (**solo** flavor `salvatore`) | `smartblocker/src/salvatore/res/drawable/ic_launcher_foreground.xml` — gli stessi cinque cerchi su fondo nero, **più il lucchetto** |
 | Icona di lancio di SOS | `sos/src/main/res/drawable/ic_launcher_foreground.xml` — gli stessi cinque cerchi su fondo nero, **più il badge rosso `SOS`** |
 | Seconda icona dell'APK nativa, «AppSphere pasto» | `appsphere-native/…/ic_pasto_foreground.xml` — gli stessi cinque cerchi su fondo nero, **più il badge verde delle posate** |
+| Icona di lancio di Home Sfere | `home-sfere/…/ic_launcher_foreground.xml` — gli stessi cinque cerchi su fondo nero, **più il badge giallo della casetta** |
 | Tutto il nativo (barra, login, biometria) | `appsphere-native/…/core/Logo.kt` — `LogoAppSphere`, disegnata su `Canvas` |
 | Barra in alto delle pagine | l'SVG in linea dentro `#garsal-top-bar` (e `#user-bar` / `.login-top-bar-icon` in `index.html`) |
 

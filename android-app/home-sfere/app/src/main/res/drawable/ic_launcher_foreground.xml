@@ -1,38 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Cerchi olimpici: lo stesso segno del logo di AppSphere sul web,
-     con la palette del CLAUDE.md. -->
+<!-- Home Sfere: il marchio AppSphere col badge della casetta.
+
+     I cinque cerchi sono la **copia identica** di
+     `appsphere-native/.../ic_launcher_foreground.xml`: il marchio vive in più
+     posti e vanno cambiati insieme (vedi CLAUDE.md). A distinguere quest'app è
+     il badge, nella stessa posizione e misura di quelli di SOS e di «AppSphere
+     pasto»: dentro il cerchio di sicurezza da 36 dp, o la maschera tonda lo
+     taglierebbe. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- fila superiore: blu, nero, rosso -->
+    <!-- arancio, in alto a sinistra -->
     <path
-        android:strokeColor="#0081C8"
-        android:strokeWidth="4"
-        android:fillColor="@android:color/transparent"
-        android:pathData="M32,48 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" />
-    <path
-        android:strokeColor="#1A1A1A"
-        android:strokeWidth="4"
-        android:fillColor="@android:color/transparent"
-        android:pathData="M54,48 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" />
-    <path
-        android:strokeColor="#EE334E"
-        android:strokeWidth="4"
-        android:fillColor="@android:color/transparent"
-        android:pathData="M76,48 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" />
+        android:fillColor="#DE8026"
+        android:pathData="M40.0,40.0 m-14.0,0 a14.0,14.0 0 1,0 28.0,0 a14.0,14.0 0 1,0 -28.0,0" />
 
-    <!-- fila inferiore: giallo, verde -->
+    <!-- rosso, in alto a destra -->
     <path
-        android:strokeColor="#FCB131"
-        android:strokeWidth="4"
-        android:fillColor="@android:color/transparent"
-        android:pathData="M43,60 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" />
+        android:fillColor="#CA372E"
+        android:pathData="M68.0,40.0 m-14.0,0 a14.0,14.0 0 1,0 28.0,0 a14.0,14.0 0 1,0 -28.0,0" />
+
+    <!-- verde, in basso a sinistra -->
     <path
-        android:strokeColor="#00A651"
-        android:strokeWidth="4"
-        android:fillColor="@android:color/transparent"
-        android:pathData="M65,60 m-11,0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0" />
+        android:fillColor="#32974C"
+        android:pathData="M40.0,68.0 m-14.0,0 a14.0,14.0 0 1,0 28.0,0 a14.0,14.0 0 1,0 -28.0,0" />
+
+    <!-- viola, in basso a destra -->
+    <path
+        android:fillColor="#824FA5"
+        android:pathData="M68.0,68.0 m-14.0,0 a14.0,14.0 0 1,0 28.0,0 a14.0,14.0 0 1,0 -28.0,0" />
+
+    <!-- blu, al centro e sopra a tutti -->
+    <path
+        android:fillColor="#067BC0"
+        android:pathData="M54.0,54.0 m-14.0,0 a14.0,14.0 0 1,0 28.0,0 a14.0,14.0 0 1,0 -28.0,0" />
+
+    <!-- Il badge: l'alone scuro lo stacca dal cerchio rosso che ha sotto. -->
+    <path
+        android:fillColor="#22262A"
+        android:pathData="M56.8,30 L74.2,30 A5.8,5.8 0 0 1 80,35.8 L80,49.2 A5.8,5.8 0 0 1 74.2,55 L56.8,55 A5.8,5.8 0 0 1 51,49.2 L51,35.8 A5.8,5.8 0 0 1 56.8,30 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M57,31 L74,31 A5,5 0 0 1 79,36 L79,49 A5,5 0 0 1 74,54 L57,54 A5,5 0 0 1 52,49 L52,36 A5,5 0 0 1 57,31 Z" />
+
+    <!-- La casetta: tetto, muri e la porta che si vede in trasparenza. -->
+    <path
+        android:fillColor="#22262A"
+        android:pathData="M65.5,33 L76,42.4 L73.2,42.4 L73.2,51.4 L68,51.4 L68,45.4 L63,45.4 L63,51.4 L57.8,51.4 L57.8,42.4 L55,42.4 Z" />
 </vector>
