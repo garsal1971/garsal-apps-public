@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,16 +52,11 @@ import com.garsal.solstizio.Stile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
-private val IT = Locale.ITALIAN
-private val DATA_EVENTO = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy 'alle' HH:mm", IT)
 
 private val Notte = Color(0xFF0B1D3A)
 private val NotteChiara = Color(0xFF16305C)
-private val Testo2 = Color(0xFFB8C4D6)
 
 @Composable
 fun Home(oggi: LocalDate) {
@@ -96,9 +90,7 @@ fun Home(oggi: LocalDate) {
         if (s.versionCode > Rilascio.installata(ctx).second) nuova = s
     }
 
-    val giorni = periodo.giorni
     val mancano = ChronoUnit.DAYS.between(oggi, periodo.ultimo)
-    val passati = giorni.count { !it.isAfter(oggi) }
 
     Column(
         Modifier
@@ -164,7 +156,6 @@ fun Home(oggi: LocalDate) {
                     if (carta != null && girata) BottoneInfo(Modifier.padding(top = 8.dp)) { InfoBologna(oggi, periodo, carta) }
                     erroreCarte?.let { Text("Elenco delle carte non aggiornato: $it", color = Color(0xFFFFCC80), textAlign = TextAlign.Center) }
                     if (carta == null || erroreCarte != null) TextButton({ giro++ }) { Text("↻ Riprova", color = Oro3) }
-                    Avanzamento(periodo, passati.toFloat() / giorni.size)
                 }
             }
             // ── una carta di prima del 2027: il suo dorso, e al tocco si apre ──
@@ -176,7 +167,6 @@ fun Home(oggi: LocalDate) {
                     Spacer(Modifier.height(10.dp))
                     SottoLaCarta(periodo, mancano, coperta = true)
                     Text("👆 Tocca per vederla", color = Oro3, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-                    Avanzamento(periodo, passati.toFloat() / giorni.size)
                 }
             }
         }
@@ -221,15 +211,4 @@ private fun SottoLaCarta(periodo: Periodo, mancano: Long, coperta: Boolean) {
         when (mancano) { 0L -> "${t.emoji} ${t.nome}: è oggi!"; 1L -> "1 giorno ${t.verso} ${t.emoji}"; else -> "$mancano giorni ${t.verso} ${t.emoji}" },
         color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge.copy(fontFamily = Federo),
     )
-}
-
-/** Quanto è passato della stagione, e quando comincia la prossima. */
-@Composable
-private fun Avanzamento(periodo: Periodo, parte: Float) {
-    LinearProgressIndicator(
-        progress = { parte }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(8.dp).clip(RoundedCornerShape(4.dp)),
-        color = Oro2, trackColor = Color(0x33FFFFFF),
-    )
-    Text(periodo.prossimo.istante.format(DATA_EVENTO).replaceFirstChar { it.uppercase() }, Modifier.padding(top = 6.dp),
-        color = Testo2, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
 }
