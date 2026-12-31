@@ -131,7 +131,7 @@ internal fun DialogoBologna(
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
             CartaGrande(giorno, periodo, carta, scoperta, tentativo, Modifier.widthIn(max = 420.dp).fillMaxWidth(), onScopri)
-            if (scoperta) InfoBologna(giorno, periodo, carta)
+            if (scoperta) BottoneInfo(Modifier.padding(top = 8.dp)) { InfoBologna(giorno, periodo, carta) }
             OutlinedButton(onClick = { tentativo++ }, Modifier.padding(top = 8.dp)) { Text("↻ Ricarica l'immagine", color = Oro3, textAlign = TextAlign.Center) }
             OutlinedButton(onClick = onChiudi) { Text("Chiudi", color = Oro3) }
         }

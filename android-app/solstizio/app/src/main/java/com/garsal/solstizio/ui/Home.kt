@@ -169,7 +169,7 @@ fun Home(oggi: LocalDate) {
                         Archivio.scopri(ctx, oggi)
                         scoperte = Archivio.scoperte(ctx)
                     }
-                    if (carta != null && oggi in scoperte) InfoBologna(oggi, periodo, carta)
+                    if (carta != null && oggi in scoperte) BottoneInfo(Modifier.padding(top = 8.dp)) { InfoBologna(oggi, periodo, carta) }
                     erroreCarte?.let { Text("Elenco delle carte non aggiornato: $it", color = Color(0xFFFFCC80), textAlign = TextAlign.Center) }
                     if (carta == null || erroreCarte != null) TextButton({ giro++ }) { Text("↻ Riprova", color = Oro3) }
                     Spacer(Modifier.height(8.dp))

@@ -169,8 +169,8 @@ fun DialogoCarta(
                 }
             }
             // Carta-opera: sulla carta solo giorno e temperature, tutto il resto qui fuori.
-            if (opera != null && rot >= 90f) InfoOpera(giorno, periodo, opera)
             Spacer(Modifier.height(16.dp))
+            if (opera != null && rot >= 90f) BottoneInfo { InfoOpera(giorno, periodo, opera) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Il riprova sta fuori dalla carta: dentro, un tocco la girerebbe.
                 if (giorno == oggi && meteo !is StatoMeteo.Carico &&
