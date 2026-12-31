@@ -12,6 +12,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
+import java.time.OffsetDateTime
 
 /** Una carta di Bologna: nata di notte sul server (Edge Function solstizio-carta). */
 data class CartaBologna(
@@ -21,7 +22,16 @@ data class CartaBologna(
     val min: Double?,
     val max: Double?,
     val percorso: String,
-)
+    /** Quando è nata, a Roma: di norma la notte stessa, dopo se il server ha dovuto riprovare. */
+    val nata: LocalDate = giorno,
+) {
+    /**
+     * L'ultimo giorno in cui si può raccogliere: il suo. Dopo mezzanotte è PERSA, per sempre.
+     * ⚠️ Una carta nata in ritardo si raccoglie nel giorno in cui nasce: prima non c'era.
+     */
+    val scadenza: LocalDate get() = maxOf(giorno, nata)
+    fun persa(oggi: LocalDate, scoperte: Set<LocalDate>) = giorno !in scoperte && oggi.isAfter(scadenza)
+}
 
 /**
  * Le carte di Bologna (dalla v1.1.0, dal 1° gennaio 2027): una al giorno, generata dal server
@@ -54,7 +64,10 @@ object CarteBologna {
                 val m = o.optJSONObject("meteo")
                 fun n(k: String) = m?.takeIf { it.has(k) && !it.isNull(k) }?.getDouble(k)
                 CartaBologna(LocalDate.parse(o.getString("giorno")), o.getString("luogo"),
-                    o.getString("didascalia"), n("min"), n("max"), o.getString("percorso"))
+                    o.getString("didascalia"), n("min"), n("max"), o.getString("percorso"),
+                    // Le copie salvate prima della v1.1.6 non ce l'hanno.
+                    runCatching { OffsetDateTime.parse(o.getString("creata_il")).atZoneSameInstant(Luogo.ZONA).toLocalDate() }
+                        .getOrElse { LocalDate.parse(o.getString("giorno")) })
             }.getOrNull()
         }.associateBy { it.giorno }
     }
@@ -70,7 +83,7 @@ object CarteBologna {
             val righe = JSONArray()
             // A pagine: PostgREST restituisce al massimo 1000 righe per volta.
             while (true) {
-                val c = apri("$BASE/rest/v1/slz_carte?select=giorno,luogo,didascalia,meteo,percorso&order=giorno.asc&limit=1000&offset=${righe.length()}")
+                val c = apri("$BASE/rest/v1/slz_carte?select=giorno,luogo,didascalia,meteo,percorso,creata_il&order=giorno.asc&limit=1000&offset=${righe.length()}")
                 val testo = try {
                     if (c.responseCode != 200) error("HTTP ${c.responseCode}")
                     c.inputStream.bufferedReader().readText()
