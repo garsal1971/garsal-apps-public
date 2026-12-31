@@ -1,9 +1,9 @@
 {
   "app": "Pronuncia",
-  "version": "1.39.1",
-  "versionCode": 43,
-  "builtAt": "2026-11-28T13:01:49Z",
-  "commit": "646ae34a0567f33d5b0950cee67b44e6e54ad115",
-  "bytes": 14946403,
-  "sha256": "2d977892853130c4c462a34056e7fdf83fc8fbd6d7998a2f402a80a5335c8543"
+  "version": "1.40.0",
+  "versionCode": 44,
+  "builtAt": "2026-12-31T21:07:16Z",
+  "commit": "ae7533ddd3f1e8b302e1574bc5fc3ac8e4af5936",
+  "bytes": 14982791,
+  "sha256": "5ceefb8871e272a78c652b33567011f515317cb93e6974ce4709e6d590ab39d2"
 }
