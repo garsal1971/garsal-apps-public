@@ -37,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -92,11 +94,12 @@ private fun Scritta(testo: String, alta: Dp, colore: Color, modifier: Modifier =
 }
 
 @Composable
-internal fun DorsoBologna(giorno: LocalDate, periodo: Periodo, modifier: Modifier = Modifier) {
+internal fun DorsoBologna(giorno: LocalDate, periodo: Periodo, modifier: Modifier = Modifier, grigio: Boolean = false) {
     BoxWithConstraints(modifier.aspectRatio(2f / 3f)) {
         val w = maxWidth
         Image(painterResource(dorso(periodo.stagione(giorno))), "Dorso della carta: ${periodo.stagione(giorno).stagione}",
-            Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+            Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds,
+            colorFilter = if (grigio) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null)
         // La targhetta avorio del disegno va dal 72,5% all'88% dell'altezza, in tutti e quattro.
         Column(Modifier.align(Alignment.TopCenter).offset(y = w * 1.5f * 0.725f).height(w * 1.5f * 0.155f),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {

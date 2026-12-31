@@ -4288,7 +4288,9 @@ nessuna bolla in `cm_apps`, icona propria (il rosone delle stagioni, non il marc
     larghezza della carta e non i caratteri di sistema; le stesse cose sono ripetute fuori in testo normale.
   - L'app (`CarteBologna.kt`) tiene copia di elenco e immagini. La home si apre **sempre sul dorso** (v1.1.2), anche a
     carta già vista: sotto «La carta di oggi · N giorni alla primavera · Tocca per vederla», e si ricopre uscendo. 🎴 è l'album di **tutte** le stagioni
-    (`ui/Album.kt`): le carte di Bologna ci sono anche dei giorni saltati, da girare. Una carta-opera pescata
+    (`ui/Album.kt`): ⚠️ **una carta di Bologna si raccoglie solo nel suo giorno**
+    (v1.1.6): dopo mezzanotte è persa per sempre e nell'album resta il dorso grigio «Persa», che non si apre
+    (`CartaBologna.persa`). Se il server l'ha creata in ritardo (`creata_il`) vale il giorno in cui è nata. Una carta-opera pescata
     nel 2027 prima dell'aggiornamento resta quella.
 - **Le temperature stanno in un riquadro fermo** sulla carta (`RiquadroTemperature`): minima e
   massima grandi, media del giorno e media storica. ⚠️ Nella v1.0.0 erano solo in coda al testo che

@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -53,8 +54,8 @@ import java.util.Locale
 private val GIORNO_CORTO = DateTimeFormatter.ofPattern("d MMM", Locale.ITALIAN)
 
 /**
- * Tutte le carte di tutte le stagioni, dalla più recente. Le carte di Bologna ci sono anche se
- * quel giorno l'app non è stata aperta (col dorso, da scoprire); le vecchie solo se scoperte.
+ * Tutte le carte di tutte le stagioni, dalla più recente. Una carta di Bologna non raccolta entro
+ * la mezzanotte è persa: resta il suo posto, spento, e non si apre. Le vecchie solo se scoperte.
  */
 @Composable
 internal fun Album(
@@ -88,17 +89,31 @@ internal fun Album(
     ) {
         gruppi.forEach { (titolo, carte) ->
             item(key = titolo, span = { GridItemSpan(maxLineSpan) }) {
-                Text("$titolo · ${carte.size}", Modifier.padding(top = 8.dp), color = Oro3,
+                val perse = carte.count { (g, _) -> Archivio.stile(ctx, g) == Stile.BOLOGNA && bologna.getValue(g).persa(oggi, scoperte) }
+                Text("$titolo · ${carte.size - perse}" + if (perse == 1) " · 1 persa" else if (perse > 1) " · $perse perse" else "", Modifier.padding(top = 8.dp), color = Oro3,
                     style = MaterialTheme.typography.titleLarge.copy(fontFamily = Federo))
             }
             items(carte, key = { it.first.toString() }) { (g, p) ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (Archivio.stile(ctx, g) == Stile.BOLOGNA) Miniatura(g, p, bologna.getValue(g), g in scoperte) { onApri(g) }
+                    if (Archivio.stile(ctx, g) == Stile.BOLOGNA) {
+                        val c = bologna.getValue(g)
+                        if (c.persa(oggi, scoperte)) CartaPersa(g, p) else Miniatura(g, p, c, g in scoperte) { onApri(g) }
+                    }
                     else MiniaturaVecchia(g, p) { onApri(g) }
                     Text(g.format(GIORNO_CORTO), color = Color(0xFFB8C4D6), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
+    }
+}
+
+/** Il posto di una carta persa: il dorso grigio e spento, che non si tocca. */
+@Composable
+private fun CartaPersa(g: LocalDate, p: Periodo) {
+    Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(FormaCarta).background(Color(0xFF0A1226)), contentAlignment = Alignment.Center) {
+        DorsoBologna(g, p, Modifier.fillMaxSize().alpha(0.35f), grigio = true)
+        Text("Persa", Modifier.clip(FormaCarta).background(Color(0xCC020617)).padding(horizontal = 10.dp, vertical = 4.dp),
+            color = Color(0xFFCFD8E3), maxLines = 1, style = MaterialTheme.typography.titleMedium.copy(fontFamily = Federo))
     }
 }
 

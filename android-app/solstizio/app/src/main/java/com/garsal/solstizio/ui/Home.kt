@@ -65,7 +65,7 @@ fun Home(oggi: LocalDate) {
     // ⚠️ Si leggono (e la prima volta si fissano) PRIMA di qualunque scoperta:
     // da che giorno le carte sono tarocchi, e da che giorno sono opere d'arte.
     val opereDal = remember { Archivio.opereDal(ctx) }
-    var aperta by remember { mutableStateOf<LocalDate?>(null) }
+    var aperta by remember(oggi) { mutableStateOf<LocalDate?>(null) }
     var menu by remember { mutableStateOf(false) }
     var versione by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
@@ -166,13 +166,15 @@ fun Home(oggi: LocalDate) {
     }
 
     aperta?.let { g ->
-        val scopri = {
-            Archivio.scopri(ctx, g)
-            // ⚠️ L'opera si SALVA appena la carta è scoperta: da qui in poi è sua.
-            if (Archivio.stile(ctx, g) == Stile.OPERA) Archivio.opera(ctx, g, Astro.periodo(g))
-            scoperte = Archivio.scoperte(ctx)
-        }
         val carta = bologna[g]
+        val scopri = {
+            if (carta?.persa(oggi, scoperte) != true) {
+                Archivio.scopri(ctx, g)
+                // ⚠️ L'opera si SALVA appena la carta è scoperta: da qui in poi è sua.
+                if (Archivio.stile(ctx, g) == Stile.OPERA) Archivio.opera(ctx, g, Astro.periodo(g))
+                scoperte = Archivio.scoperte(ctx)
+            }
+        }
         if (Archivio.stile(ctx, g) == Stile.BOLOGNA && carta != null) {
             DialogoBologna(g, carta, g in scoperte, onScopri = scopri, onChiudi = { aperta = null })
         } else DialogoCarta(g, oggi, Astro.periodo(g), scoperta = g in scoperte, onScopri = scopri, onChiudi = { aperta = null })
@@ -185,9 +187,9 @@ fun Home(oggi: LocalDate) {
             Text(
                 "Quanti giorni mancano alla prossima stagione, e una carta al giorno. Ogni notte ne nasce una " +
                     "nuova: un luogo di Bologna in stile Art Nouveau, col tempo che fa, la luna e la festa del giorno. " +
-                    "Toccala per scoprirla.\n\n" +
-                    "Con le due carte in alto si apre l'album di tutte le stagioni: le carte dei giorni in cui non hai aperto l'app " +
-                    "ti aspettano lì, da girare.\n\nImmagini generate dall'IA (FLUX.2). Meteo: Open-Meteo.",
+                    "Toccala per raccoglierla: hai tempo fino a mezzanotte, poi è persa per sempre.\n\n" +
+                    "Con le due carte in alto si apre l'album di tutte le stagioni, con le carte raccolte e il posto di quelle perse." +
+                    "\n\nImmagini generate dall'IA (FLUX.2). Meteo: Open-Meteo.",
             )
         },
         confirmButton = { TextButton({ info = false }) { Text("Ho capito") } },
