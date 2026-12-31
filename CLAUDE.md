@@ -4674,6 +4674,9 @@ tenendo premuta un'app.
   il **dito**, non la sfera) e toccandolo si apre l'elenco. ⚠️ È **separato** da quello di AppSphere,
   per scelta: il provider manda anche le bolle che di là sono nel cassetto. Misura fissa e visibile
   anche da vuoto, o il campo cambierebbe altezza durante il trascinamento.
+- ⚡ **L'elenco delle app parte dall'archivio** (`ArchivioApp.kt`, v1.0.5): un file con nomi e icone
+  già pronti, riscritto solo se qualcosa cambia. Android chiude spesso la Home, e rileggere tutto dal
+  sistema a ogni ritorno lasciava vuote per secondi barra e preferite: ora quella lettura viene dopo.
 - **L'ordine d'uso ha due fonti** (`Frequenza.kt`, coi test): le aperture fatte dalla Home, che si
   dimezzano ogni 14 giorni, e — solo se si concede l'accesso ai dati di utilizzo — tutte quelle
   degli ultimi 7 giorni, che hanno la precedenza. Si riordina al ritorno sulla Home, mai sotto il

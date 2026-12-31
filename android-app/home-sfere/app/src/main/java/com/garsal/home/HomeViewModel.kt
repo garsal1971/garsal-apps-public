@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -57,10 +58,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private val memoria = Memoria(app)
     private val telefono = AppDelTelefono(app)
+    private val archivio = ArchivioApp(app)
     private val appSphere = SfereDiAppSphere(app)
 
     private var installate: List<AppInstallata> = emptyList()
     private var usi = memoria.usi
+    private var aperture = memoria.aperture
     private var letturaApp: Job? = null
 
     private val _stato = MutableStateFlow(
@@ -84,18 +87,37 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         telefono.launcherApps.registerCallback(cambiApp)
-        rileggiApp()
+        letturaApp = viewModelScope.launch {
+            installate = archivio.leggi()
+            if (installate.isNotEmpty()) {
+                mostra()
+                // L'elenco vero può aspettare che la Home sia a schermo.
+                delay(2_000)
+            }
+            aggiornaDalTelefono()
+        }
     }
 
     override fun onCleared() = telefono.launcherApps.unregisterCallback(cambiApp)
 
     private fun rileggiApp() {
         letturaApp?.cancel()
-        letturaApp = viewModelScope.launch {
-            val lato = (52 * getApplication<Application>().resources.displayMetrics.density).roundToInt()
-            installate = withContext(Dispatchers.IO) { telefono.elenco(lato) }
-            riordina()
-        }
+        letturaApp = viewModelScope.launch { aggiornaDalTelefono() }
+    }
+
+    private suspend fun aggiornaDalTelefono() {
+        val lato = (52 * getApplication<Application>().resources.displayMetrics.density).roundToInt()
+        val prima = installate
+        val nuove = withContext(Dispatchers.IO) { conIconeDi(prima, telefono.elenco(lato)) }
+        if (nuove.isEmpty() || nuove == prima) return
+        installate = nuove
+        if (prima.isEmpty()) riordina() else mostra()
+        withContext(Dispatchers.IO) { archivio.scrivi(nuove) }
+    }
+
+    private fun mostra() {
+        val ordinate = ordinaPerUso(installate, usi, aperture, System.currentTimeMillis())
+        _stato.update { it.copy(app = ordinate, caricamento = installate.isEmpty()) }
     }
 
     /**
@@ -103,13 +125,15 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
      * devono scambiarsi di posto sotto il dito.
      */
     private suspend fun riordina() {
-        val (accesso, aperture) = withContext(Dispatchers.IO) {
+        val (accesso, conteggio) = withContext(Dispatchers.IO) {
             telefono.accessoUtilizzo() to telefono.aperture()
         }
-        val ordinate = ordinaPerUso(installate, usi, aperture, System.currentTimeMillis())
-        _stato.update {
-            it.copy(app = ordinate, accessoUtilizzo = accesso, caricamento = installate.isEmpty())
+        if (conteggio != aperture) {
+            aperture = conteggio
+            memoria.aperture = conteggio
         }
+        _stato.update { it.copy(accessoUtilizzo = accesso) }
+        if (installate.isNotEmpty()) mostra()
     }
 
     fun alRitorno() {
@@ -119,7 +143,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 _stato.update { it.copy(sfere = nuove) }
             }
         }
-        if (installate.isNotEmpty()) viewModelScope.launch { riordina() }
+        viewModelScope.launch { riordina() }
     }
 
     fun apri(app: AppInstallata): Boolean {

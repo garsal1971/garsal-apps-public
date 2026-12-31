@@ -251,6 +251,14 @@ class Memoria(context: Context) {
             prefs.edit().putString("usi", o.toString()).apply()
         }
 
+    /** L'ultimo conteggio del sistema: al riavvio l'ordine è già quello giusto. */
+    var aperture: Map<String, Int>
+        get() = leggi("aperture", emptyMap()) { s ->
+            val o = JSONObject(s)
+            o.keys().asSequence().associateWith { o.getInt(it) }
+        }
+        set(v) = prefs.edit().putString("aperture", JSONObject(v).toString()).apply()
+
     /** Centro di ogni sfera spostata a mano, in frazioni dell'area (0–1). */
     var posizioni: Map<String, Pair<Float, Float>>
         get() = leggi("posizioni", emptyMap()) { s ->
