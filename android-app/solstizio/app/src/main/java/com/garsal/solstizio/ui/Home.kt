@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -105,19 +104,13 @@ fun Home(oggi: LocalDate) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                if (album) "Le mie carte" else "☀️ Solstizio", Modifier.weight(1f), color = Oro3,
-                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
+                if (album) "Le mie carte" else "Almanacco", Modifier.weight(1f), color = Oro3,
+                style = MaterialTheme.typography.headlineMedium.copy(fontFamily = Federo),
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                if (album) "✕" else "🎴", Modifier.clip(CircleShape).clickable { album = !album }.padding(10.dp),
-                color = Color.White, style = MaterialTheme.typography.titleLarge,
-            )
+            PulsanteIcona(if (album) "Chiudi l'album" else "Le mie carte", { album = !album }) { if (album) iconaChiudi() else iconaCarte() }
             Box {
-                Text(
-                    "⚙️", Modifier.clip(CircleShape).clickable { menu = true }.padding(10.dp),
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                PulsanteIcona("Impostazioni", { menu = true }) { iconaIngranaggio() }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("ℹ️ Come funziona") }, { menu = false; info = true })
                     DropdownMenuItem({ Text("📱 Versione app") }, { menu = false; versione = true })
@@ -193,7 +186,7 @@ fun Home(oggi: LocalDate) {
                 "Quanti giorni mancano alla prossima stagione, e una carta al giorno. Ogni notte ne nasce una " +
                     "nuova: un luogo di Bologna in stile Art Nouveau, col tempo che fa, la luna e la festa del giorno. " +
                     "Toccala per scoprirla.\n\n" +
-                    "Con 🎴 si apre l'album di tutte le stagioni: le carte dei giorni in cui non hai aperto l'app " +
+                    "Con le due carte in alto si apre l'album di tutte le stagioni: le carte dei giorni in cui non hai aperto l'app " +
                     "ti aspettano lì, da girare.\n\nImmagini generate dall'IA (FLUX.2). Meteo: Open-Meteo.",
             )
         },

@@ -222,7 +222,7 @@ fun DialogoAggiornamento(onChiudi: () -> Unit) {
 
     fun avvia() {
         if (!Rilascio.puoInstallare(ctx)) {
-            stato = "Prima consenti a Solstizio di installare app: attiva l'interruttore nella " +
+            stato = "Prima consenti ad Almanacco di installare app: attiva l'interruttore nella " +
                 "pagina che si apre, poi torna qui e tocca di nuovo «Aggiorna»."
             Rilascio.chiediPermesso(ctx)
             return
