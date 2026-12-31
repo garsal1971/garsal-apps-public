@@ -21,11 +21,12 @@ object Luogo {
     val ZONA: ZoneId = ZoneId.of("Europe/Rome")
 }
 
-enum class TipoEvento(val nome: String, val emoji: String, val al: String) {
-    EQUINOZIO_PRIMAVERA("Equinozio di primavera", "🌱", "all'equinozio"),
-    SOLSTIZIO_ESTATE("Solstizio d'estate", "☀️", "al solstizio"),
-    EQUINOZIO_AUTUNNO("Equinozio d'autunno", "🍂", "all'equinozio"),
-    SOLSTIZIO_INVERNO("Solstizio d'inverno", "❄️", "al solstizio"),
+/** [verso]: «giorni [verso]» sulla targhetta; [stagione]: la stagione che comincia. */
+enum class TipoEvento(val nome: String, val emoji: String, val al: String, val verso: String, val stagione: String) {
+    EQUINOZIO_PRIMAVERA("Equinozio di primavera", "🌱", "all'equinozio", "alla primavera", "primavera"),
+    SOLSTIZIO_ESTATE("Solstizio d'estate", "☀️", "al solstizio", "all'estate", "estate"),
+    EQUINOZIO_AUTUNNO("Equinozio d'autunno", "🍂", "all'equinozio", "all'autunno", "autunno"),
+    SOLSTIZIO_INVERNO("Solstizio d'inverno", "❄️", "al solstizio", "all'inverno", "inverno"),
 }
 
 /** «9 h 07 min»: le ore di luce scritte allo stesso modo dappertutto. */
@@ -45,6 +46,9 @@ data class Periodo(val precedente: Evento, val prossimo: Evento) {
     val ultimo: LocalDate = prossimo.giorno
     val giorni: List<LocalDate> =
         generateSequence(primo) { if (it < ultimo) it.plusDays(1) else null }.toList()
+
+    /** La stagione di un giorno del periodo: quello dell'evento è già della stagione nuova. */
+    fun stagione(giorno: LocalDate): TipoEvento = if (giorno == ultimo) prossimo.tipo else precedente.tipo
 }
 
 data class Sole(val alba: LocalTime, val tramonto: LocalTime, val minutiLuce: Int)

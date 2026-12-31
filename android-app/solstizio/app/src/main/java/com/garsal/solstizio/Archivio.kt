@@ -6,8 +6,8 @@ import org.json.JSONObject
 import java.time.LocalDate
 import kotlin.random.Random
 
-/** I tre stili delle carte, in ordine di nascita. Una carta non cambia mai stile. */
-enum class Stile { CLASSICO, TAROCCHI, OPERA }
+/** Gli stili delle carte, in ordine di nascita. Una carta non cambia mai stile. */
+enum class Stile { CLASSICO, TAROCCHI, OPERA, BOLOGNA }
 
 /**
  * Le facce della carta. Il tema di un giorno è fisso: lo decide la data.
@@ -92,6 +92,8 @@ object Archivio {
     }
 
     fun stile(ctx: Context, giorno: LocalDate): Stile = when {
+        // ⚠️ Una carta-opera pescata nel 2027 prima di aggiornare l'app resta quella.
+        !giorno.isBefore(CarteBologna.DAL) && operaDi(ctx, giorno) == null -> Stile.BOLOGNA
         giorno.isBefore(stileNuovoDal(ctx)) -> Stile.CLASSICO
         giorno.isBefore(opereDal(ctx)) -> Stile.TAROCCHI
         else -> Stile.OPERA

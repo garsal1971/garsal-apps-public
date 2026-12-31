@@ -1,6 +1,5 @@
 package com.garsal.solstizio.ui
 
-import android.widget.Toast
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -19,10 +18,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -35,6 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.garsal.solstizio.Archivio
 import com.garsal.solstizio.Astro
+import com.garsal.solstizio.CarteBologna
 import com.garsal.solstizio.DialogoAggiornamento
 import com.garsal.solstizio.Rilascio
 import com.garsal.solstizio.Luogo
@@ -82,7 +83,16 @@ fun Home(oggi: LocalDate) {
     var menu by remember { mutableStateOf(false) }
     var versione by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
-    var elenco by remember { mutableStateOf(false) }
+    var album by remember { mutableStateOf(false) }
+    // Le carte di Bologna: subito la copia sul telefono, poi l'elenco del server.
+    var bologna by remember { mutableStateOf(CarteBologna.inCopia(ctx)) }
+    var erroreCarte by remember { mutableStateOf<String?>(null) }
+    var giro by remember { mutableIntStateOf(0) }
+    LaunchedEffect(oggi, giro) {
+        CarteBologna.aggiorna(ctx).onSuccess { bologna = it; erroreCarte = null }
+            .onFailure { erroreCarte = motivoRete(it) }
+    }
+    val diBologna = Archivio.stile(ctx, oggi) == Stile.BOLOGNA
     // Una versione più nuova di quella installata, se il controllo all'avvio la trova.
     var nuova by remember { mutableStateOf<Rilascio.Scheda?>(null) }
     LaunchedEffect(Unit) {
@@ -107,9 +117,13 @@ fun Home(oggi: LocalDate) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "☀️ Solstizio", Modifier.weight(1f), color = Oro3,
+                if (album) "Le mie carte" else "☀️ Solstizio", Modifier.weight(1f), color = Oro3,
                 fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                if (album) "✕" else "🎴", Modifier.clip(CircleShape).clickable { album = !album }.padding(10.dp),
+                color = Color.White, style = MaterialTheme.typography.titleLarge,
             )
             Box {
                 Text(
@@ -123,7 +137,8 @@ fun Home(oggi: LocalDate) {
             }
         }
 
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 0.dp, 16.dp, 24.dp)) {
+        if (album) Album(oggi, scoperte, bologna, onApri = { aperta = it }, onChiudi = { album = false })
+        else LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp, 0.dp, 16.dp, 24.dp)) {
             // ── l'avviso di aggiornamento ───────────────────────────────
             nuova?.let { n ->
                 item {
@@ -140,8 +155,35 @@ fun Home(oggi: LocalDate) {
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            // ── il conto alla rovescia ──────────────────────────────────
-            item {
+            // ── la carta di Bologna, grande ─────────────────────────────
+            if (diBologna) item {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val t = periodo.prossimo.tipo
+                    Text(
+                        when (mancano) { 0L -> "${t.emoji} ${t.nome}: è oggi!"; 1L -> "Manca 1 giorno ${t.verso} ${t.emoji}"; else -> "Mancano $mancano giorni ${t.verso} ${t.emoji}" },
+                        Modifier.padding(bottom = 10.dp), color = Color.White, textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = Federo),
+                    )
+                    val carta = bologna[oggi]
+                    CartaGrande(oggi, periodo, carta, oggi in scoperte, giro, Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
+                        Archivio.scopri(ctx, oggi)
+                        scoperte = Archivio.scoperte(ctx)
+                    }
+                    if (carta != null && oggi in scoperte) InfoBologna(oggi, periodo, carta)
+                    erroreCarte?.let { Text("Elenco delle carte non aggiornato: $it", color = Color(0xFFFFCC80), textAlign = TextAlign.Center) }
+                    if (carta == null || erroreCarte != null) TextButton({ giro++ }) { Text("↻ Riprova", color = Oro3) }
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { passati.toFloat() / giorni.size },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                        color = Oro2, trackColor = Color(0x33FFFFFF),
+                    )
+                    Text(periodo.prossimo.istante.format(DATA_EVENTO).replaceFirstChar { it.uppercase() }, Modifier.padding(top = 6.dp),
+                        color = Testo2, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            // ── il conto alla rovescia (con le carte vecchie) ───────────
+            else item {
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -179,31 +221,6 @@ fun Home(oggi: LocalDate) {
                 }
                 Spacer(Modifier.height(16.dp))
 
-                // ── i giorni passati: un rettangolo solo ────────────────
-                val prima = giorni.filter { it.isBefore(oggi) }
-                val carteVecchie = prima.count { it in scoperte }
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0x22FFFFFF))
-                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp))
-                        .clickable {
-                            if (carteVecchie > 0) elenco = true
-                            else Toast.makeText(ctx, "Nessuna carta scoperta nei giorni passati", Toast.LENGTH_SHORT).show()
-                        }
-                        .padding(16.dp),
-                ) {
-                    Text("📜 ${prima.size} " + (if (prima.size == 1) "giorno passato" else "giorni passati"),
-                        color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "🃏 $carteVecchie " + (if (carteVecchie == 1) "carta scoperta" else "carte scoperte") +
-                            (if (carteVecchie > 0) " · tocca per rivederle" else ""),
-                        color = Testo2, style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-
                 // ── la carta di oggi ────────────────────────────────────
                 CartaDiOggi(oggi, scoperta = oggi in scoperte, evento = oggi == periodo.ultimo, stile = Archivio.stile(ctx, oggi)) { aperta = oggi }
             }
@@ -211,55 +228,28 @@ fun Home(oggi: LocalDate) {
     }
 
     aperta?.let { g ->
-        DialogoCarta(
-            g, oggi, periodo, scoperta = g in scoperte,
-            onScopri = {
-                Archivio.scopri(ctx, g)
-                // ⚠️ L'opera si SALVA appena la carta è scoperta: da qui in poi è sua.
-                if (Archivio.stile(ctx, g) == Stile.OPERA) Archivio.opera(ctx, g, periodo)
-                scoperte = Archivio.scoperte(ctx)
-            },
-            onChiudi = { aperta = null },
-        )
+        val scopri = {
+            Archivio.scopri(ctx, g)
+            // ⚠️ L'opera si SALVA appena la carta è scoperta: da qui in poi è sua.
+            if (Archivio.stile(ctx, g) == Stile.OPERA) Archivio.opera(ctx, g, Astro.periodo(g))
+            scoperte = Archivio.scoperte(ctx)
+        }
+        val carta = bologna[g]
+        if (Archivio.stile(ctx, g) == Stile.BOLOGNA && carta != null) {
+            DialogoBologna(g, carta, g in scoperte, onScopri = scopri, onChiudi = { aperta = null })
+        } else DialogoCarta(g, oggi, Astro.periodo(g), scoperta = g in scoperte, onScopri = scopri, onChiudi = { aperta = null })
     }
-    if (elenco) AlertDialog(
-        onDismissRequest = { elenco = false },
-        title = { Text("🃏 Le carte scoperte") },
-        text = {
-            // Dalla più recente: è quella che si cerca più spesso.
-            val carte = giorni.filter { it.isBefore(oggi) && it in scoperte }.sortedDescending()
-            LazyColumn {
-                items(carte, key = { it.toString() }) { g ->
-                    val st = Archivio.stile(ctx, g)
-                    val nome = if (st == Stile.OPERA) "🖼️  " + Archivio.opera(ctx, g, periodo).titolo
-                    else Tema.di(g, g == periodo.ultimo, st == Stile.CLASSICO).let { "${it.emoji}  ${it.nome}" }
-                    Text(
-                        "${g.format(GIORNO_LUNGO).replaceFirstChar { it.uppercase() }} · $nome",
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { elenco = false; aperta = g }
-                            .padding(vertical = 12.dp, horizontal = 8.dp),
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton({ elenco = false }) { Text("Chiudi") } },
-    )
     if (versione) DialogoAggiornamento { versione = false }
     if (info) AlertDialog(
         onDismissRequest = { info = false },
         title = { Text("☀️ Come funziona") },
         text = {
             Text(
-                "Conto alla rovescia fino al prossimo solstizio o equinozio. " +
-                    "Ogni giorno si scopre una carta: tocca la carta dorata di oggi, poi " +
-                    "tocca il retro d'oro per girarla. Ogni stagione ha il suo artista: ogni giorno un'opera, " +
-                    "con il giorno e le temperature di ${Luogo.NOME}; fuori dalla carta il nome dell'opera, " +
-                    "alba, tramonto e ore di luce.\n\n" +
-                    "Le carte dei giorni passati si rivedono dal riquadro «giorni passati»: " +
-                    "la carta di un giorno si scopre solo quel giorno. Il giorno dopo " +
-                    "l'evento il conto riparte da solo verso il successivo.\n\nTemperature: Open-Meteo.",
+                "Quanti giorni mancano alla prossima stagione, e una carta al giorno. Ogni notte ne nasce una " +
+                    "nuova: un luogo di Bologna in stile Art Nouveau, col tempo che fa, la luna e la festa del giorno. " +
+                    "Toccala per scoprirla.\n\n" +
+                    "Con 🎴 si apre l'album di tutte le stagioni: le carte dei giorni in cui non hai aperto l'app " +
+                    "ti aspettano lì, da girare.\n\nImmagini generate dall'IA (FLUX.2). Meteo: Open-Meteo.",
             )
         },
         confirmButton = { TextButton({ info = false }) { Text("Ho capito") } },
