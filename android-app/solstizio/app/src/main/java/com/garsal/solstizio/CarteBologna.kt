@@ -42,13 +42,13 @@ data class CartaBologna(
 object CarteBologna {
     val DAL: LocalDate = LocalDate.of(2027, 1, 1)
 
-    private const val BASE = "https://jajlmmdsjlvzgcxiiypk.supabase.co"
+    internal const val BASE = "https://jajlmmdsjlvzgcxiiypk.supabase.co"
     private const val CHIAVE = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU"
 
     private fun elenco(ctx: Context) = File(ctx.filesDir, "carte_bologna.json")
     private fun cartella(ctx: Context) = File(ctx.filesDir, "carte_bologna").apply { mkdirs() }
 
-    private fun apri(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
+    internal fun apri(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 10_000
         readTimeout = 30_000
         setRequestProperty("apikey", CHIAVE)

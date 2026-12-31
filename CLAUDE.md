@@ -4232,7 +4232,7 @@ Icona di lancio: il **rosone delle stagioni** (v1.1.5; `ic_launcher_mono.xml` è
 
 `android-app/solstizio/` è un **progetto Gradle standalone** (come `spese-in-giro/`),
 `applicationId` `com.garsal.solstizio`, APK `Solstizio-latest.apk` su R2, workflow
-`build-solstizio.yml`. Kotlin + Compose. **Fuori dalla suite**: niente login, niente Supabase,
+`build-solstizio.yml`. Kotlin + Compose. **Fuori dalla suite**: niente login (di Supabase usa le sole `slz_*`),
 nessuna bolla in `cm_apps`, icona propria (il rosone delle stagioni, non il marchio AppSphere).
 
 - **Il conto alla rovescia** va dal giorno dopo l'evento precedente fino al giorno del prossimo
@@ -4304,8 +4304,11 @@ nessuna bolla in `cm_apps`, icona propria (il rosone delle stagioni, non il marc
   ⚠️ Le temperature si **congelano** in `Archivio` alla prima apertura della carta di oggi: le
   previsioni non coprono i giorni passati, e senza la fotografia una carta vecchia non saprebbe più
   che tempo faceva. Un valore che manca è un trattino, non zero.
-- I dati (carte scoperte, temperature, cache) stanno **solo nelle preferenze del telefono**:
-  disinstallando si perdono. Per questo la firma è quella degli altri APK.
+- 💾 **La raccolta ha una copia sul server** (v1.1.7, `Raccolta.kt`, `20261231220000_slz_raccolte.sql`): una riga per
+  carta in `slz_raccolte` sotto un **codice** di 12 caratteri nato sul telefono, che è la sola credenziale (niente
+  login; RLS senza policy, si passa da `slz_raccolta_salva` / `slz_raccolta_leggi`). Si sincronizza all'avvio e a ogni
+  carta; ⚠️ aggiunge e basta, da tutt'e due le parti. Su un telefono nuovo: ⚙️ → La mia raccolta → il codice.
+- Il resto (cache, codice) sta **solo nelle preferenze del telefono**: disinstallando si perde. Per questo la firma è quella degli altri APK.
 - `Aggiornamento.kt` è il **settimo gemello** del controllo aggiornamenti (⚙️ → 📱 Versione app),
   con due cose in più (v1.0.2): all'avvio la home **controlla da sola** e mostra un riquadro
   «⬇ C'è la v…» se la scheda ha un `versionCode` più alto; e l'APK **si scarica e si installa
