@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Non bianco come AppSphere: stesso segno, ma le due icone stanno sullo
-         stesso telefono e vanno distinte. -->
-    <color name="ic_launcher_background">#DBEAFE</color>
+    <!-- Lo stesso fondo di AppSphere nativa: a distinguerle è il badge. -->
+    <color name="ic_launcher_background">#111111</color>
 </resources>
