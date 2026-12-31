@@ -4228,11 +4228,12 @@ voce di cui parla, così resta leggibile anche quando quella voce non c'è più 
 
 ⚠️ **A schermo si chiama «Almanacco»** (v1.1.4: titolo e nome sotto l'icona). Pacchetto, cartella, APK, workflow,
 funzione e tabelle restano `solstizio` / `slz_*`: cambiarli ne farebbe un'altra app. Icone della barra in `ui/Icone.kt`.
+Icona di lancio: il **rosone delle stagioni** (v1.1.5; `ic_launcher_mono.xml` è la versione senza vetri per le icone a un colore).
 
 `android-app/solstizio/` è un **progetto Gradle standalone** (come `spese-in-giro/`),
 `applicationId` `com.garsal.solstizio`, APK `Solstizio-latest.apk` su R2, workflow
 `build-solstizio.yml`. Kotlin + Compose. **Fuori dalla suite**: niente login, niente Supabase,
-nessuna bolla in `cm_apps`, icona propria (un sole d'oro su blu notte, non il marchio AppSphere).
+nessuna bolla in `cm_apps`, icona propria (il rosone delle stagioni, non il marchio AppSphere).
 
 - **Il conto alla rovescia** va dal giorno dopo l'evento precedente fino al giorno del prossimo
   solstizio/equinozio compreso (`Astro.periodo`); il giorno dopo l'evento riparte da solo. Le date si
