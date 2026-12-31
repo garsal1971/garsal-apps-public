@@ -2879,6 +2879,7 @@ le IA passano da `utenteLoggato`. **Mai più leggere il `sub` da un token non ve
 | `ia-tunnel` | manuale (da `chiedi-a-pino.html`) | Il prompt di Chiedi a Pino, **così com'è** e con le sue immagini (indirizzi firmati di dieci minuti), al motore scelto (Gemini, Qwen, Groq, Claude — stessi Secrets di `pv-ai`); archivia domanda, risposta, motore, modello e tag in `ia_tunnel_*`. `{action:'fornitori'}` come in `pv-ai`. Le chiamate ai quattro motori stanno in `_shared/ia.ts`, comuni con `pv-ai` e `af-ai` |
 | `spese-in-giro-foto` | manuale (dall'APK Spese in giro) | Gli scontrini di «Spese in giro»: carica una foto, ne firma l'URL per un'ora e la cancella. ⚠️ È il **solo** ponte fra un'APK senza login e lo Storage: risolve il token del telefono con `vg_viaggio_del_token` (eseguibile dal solo service role) e scrive dentro la cartella di **quel** viaggio, `<viaggio_id>/…`. Per leggere si passa l'id della **voce**, mai il percorso: dove sta quella foto lo dice il database |
 | `save-snapshot` | `fnz-save-snapshot`, 21:00 UTC, e da `finanza.html` | Chiama `get-prices`, poi calcola e salva lo snapshot del patrimonio in `fnz_dashboard_snapshots` per ogni utente che ha dati di Finanza. Chiamata col JWT di un utente (Finanza all'apertura e dal 💾) scrive il **suo solo** snapshot e non aggiorna i prezzi; la chiave anon riceve 401. È l'**unica** a scrivere lo snapshot |
+| `solstizio-carta` | `solstizio-carta`, ogni ora | La carta di Bologna del giorno per l'app Solstizio (vedi *Solstizio*). Solo service role |
 | `sc-promemoria` | `sc-promemoria`, ogni 5 minuti | Le notifiche di inizio e fine fascia di studio di Ada (vedi *Scuola di Ada*). Solo service role |
 | `lotto-rialzi` | `lotto-rialzi`, ogni 30 min nei feriali (13:03-21:33 UTC) | Avvisa su Telegram e telefono quando un titolo di `cm_settings.lotto_rialzi` (`{tickers, soglia, passo}`, scritta a mano: la repo è pubblica) sale di almeno `soglia`% sulla chiusura di ieri (Yahoo chart API). Solo a borsa USA aperta (lo dice Yahoo, ora legale e festività comprese), la prima volta e poi a ogni `passo` punti in più sull'ultimo avviso (di partenza 0,5: +2 → +2,5 → +3; `cm_settings.lotto_rialzi_stato`). Regola spenta `app = 'spese'`, entità `5a100000-…-000000000010`. ⚠️ Dalla v1.2.0 una notifica per titolo: un nuovo avviso dello stesso titolo cancella i precedenti (Telegram: `deleteMessage`; telefono: `metadata.sostituisce`, che `send-notifications` passa all'APK nativa ≥ 1.0.196 e `PushService` chiude), e un titolo che non sta più in nessun dossier (`fnz_posizioni`) non si segnala. Solo service role |
 | `azure-speech-token` | manuale (dall'APK Pronuncia) | Il token di Azure Speech (10 minuti, reso per 9 e tenuto in cache). Il JWT si verifica contro Supabase e passa il solo `PRONUNCIA_EMAIL` (di partenza garsal1971@gmail.com). Secrets: `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`. ⚠️ La chiave Azure non sta mai nell'APK |
@@ -4266,6 +4267,23 @@ nessuna bolla in `cm_apps`, icona propria (un sole d'oro su blu notte, non il ma
   (preferenza `opera_<data>`): `Opera.id` non si cambia e le immagini non si tolgono. ⚠️ Tre stili, e una
   carta non cambia mai: `Archivio.stile` → `CLASSICO` (prima di `stile_nuovo_dal`), `TAROCCHI` (fino a
   `opere_dal`, fissato al primo avvio della 1.0.5 come l'altro), poi `OPERA`.
+- 🏛️ **Carte di Bologna, generate dall'IA** (v1.1.0, dal 1° gennaio 2027, `Stile.BOLOGNA`, `20261231200000_slz_carte.sql`):
+  una al giorno, creata **dal server** anche se l'app non si apre. Edge Function `solstizio-carta` (job
+  orario, solo service role): meteo di Open-Meteo → `scena.ts` (30 luoghi che non tornano prima di 15
+  giorni, ora, luna, stagione a tappe, feste) → Cloudflare Workers AI (FLUX.2 klein 9B) → bucket
+  **pubblico** `solstizio-carte` + riga in `slz_carte` (si legge con la anon key: nessun dato personale).
+  Secrets `CLOUDFLARE_AI_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
+  - ⚠️ Piano gratuito: 10.000 neuroni al giorno, ~1.400 a carta; a quota finita dà l'errore 4006 e non
+    addebita. I giorni mancanti si recuperano fino a 7 indietro, uno per giro. ~0,9 MB a immagine.
+  - Una carta che c'è non si rifà, salvo `{"giorno", "forza": true}`: il percorso cambia, o i telefoni
+    terrebbero la copia vecchia. `scena.ts` ha una copia di Meeus (`Astro.kt`) per i giorni degli eventi.
+  - ⚠️ La cornice la disegna l'IA (la fa anche vietandola) ma **senza targhetta**: ci scriverebbe numeri
+    a caso. Coi giorni che mancano la mette l'app (`targhetta.webp`); i dorsi (`dorso_<stagione>.webp`)
+    sono fissi, con «Bologna» e l'anno scritti dall'app in Federo (licenza OFL). ⚠️ Quelle scritte seguono la
+    larghezza della carta e non i caratteri di sistema; le stesse cose sono ripetute fuori in testo normale.
+  - L'app (`CarteBologna.kt`) tiene copia di elenco e immagini. 🎴 è l'album di **tutte** le stagioni
+    (`ui/Album.kt`): le carte di Bologna ci sono anche dei giorni saltati, da girare. Una carta-opera pescata
+    nel 2027 prima dell'aggiornamento resta quella.
 - **Le temperature stanno in un riquadro fermo** sulla carta (`RiquadroTemperature`): minima e
   massima grandi, media del giorno e media storica. ⚠️ Nella v1.0.0 erano solo in coda al testo che
   scorre e non si vedevano. Quando mancano il riquadro **dice perché** (`Meteo.Lettura.errore`) e
