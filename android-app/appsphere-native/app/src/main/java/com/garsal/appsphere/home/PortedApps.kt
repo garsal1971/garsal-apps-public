@@ -3,6 +3,9 @@ package com.garsal.appsphere.home
 /** Destinazioni della navigazione. */
 object Route {
     const val HOME = "home"
+
+    /** Il catalogo premi, solo per chi arriva dal riquadro del totale di «Home Sfere». */
+    const val PREMI = "premi"
     const val SPUNTIAMOLA = "spuntiamola"
     const val OBIETTIVI = "obiettivi"
 

@@ -2,6 +2,9 @@ package com.garsal.home
 
 import android.app.Application
 import android.content.pm.LauncherApps
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.os.UserHandle
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,6 +31,8 @@ data class HomeState(
     val chiaviBarra: List<String> = List(POSTI_BARRA) { "" },
     /** I `file` delle sfere nel cassetto, nell'ordine in cui ci sono finite. */
     val cassetto: List<String> = emptyList(),
+    /** Punti guadagnati meno spesi, come nel riquadro di AppSphere. `null` = non si sa. */
+    val totale: Int? = null,
 ) {
     /**
      * Le preferite nell'ordine scelto, cartelle comprese (quelle con almeno
@@ -65,9 +70,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private var usi = memoria.usi
     private var aperture = memoria.aperture
     private var letturaApp: Job? = null
+    private var osservata = false
 
     private val _stato = MutableStateFlow(
         HomeState(
+            totale = memoria.totale,
             sfere = memoria.sfere,
             posizioni = memoria.posizioni,
             preferite = memoria.preferite,
@@ -85,6 +92,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         override fun onPackagesUnavailable(p: Array<out String>?, u: UserHandle?, r: Boolean) = rileggiApp()
     }
 
+    /** AppSphere rifà i conti anche dopo che si è tornati qui: allora si rilegge. */
+    private val cambiaAppSphere = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = rileggiAppSphere()
+    }
+
     init {
         telefono.launcherApps.registerCallback(cambiApp)
         letturaApp = viewModelScope.launch {
@@ -98,7 +110,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    override fun onCleared() = telefono.launcherApps.unregisterCallback(cambiApp)
+    override fun onCleared() {
+        telefono.launcherApps.unregisterCallback(cambiApp)
+        getApplication<Application>().contentResolver.unregisterContentObserver(cambiaAppSphere)
+    }
 
     private fun rileggiApp() {
         letturaApp?.cancel()
@@ -136,13 +151,19 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (installate.isNotEmpty()) mostra()
     }
 
-    fun alRitorno() {
+    private fun rileggiAppSphere() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { appSphere.leggi() }?.let { nuove ->
-                memoria.sfere = nuove
-                _stato.update { it.copy(sfere = nuove) }
+            val (sfere, totale) = withContext(Dispatchers.IO) {
+                appSphere.leggi()?.also { memoria.sfere = it } to
+                    appSphere.leggiTotale()?.also { memoria.totale = it }
             }
+            _stato.update { it.copy(sfere = sfere ?: it.sfere, totale = totale ?: it.totale) }
         }
+    }
+
+    fun alRitorno() {
+        if (!osservata) osservata = appSphere.osserva(cambiaAppSphere)
+        rileggiAppSphere()
         viewModelScope.launch { riordina() }
     }
 
@@ -154,6 +175,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun apriSfera(sfera: Sfera): Boolean = appSphere.apri(sfera.route)
+    fun apriPremi(): Boolean = appSphere.apri(SfereDiAppSphere.PREMI)
     fun apriAppSphere(): Boolean = appSphere.apri(null)
     fun apriScheda(app: AppInstallata) = telefono.apriScheda(app)
 

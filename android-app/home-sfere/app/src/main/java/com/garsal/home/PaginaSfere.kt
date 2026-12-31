@@ -42,6 +42,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -62,6 +64,7 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 internal val Bordo = Color(0xFF111111)
+private val MARGINE_TOTALE = 16.dp
 private val Ombra = Shadow(Color(0xB3000000), Offset(0f, 2f), 8f)
 
 @Composable
@@ -71,11 +74,13 @@ fun PaginaSfere(
     onApriAppSphere: () -> Unit,
     onSalvaPosizioni: (Map<String, Pair<Float, Float>>) -> Unit,
     onCassetto: (Sfera, Boolean) -> Unit,
+    onTotale: () -> Unit,
 ) {
     var impostazioni by remember { mutableStateOf(false) }
     var elencoCassetto by remember { mutableStateOf(false) }
     var sopraCassetto by remember { mutableStateOf(false) }
     var areaCassetto by remember { mutableStateOf(Rect.Zero) }
+    var ingombroTotale by remember { mutableStateOf(IntSize.Zero) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Orologio(onImpostazioni = { impostazioni = true }) {
@@ -88,9 +93,13 @@ fun PaginaSfere(
         }
         if (stato.sfere.isEmpty()) {
             SenzaSfere(onApriAppSphere)
-        } else if (stato.sfereInHome.isNotEmpty()) {
-            CampoSfere(
+        } else Box(Modifier.fillMaxSize()) {
+            // Finché il riquadro non è misurato le sfere aspettano: disegnate
+            // prima, salterebbero via da lì sotto un istante dopo.
+            val misurato = stato.totale == null || ingombroTotale != IntSize.Zero
+            if (stato.sfereInHome.isNotEmpty() && misurato) CampoSfere(
                 stato.sfereInHome, stato.posizioni, onApri, onSalvaPosizioni,
+                riquadro = ingombroTotale.takeIf { stato.totale != null },
                 // Conta il dito e non la sfera, che dal suo campo non esce.
                 onDito = { sopraCassetto = it != null && areaCassetto.contains(it) },
                 onLasciata = { sfera ->
@@ -98,6 +107,13 @@ fun PaginaSfere(
                     sopraCassetto = false
                 },
             )
+            stato.totale?.let { totale ->
+                RiquadroTotale(
+                    totale, onTotale,
+                    Modifier.align(Alignment.BottomStart).padding(MARGINE_TOTALE)
+                        .onSizeChanged { ingombroTotale = it },
+                )
+            }
         }
     }
 
@@ -171,6 +187,8 @@ private fun CampoSfere(
     salvate: Map<String, Pair<Float, Float>>,
     onApri: (Sfera) -> Unit,
     onSalvaPosizioni: (Map<String, Pair<Float, Float>>) -> Unit,
+    /** Quanto occupa il riquadro del totale, in basso a sinistra: le sfere lo scansano. */
+    riquadro: IntSize?,
     /** Dov'è il dito mentre trascina, rispetto allo schermo; `null` a gesto annullato. */
     onDito: (Offset?) -> Unit,
     onLasciata: (Sfera) -> Unit,
@@ -187,9 +205,16 @@ private fun CampoSfere(
             sfere.map { BubbleLayout.diametro(it.punteggio, massimo, densita) / 2f }
         }
 
+        val margine = with(LocalDensity.current) { MARGINE_TOTALE.toPx() }
+        val pannelli = remember(riquadro, h) {
+            listOfNotNull(riquadro?.let {
+                BubbleLayout.Pannello(margine, h - margine - it.height, it.width.toFloat(), it.height.toFloat())
+            })
+        }
+
         // Si riparte da dove le sfere erano: un'icona che cambia posto da sola
         // costringe a cercarla ogni volta.
-        var posizioni by remember(sfere, w, h) {
+        var posizioni by remember(sfere, w, h, pannelli) {
             val caso = Random(1)
             val nodi = mutableListOf<BubbleLayout.Nodo>()
             sfere.forEachIndexed { i, s ->
@@ -197,7 +222,7 @@ private fun CampoSfere(
                     ?: BubbleLayout.collocazioneIniziale(raggi[i], nodi, w, h, caso)
                 nodi += BubbleLayout.Nodo(i, x, y, raggi[i])
             }
-            BubbleLayout.assesta(nodi, w, h)
+            BubbleLayout.assesta(nodi, w, h, pannelli)
             mutableStateOf(nodi.map { Offset(it.x, it.y) })
         }
 
@@ -219,7 +244,7 @@ private fun CampoSfere(
                     val nodi = posizioni.mapIndexed { j, p -> BubbleLayout.Nodo(j, p.x, p.y, raggi[j]) }
                     nodi[i].x += d.x
                     nodi[i].y += d.y
-                    BubbleLayout.risolviTrascinamento(nodi, i, w, h)
+                    BubbleLayout.risolviTrascinamento(nodi, i, w, h, pannelli)
                     posizioni = nodi.map { Offset(it.x, it.y) }
                 },
                 onLasciata = { salva(); onLasciata(sfera) },
@@ -321,3 +346,23 @@ private fun SferaCerchio(
 internal fun coloreDaHex(hex: String): Color =
     hex.trim().removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)
         ?.let { Color(0xFF000000 or it) } ?: Colori.blu
+
+/** Il riquadro rosso del totale, com'è nella home di AppSphere: si tocca e porta ai premi. */
+@Composable
+private fun RiquadroTotale(totale: Int, onClick: () -> Unit, modifier: Modifier) {
+    val forma = RoundedCornerShape(10.dp)
+    Column(
+        modifier.clip(forma).background(Color(0xFFEE334E)).border(3.dp, Bordo, forma)
+            .clickable(onClickLabel = "Apri i premi", onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    ) {
+        Text(
+            "TOTALE", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp,
+            lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            String.format(Locale.ITALY, "%,d", totale), color = Color.White, fontSize = 28.sp,
+            lineHeight = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+        )
+    }
+}

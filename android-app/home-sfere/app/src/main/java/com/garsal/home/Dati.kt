@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Process
 import android.os.UserHandle
@@ -160,6 +161,26 @@ class SfereDiAppSphere(private val context: Context) {
         null
     }
 
+    /** Il totale del riquadro rosso di AppSphere; `null` se manca o è di prima che lo dicesse. */
+    fun leggiTotale(): Int? = try {
+        context.contentResolver.query(Uri.withAppendedPath(RADICE, "totale"), null, null, null, null)?.use { c ->
+            val colonna = c.getColumnIndex("totale")
+            if (colonna >= 0 && c.moveToFirst()) c.getInt(colonna) else null
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "totale non disponibile: ${e.message}")
+        null
+    }
+
+    /** `false` se AppSphere non c'è (ancora): si riprova al prossimo ritorno. */
+    fun osserva(osservatore: ContentObserver): Boolean = try {
+        context.contentResolver.registerContentObserver(RADICE, true, osservatore)
+        true
+    } catch (e: Exception) {
+        Log.w(TAG, "AppSphere non si può osservare: ${e.message}")
+        false
+    }
+
     /** Apre AppSphere, su una schermata precisa se `route` c'è. */
     fun apri(route: String?): Boolean {
         val intent = context.packageManager.getLaunchIntentForPackage(PACCHETTO) ?: return false
@@ -175,7 +196,9 @@ class SfereDiAppSphere(private val context: Context) {
 
     companion object {
         const val PACCHETTO = "com.garsal.appsphere"
-        private val INDIRIZZO = Uri.parse("content://$PACCHETTO.sfere/sfere")
+        const val PREMI = "premi"
+        private val RADICE = Uri.parse("content://$PACCHETTO.sfere")
+        private val INDIRIZZO = Uri.withAppendedPath(RADICE, "sfere")
     }
 }
 
@@ -275,6 +298,11 @@ class Memoria(context: Context) {
             }
             prefs.edit().putString("posizioni", o.toString()).apply()
         }
+
+    /** L'ultimo totale letto; assente finché AppSphere non ne ha detto uno. */
+    var totale: Int?
+        get() = if (prefs.contains("totale")) prefs.getInt("totale", 0) else null
+        set(v) = prefs.edit().apply { if (v == null) remove("totale") else putInt("totale", v) }.apply()
 
     var sfere: List<Sfera>
         get() = leggi("sfere", emptyList()) { s ->

@@ -4700,6 +4700,11 @@ tenendo premuta un'app.
   il **dito**, non la sfera) e toccandolo si apre l'elenco. ⚠️ È **separato** da quello di AppSphere,
   per scelta: il provider manda anche le bolle che di là sono nel cassetto. Misura fissa e visibile
   anche da vuoto, o il campo cambierebbe altezza durante il trascinamento.
+- **Il riquadro rosso «TOTALE»** (v1.0.7, serve AppSphere nativa 1.0.211) mostra lo stesso numero della
+  home nativa, `HomeState.totaleNetto`, dal percorso `/totale` del provider: qui non si somma niente.
+  Toccarlo apre il catalogo premi (`Route.PREMI`). ⚠️ Il numero delle app **nascoste non passa** dal
+  provider: in Home si vedrebbe senza codice. Quando AppSphere rifà i conti avvisa
+  (`SfereProvider.avvisa`), così un premio appena ritirato si vede subito.
 - ⚡ **L'elenco delle app parte dall'archivio** (`ArchivioApp.kt`, v1.0.5): un file con nomi e icone
   già pronti, riscritto solo se qualcosa cambia. Android chiude spesso la Home, e rileggere tutto dal
   sistema a ogni ritorno lasciava vuote per secondi barra e preferite: ora quella lettura viene dopo.
