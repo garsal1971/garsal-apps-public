@@ -1,9 +1,9 @@
 {
   "app": "Solstizio",
-  "version": "1.1.7",
-  "versionCode": 17,
-  "builtAt": "2026-12-31T20:15:54Z",
-  "commit": "ceb57584ed8f8f946d9f68afdb62f44c6186facf",
-  "bytes": 12740862,
-  "sha256": "4c77e43035c58860ddcdc9e6794217f9f5c91f580d7b3cd0b72a81945cd066bb"
+  "version": "1.1.8",
+  "versionCode": 18,
+  "builtAt": "2026-12-31T20:31:35Z",
+  "commit": "4862c9391b86a874b94657d3da7198df88094d6d",
+  "bytes": 12740858,
+  "sha256": "1b00ff4e6921956e2dc6ca1069b286afa435dae45b77639e815c50db35c66476"
 }
