@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -125,13 +126,14 @@ internal fun DialogoBologna(
 ) {
     val periodo = remember(giorno) { Astro.periodo(giorno) }
     var tentativo by remember { mutableIntStateOf(0) }
+    var girata by remember { mutableStateOf(scoperta) }
     Dialog(onDismissRequest = onChiudi, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxSize().background(Color(0xF7020617)).verticalScroll(rememberScrollState()).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
         ) {
-            CartaGrande(giorno, periodo, carta, scoperta, tentativo, Modifier.widthIn(max = 420.dp).fillMaxWidth(), onScopri)
-            if (scoperta) BottoneInfo(Modifier.padding(top = 8.dp)) { InfoBologna(giorno, periodo, carta) }
+            CartaGrande(giorno, periodo, carta, scoperta, tentativo, girata, { girata = it }, Modifier.widthIn(max = 420.dp).fillMaxWidth(), onScopri = onScopri)
+            if (scoperta && girata) BottoneInfo(Modifier.padding(top = 8.dp)) { InfoBologna(giorno, periodo, carta) }
             OutlinedButton(onClick = { tentativo++ }, Modifier.padding(top = 8.dp)) { Text("↻ Ricarica l'immagine", color = Oro3, textAlign = TextAlign.Center) }
             OutlinedButton(onClick = onChiudi) { Text("Chiudi", color = Oro3) }
         }

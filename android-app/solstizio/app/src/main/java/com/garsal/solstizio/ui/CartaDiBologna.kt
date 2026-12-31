@@ -148,6 +148,7 @@ internal fun immagineDi(carta: CartaBologna?, larghezza: Int, tentativo: Int = 0
 
 /**
  * La carta grande, che si gira al tocco. Se [carta] è `null` non è ancora nata: resta il dorso.
+ * Da che parte sta lo tiene chi chiama ([girata]); [titolo] sono le righe appena sotto la carta.
  */
 @Composable
 internal fun CartaGrande(
@@ -156,14 +157,17 @@ internal fun CartaGrande(
     carta: CartaBologna?,
     scoperta: Boolean,
     tentativo: Int,
+    girata: Boolean,
+    onGira: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    invito: String = "✨ Tocca la carta per scoprirla",
+    titolo: @Composable () -> Unit = {},
     onScopri: () -> Unit,
 ) {
     val immagine = immagineDi(carta, 1000, tentativo)
     val bmp = immagine?.getOrNull()
-    var girata by remember(giorno) { mutableStateOf(scoperta) }
     val rot by animateFloatAsState(if (girata && bmp != null) 180f else 0f, tween(800), label = "giro")
-    val battito = if (!scoperta && bmp != null) {
+    val battito = if (!girata && bmp != null) {
         rememberInfiniteTransition(label = "carta")
             .animateFloat(1f, 1.02f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "battito").value
     } else 1f
@@ -176,7 +180,7 @@ internal fun CartaGrande(
             .clip(FormaCarta)
             .clickable(enabled = bmp != null) {
                 if (!girata && !scoperta) onScopri()
-                girata = !girata
+                onGira(!girata)
             },
     ) {
         if (rot < 90f || bmp == null) {
@@ -186,10 +190,11 @@ internal fun CartaGrande(
     }
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        titolo()
         val avviso = when {
             carta == null -> "La carta di oggi sta ancora nascendo: riprova fra poco"
             immagine?.isFailure == true -> "Non riesco a scaricare l'immagine: ${motivoRete(immagine.exceptionOrNull())}"
-            bmp != null && !scoperta -> "✨ Tocca la carta per scoprirla"
+            bmp != null && !girata -> invito
             else -> null
         }
         if (avviso != null) Text(avviso, color = Oro3, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)

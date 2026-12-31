@@ -4282,7 +4282,8 @@ nessuna bolla in `cm_apps`, icona propria (un sole d'oro su blu notte, non il ma
     a caso. Coi giorni che mancano la mette l'app (`targhetta.webp`); i dorsi (`dorso_<stagione>.webp`)
     sono fissi, con «Bologna» e l'anno scritti dall'app in Federo (licenza OFL). ⚠️ Quelle scritte seguono la
     larghezza della carta e non i caratteri di sistema; le stesse cose sono ripetute fuori in testo normale.
-  - L'app (`CarteBologna.kt`) tiene copia di elenco e immagini. 🎴 è l'album di **tutte** le stagioni
+  - L'app (`CarteBologna.kt`) tiene copia di elenco e immagini. La home si apre **sempre sul dorso** (v1.1.2), anche a
+    carta già vista: sotto «La carta di oggi · N giorni alla primavera · Tocca per vederla», e si ricopre uscendo. 🎴 è l'album di **tutte** le stagioni
     (`ui/Album.kt`): le carte di Bologna ci sono anche dei giorni saltati, da girare. Una carta-opera pescata
     nel 2027 prima dell'aggiornamento resta quella.
 - **Le temperature stanno in un riquadro fermo** sulla carta (`RiquadroTemperature`): minima e
