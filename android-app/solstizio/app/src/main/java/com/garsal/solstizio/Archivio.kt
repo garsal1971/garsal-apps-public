@@ -2,6 +2,7 @@ package com.garsal.solstizio
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 import kotlin.random.Random
@@ -39,7 +40,7 @@ enum class Tema(val nome: String, val emoji: String) {
 }
 
 /**
- * Tutto quel che l'app ricorda sta qui, sul telefono e da nessun'altra parte:
+ * Tutto quel che l'app ricorda sta qui, sul telefono (con una copia sul server, [Raccolta]):
  * quali carte sono state scoperte e, per ciascuna, le temperature di quel
  * giorno. ⚠️ Le temperature si **congelano** alla scoperta: le previsioni di
  * Open-Meteo coprono pochi giorni indietro, e senza la fotografia una carta
@@ -125,5 +126,37 @@ object Archivio {
 
     fun congela(ctx: Context, giorno: LocalDate, t: Temperature) {
         prefs(ctx).edit().putString("carta_$giorno", t.json().toString()).apply()
+    }
+
+    /**
+     * Aggiunge le carte lette dal server ([Raccolta]); dice se ce n'era qualcuna che qui mancava.
+     * ⚠️ Aggiunge e basta: quel che c'è già su questo telefono — opera, temperature — resta com'è.
+     */
+    fun unisci(ctx: Context, carte: JSONArray): Boolean {
+        val p = prefs(ctx)
+        val qui = scoperte(ctx)
+        val e = p.edit()
+        val giorni = HashMap<LocalDate, Stile>()
+        for (i in 0 until carte.length()) {
+            val o = carte.getJSONObject(i)
+            val g = LocalDate.parse(o.getString("giorno"))
+            giorni[g] = Stile.valueOf(o.getString("stile"))
+            if (!o.isNull("opera") && operaDi(ctx, g) == null) e.putString("opera_$g", o.getString("opera"))
+            if (!o.isNull("temperature") && temperatureDi(ctx, g) == null) e.putString("carta_$g", o.getJSONObject("temperature").toString())
+        }
+        val nuovi = giorni.keys - qui
+        // Su un telefono nuovo le due date degli stili sono «oggi»: si rimettono dov'erano, o le
+        // carte del 2026 tornerebbero con un altro disegno.
+        if (nuovi.isNotEmpty() && qui.none { it.isBefore(CarteBologna.DAL) }) {
+            val vecchi = giorni.filterKeys { it.isBefore(CarteBologna.DAL) }
+            if (vecchi.isNotEmpty()) {
+                fun dopo(s: Stile) = vecchi.filterValues { it == s }.keys.maxOrNull()?.plusDays(1)
+                val tarocchi = dopo(Stile.CLASSICO) ?: vecchi.keys.min()
+                e.putString("stile_nuovo_dal", tarocchi.toString())
+                e.putString("opere_dal", (dopo(Stile.TAROCCHI) ?: tarocchi).toString())
+            }
+        }
+        e.putStringSet("scoperte", (qui + giorni.keys).map { it.toString() }.toSet()).apply()
+        return nuovi.isNotEmpty()
     }
 }

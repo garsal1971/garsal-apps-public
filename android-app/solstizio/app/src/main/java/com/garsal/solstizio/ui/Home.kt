@@ -46,6 +46,7 @@ import com.garsal.solstizio.Astro
 import com.garsal.solstizio.CarteBologna
 import com.garsal.solstizio.DialogoAggiornamento
 import com.garsal.solstizio.Periodo
+import com.garsal.solstizio.Raccolta
 import com.garsal.solstizio.Rilascio
 import com.garsal.solstizio.Stile
 import androidx.lifecycle.Lifecycle
@@ -70,6 +71,7 @@ fun Home(oggi: LocalDate) {
     var versione by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(false) }
     var album by remember { mutableStateOf(false) }
+    var raccolta by remember { mutableStateOf(false) }
     // Le carte di Bologna: subito la copia sul telefono, poi l'elenco del server.
     var bologna by remember { mutableStateOf(CarteBologna.inCopia(ctx)) }
     var erroreCarte by remember { mutableStateOf<String?>(null) }
@@ -77,6 +79,11 @@ fun Home(oggi: LocalDate) {
     LaunchedEffect(oggi, giro) {
         CarteBologna.aggiorna(ctx).onSuccess { bologna = it; erroreCarte = null }
             .onFailure { erroreCarte = motivoRete(it) }
+    }
+    // La copia sul server: all'avvio e a ogni carta raccolta. Se non riesce si riprova la volta
+    // dopo; com'è andata lo dice «La mia raccolta».
+    LaunchedEffect(scoperte) {
+        if (Raccolta.sincronizza(ctx).getOrNull()?.nuove == true) scoperte = Archivio.scoperte(ctx)
     }
     // L'app si apre sempre sul dorso, anche se la carta è già stata vista: uscendo si ricopre.
     var girata by remember(oggi) { mutableStateOf(false) }
@@ -113,6 +120,7 @@ fun Home(oggi: LocalDate) {
                 PulsanteIcona("Impostazioni", { menu = true }) { iconaIngranaggio() }
                 DropdownMenu(menu, { menu = false }) {
                     DropdownMenuItem({ Text("ℹ️ Come funziona") }, { menu = false; info = true })
+                    DropdownMenuItem({ Text("💾 La mia raccolta") }, { menu = false; raccolta = true })
                     DropdownMenuItem({ Text("📱 Versione app") }, { menu = false; versione = true })
                 }
             }
@@ -179,6 +187,7 @@ fun Home(oggi: LocalDate) {
             DialogoBologna(g, carta, g in scoperte, onScopri = scopri, onChiudi = { aperta = null })
         } else DialogoCarta(g, oggi, Astro.periodo(g), scoperta = g in scoperte, onScopri = scopri, onChiudi = { aperta = null })
     }
+    if (raccolta) DialogoRaccolta(onCambiata = { scoperte = Archivio.scoperte(ctx) }, onChiudi = { raccolta = false })
     if (versione) DialogoAggiornamento { versione = false }
     if (info) AlertDialog(
         onDismissRequest = { info = false },
