@@ -45,7 +45,9 @@ enum class Controllo(val chiave: String, val etichetta: String, val frase: Int, 
 enum class RiascoltoCiclo(val etichetta: String) {
     MAI("🔇 Mai"),
     SEMPRE("🔁 Sempre"),
-    BOCCIATI("❌ Solo quando non supero");
+    BOCCIATI("❌ Solo quando non supero"),
+    /** v1.40.0: prima la voce inglese e subito dopo la propria. */
+    CONFRONTO("🆚 Sempre, dopo la voce inglese");
 
     companion object { fun da(n: String?) = entries.firstOrNull { it.name == n } }
 }

@@ -73,6 +73,10 @@ object ProfiloSuoni {
     fun deboli(profilo: List<StatSuono>, quanti: Int = QUANTI): List<StatSuono> =
         profilo.filter { it.volte >= MIN_VOLTE && it.media < SOGLIA_DEBOLE }.take(quanti)
 
+    /** I suoni su cui un italiano inciampa di solito: si allenano questi finché
+     *  il profilo non ha abbastanza dati per dire quali sono i propri. */
+    val TIPICI = listOf("θ", "ɪ", "h")
+
     /** Per ogni suono, le parole in cui Azure lo ha sentito: lì c'è di sicuro. */
     fun paroleCon(righe: List<Pair<String, String>>): Map<String, Set<String>> {
         val per = HashMap<String, MutableSet<String>>()

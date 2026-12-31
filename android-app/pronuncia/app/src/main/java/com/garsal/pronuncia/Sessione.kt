@@ -22,13 +22,32 @@ object Sessione {
         withContext(Dispatchers.IO) {
             val tema = Frasi.temaValido(tema, soloParole)
             val dao = Storico.dao(ctx)
-            val scelte = Corso.filtra(Frasi.catalogo(ctx, soloParole), livello, tema)
+            val mirata = tema == Frasi.SUONI
+            val scelte = Corso.filtra(Frasi.catalogo(ctx, soloParole), livello, tema.takeIf { !mirata })
             val righe = dao.fonemiRecenti(ProfiloSuoni.RIGHE).map { it.parola to it.fonemi }
             val deboli = ProfiloSuoni.deboli(ProfiloSuoni.calcola(righe)).map { it.fonema }
             val viste = ProfiloSuoni.paroleCon(righe)
+            val p = Servizi.prefs
+            val storia = storia(dao, p.soglia(Controllo.PAROLA, soloParole), p.soglia(Controllo.SUONO, soloParole))
+            if (mirata) return@withContext Ripasso.componiSuoni(
+                scelte, { Coppie.per(it, soloParole) }, storia, n, System.currentTimeMillis(), SOGLIA_BUONA,
+                deboli.ifEmpty { ProfiloSuoni.TIPICI },
+                contiene = { f, d -> ProfiloSuoni.contiene(f.testo, d, viste[d].orEmpty()) },
+            )
             Ripasso.componi(
-                scelte, dao.storia(), n, System.currentTimeMillis(), SOGLIA_BUONA, deboli,
+                scelte, storia, n, System.currentTimeMillis(), SOGLIA_BUONA, deboli,
                 contiene = { f, d -> ProfiloSuoni.contiene(f.testo, d, viste[d].orEmpty()) },
             )
         }
+
+    /** I tentativi, ciascuno col giudizio di adesso (`Ripasso.superata`). Le
+     *  soglie sono quelle del tipo di elementi della sessione: il catalogo che
+     *  si confronta con questa storia è tutto di frasi o tutto di parole. */
+    private suspend fun storia(dao: StoricoDao, sogliaParola: Int?, sogliaSuono: Int?): List<Passato> {
+        val parole = dao.paroleStoria().groupBy({ it.tentativoId }) { Ripasso.ParolaPassata(it.accuratezza, it.errore, it.fonemi) }
+        return dao.storia().map {
+            Passato(it.fraseId, it.pronuncia, it.quando,
+                Ripasso.superata(it.pronuncia, parole[it.id].orEmpty(), SOGLIA_BUONA, sogliaParola, sogliaSuono))
+        }
+    }
 }

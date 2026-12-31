@@ -262,13 +262,15 @@ object Ciclo {
         }
 
         val quante = p.quanteCiclo
-        val migliori = mutableMapOf<String, Double>()
+        val prove = mutableMapOf<String, Prova>()
+        /** I suoni di cui si è già dato il consiglio: una volta per sessione. */
+        val consigliati = mutableSetOf<String>()
         stato.update { it.copy(quante = quante) }
 
         /** L'ultimo elemento è fatto: voto, a voce e a schermo, e Obiettivi. */
         suspend fun finisci() {
-            val v = votoSessione(migliori.values) ?: return
-            val media = migliori.values.average()
+            val v = votoSessione(prove.values.map { it.punti }) ?: return
+            val media = prove.values.map { it.punti }.average()
             stato.update { it.copy(voto = v, media = media, cosa = "🏁 Sessione finita", nota = null) }
             // ⚠️ Se la voce non riesce (rete caduta proprio alla fine) il voto
             // è già a schermo, e Obiettivi va aggiornato lo stesso.
@@ -282,7 +284,7 @@ object Ciclo {
                 Bip.errore(Servizi.tts.comunicazione)
             }
             val esito = try {
-                Obiettivo.aggiorna(v, "Mani libere: ${migliori.size} ${if (p.paroleCiclo) "parole" else "frasi"}, media ${Math.round(media)}")
+                Obiettivo.aggiorna(v, "Mani libere: ${prove.size} ${if (p.paroleCiclo) "parole" else "frasi"}, media ${Math.round(media)}")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 "⚠️ Obiettivi non aggiornato: ${e.message ?: e.javaClass.simpleName}"
@@ -298,6 +300,20 @@ object Ciclo {
         var silenzi = 0
         var tentativo = 0
         var guasti = 0
+
+        /** La propria voce, secondo `Prefs.riascoltoCiclo`; con CONFRONTO
+         *  (v1.40.0) subito dopo quella inglese, per sentirle attaccate. */
+        suspend fun riascolta(frase: Frase, bocciata: Boolean) {
+            val modo = p.riascoltoCiclo
+            if (modo == RiascoltoCiclo.MAI || (modo == RiascoltoCiclo.BOCCIATI && !bocciata)) return
+            val v = Servizi.valutatore.ultimaVoce ?: return
+            if (modo == RiascoltoCiclo.CONFRONTO) {
+                cosa("🆚 La voce inglese")
+                Servizi.tts.pronuncia(frase.testo, voce, accento)
+            }
+            cosa("🔁 La tua voce")
+            Riascolto.suona(v, Servizi.tts.comunicazione)
+        }
 
         /** Una frase, dalla lettura fino a un esito. */
         suspend fun giro(frase: Frase, lenta: Boolean): Fine {
@@ -323,8 +339,8 @@ object Ciclo {
                     return Fine.Comandato(c)
                 }
                 Storico.registra(ctx, frase, esito, "mani_libere")
-                migliori[frase.id] = maxOf(migliori[frase.id] ?: 0.0, esito.pronuncia)
-                stato.update { it.copy(fatte = migliori.size) }
+                prove.prova(frase.id, esito.pronuncia)
+                stato.update { it.copy(fatte = prove.size) }
                 tentativo++
                 stato.update { it.copy(tentativo = tentativo, ultimo = esito.pronuncia) }
                 val verdetto = Giudizio.di(esito, p, frase.parola)
@@ -333,10 +349,7 @@ object Ciclo {
                     stato.update { it.copy(buone = it.buone + 1) }
                     // v1.35.0: la propria voce anche quando il voto passa
                     // (v1.36.0: solo con «Sempre»).
-                    if (p.riascoltoCiclo == RiascoltoCiclo.SEMPRE) Servizi.valutatore.ultimaVoce?.let { v ->
-                        cosa("🔁 La tua voce")
-                        Riascolto.suona(v, Servizi.tts.comunicazione)
-                    }
+                    riascolta(frase, bocciata = false)
                     cosa("📊 Il voto")
                     Servizi.tts.parla(Feedback.votoE(lingua, esito.pronuncia, Feedback.Cosa.BRAVO), voceFb, linguaFb)
                     return Fine.Avanti
@@ -366,15 +379,20 @@ object Ciclo {
                 // Il riascolto: la propria voce prima del giudizio, così il
                 // voto si confronta con quel che si è appena sentito.
                 // (Sui riusciti solo con «Sempre», nel ramo qui sopra.)
-                if (p.riascoltoCiclo != RiascoltoCiclo.MAI) Servizi.valutatore.ultimaVoce?.let { v ->
-                    cosa("🔁 La tua voce")
-                    Riascolto.suona(v, Servizi.tts.comunicazione)
-                }
+                riascolta(frase, bocciata = true)
                 cosa("📊 Il voto")
                 Servizi.tts.parla(commento, voceFb, linguaFb)
                 difetto?.let { d ->
                     cosa("🔎 Cosa curare")
                     diciDifetto(d, verdetto, frase.parola, voce, accento)
+                    // v1.40.0: come si fa quel suono. Una volta per sessione a
+                    // suono: risentirlo a ogni tentativo stancherebbe.
+                    if (d is Difetto.Suono) Consigli.per(d.fonema)?.let { c ->
+                        if (consigliati.add(Grafema.base(d.fonema))) {
+                            val (vIt, lIt) = Feedback.voce(LinguaFeedback.ITALIANO, voce, accento)
+                            Servizi.tts.parla(c, vIt, lIt)
+                        }
+                    }
                 }
                 if (ultimo) {
                     if (difetto != null) di(Feedback.Cosa.AVANTI)
@@ -420,7 +438,7 @@ object Ciclo {
         var lenta = false
         while (true) {
             if (frase == null) {
-                val n = migliori.size + 1
+                val n = prove.size + 1
                 val scelta = coda.first()
                 val nuova = scelta.frase
                 frase = nuova
@@ -461,7 +479,7 @@ object Ciclo {
             lenta = false
             // L'ultimo elemento della sessione, provato almeno una volta: basta.
             if ((fine == Fine.Avanti || (fine is Fine.Comandato && fine.c == Comando.AVANTI)) &&
-                migliori.size >= quante) { finisci(); return }
+                prove.size >= quante) { finisci(); return }
             when (fine) {
                 Fine.Avanti -> {
                     coda.removeFirst()
@@ -483,7 +501,7 @@ object Ciclo {
                     // Mai provata: in fondo alla coda, non fuori dalla sessione.
                     Comando.AVANTI -> {
                         val s0 = coda.removeFirst()
-                        if (s0.frase.id !in migliori) coda.addLast(s0)
+                        if (s0.frase.id !in prove) coda.addLast(s0)
                         if (coda.isEmpty()) { finisci(); return }
                         frase = null
                     }

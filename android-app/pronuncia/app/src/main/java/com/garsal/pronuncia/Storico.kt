@@ -78,6 +78,9 @@ data class ParolaTentativo(
 /** Una parola dello storico coi suoi fonemi, per il profilo dei suoni. */
 data class FonemiParola(val parola: String, val fonemi: String)
 
+data class RigaStoria(val id: Long, val fraseId: String, val pronuncia: Double, val quando: Long)
+data class RigaParola(val tentativoId: Long, val accuratezza: Double, val errore: String, val fonemi: String?)
+
 data class Giorno(val giorno: String, val tentativi: Int, val frasi: Int, val media: Double, val riuscite: Int)
 
 /** Una parola del catalogo e com'è andata: quante volte, il migliore,
@@ -120,8 +123,12 @@ interface StoricoDao {
     fun paroleDifficili(soglia: Double, quanti: Int): Flow<List<ParolaDifficile>>
 
     /** Per il ripasso (`Ripasso.componi`): lettura una tantum, non Flow. */
-    @Query("SELECT frase_id AS fraseId, pronuncia, quando FROM tentativi ORDER BY quando DESC")
-    suspend fun storia(): List<Passato>
+    @Query("SELECT id, frase_id AS fraseId, pronuncia, quando FROM tentativi ORDER BY quando DESC")
+    suspend fun storia(): List<RigaStoria>
+
+    /** Le parole di tutti i tentativi, per rifare il giudizio (v1.40.0). */
+    @Query("SELECT tentativo_id AS tentativoId, accuratezza, errore, fonemi FROM parole")
+    suspend fun paroleStoria(): List<RigaParola>
 
     /** Per il profilo dei suoni (v1.33.0): le parole più recenti che hanno i
      *  voti dei fonemi. Una volta sola per la sessione, e in Flow per lo storico. */

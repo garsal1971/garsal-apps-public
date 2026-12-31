@@ -31,6 +31,9 @@ import androidx.compose.runtime.LaunchedEffect
 import com.garsal.pronuncia.Scelta
 import com.garsal.pronuncia.Sessione
 import com.garsal.pronuncia.Obiettivo
+import com.garsal.pronuncia.Consigli
+import com.garsal.pronuncia.Prova
+import com.garsal.pronuncia.prova
 import com.garsal.pronuncia.votoSessione
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -114,8 +117,8 @@ fun Esercizio(parole: Boolean, livello: String?, tema: String?, quante: Int) {
     var nota by remember { mutableStateOf<String?>(null) }
     // La mia voce dell'ultimo tentativo, per «Riascoltami». Solo in memoria.
     var miaVoce by remember { mutableStateOf<ByteArray?>(null) }
-    // La sessione: il punteggio migliore di ogni elemento provato.
-    val migliori = remember { mutableStateMapOf<String, Double>() }
+    // La sessione: il primo e il miglior punteggio di ogni elemento provato.
+    val prove = remember { mutableStateMapOf<String, Prova>() }
     var voto by remember { mutableStateOf<Int?>(null) }
     var esitoObiettivo by remember { mutableStateOf<String?>(null) }
     // Il microfono è uno: col ciclo a mani libere acceso, l'esercizio a mano aspetta.
@@ -123,11 +126,11 @@ fun Esercizio(parole: Boolean, livello: String?, tema: String?, quante: Int) {
     val libero = fase == Fase.FERMO && !ciclo.attivo
 
     fun concludi() {
-        val v = votoSessione(migliori.values) ?: return
+        val v = votoSessione(prove.values.map { it.punti }) ?: return
         voto = v
         esitoObiettivo = null
-        val n = migliori.size
-        val media = migliori.values.average()
+        val n = prove.size
+        val media = prove.values.map { it.punti }.average()
         scope.launch {
             esitoObiettivo = try {
                 Obiettivo.aggiorna(v, "Esercizio: $n ${if (parole) "parole" else "frasi"}, media ${uno(media)}")
@@ -142,7 +145,7 @@ fun Esercizio(parole: Boolean, livello: String?, tema: String?, quante: Int) {
     /** Avanti: una provata esce dalla coda, una mai provata va in fondo. */
     fun nuova() {
         val s0 = coda.removeFirstOrNull() ?: return
-        if (s0.frase.id !in migliori) coda.add(s0)
+        if (s0.frase.id !in prove) coda.add(s0)
         esito = null
         miaVoce = null
         nota = null
@@ -177,7 +180,7 @@ fun Esercizio(parole: Boolean, livello: String?, tema: String?, quante: Int) {
                 val e = Servizi.valutatore.valuta(f.testo, prefs.accento, prefs.soglia(Controllo.RITMO, f.parola) != null)
                 esito = e
                 miaVoce = Servizi.valutatore.ultimaVoce
-                migliori[f.id] = maxOf(migliori[f.id] ?: 0.0, e.pronuncia)
+                prove.prova(f.id, e.pronuncia)
                 Storico.registra(ctx, f, e, "esercizio")
             } catch (e: SessioneScaduta) {
                 Servizi.connesso.value = false
@@ -190,13 +193,19 @@ fun Esercizio(parole: Boolean, livello: String?, tema: String?, quante: Int) {
         }
     }
 
-    fun riascolta() {
+    /** v1.40.0: la voce inglese e subito dopo la propria: attaccate, la
+     *  differenza si sente; a dieci secondi l'una dall'altra no. */
+    fun riascolta(confronto: Boolean) {
+        val f = frase ?: return
         val v = miaVoce ?: return
         if (fase != Fase.FERMO) return
         fase = Fase.PARLA
         scope.launch {
             try {
+                if (confronto) Servizi.tts.pronuncia(f.testo, prefs.voce, prefs.accento)
                 Riascolto.suona(v)
+            } catch (e: SessioneScaduta) {
+                Servizi.connesso.value = false
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 nota = "⚠️ ${e.message ?: e.javaClass.simpleName}"
@@ -216,20 +225,20 @@ fun Esercizio(parole: Boolean, livello: String?, tema: String?, quante: Int) {
     }
 
     voto?.let { v ->
-        Riepilogo(v, migliori.size, migliori.values.average(), parole, esitoObiettivo) {
-            migliori.clear(); voto = null; esitoObiettivo = null; esito = null; miaVoce = null; nota = null; giro++
+        Riepilogo(v, prove.size, prove.values.map { it.punti }.average(), parole, esitoObiettivo) {
+            prove.clear(); voto = null; esitoObiettivo = null; esito = null; miaVoce = null; nota = null; giro++
         }
         return
     }
 
-    val provata = frase?.id?.let { it in migliori } == true
-    val finita = provata && (migliori.size >= quante || coda.size <= 1)
+    val provata = frase?.id?.let { it in prove } == true
+    val finita = provata && (prove.size >= quante || coda.size <= 1)
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val f = frase
             Text(
-                "${if (parole) "Parola" else "Frase"} ${minOf(quante, migliori.size + if (provata) 0 else 1)} di $quante",
+                "${if (parole) "Parola" else "Frase"} ${minOf(quante, prove.size + if (provata) 0 else 1)} di $quante",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -241,8 +250,7 @@ fun Esercizio(parole: Boolean, livello: String?, tema: String?, quante: Int) {
                 Text(if (parole) "Nessuna parola per questo filtro." else "Nessuna frase per questo filtro.")
             } else {
                 coda.firstOrNull()?.let { s ->
-                    s.recente?.let { v -> "🔁 già fatta · ultimi voti ${Math.round(v)}" }
-                        ?: s.suono?.let { su -> "🎯 scelta per il tuo suono /$su/" }
+                    etichettaScelta(s.recente, s.suono)
                 }?.let { etichetta -> Text(
                     etichetta,
                     style = MaterialTheme.typography.labelMedium,
@@ -284,7 +292,12 @@ fun Esercizio(parole: Boolean, livello: String?, tema: String?, quante: Int) {
             // che è il confronto per cui il pulsante esiste.
             if (esito != null && miaVoce != null) {
                 OutlinedButton(
-                    onClick = { riascolta() },
+                    onClick = { riascolta(confronto = true) },
+                    enabled = libero,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text("🆚 Confronta: inglese, poi io") }
+                OutlinedButton(
+                    onClick = { riascolta(confronto = false) },
                     enabled = libero,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text("▶ Riascoltami") }
@@ -296,6 +309,13 @@ fun Esercizio(parole: Boolean, livello: String?, tema: String?, quante: Int) {
     }
 }
 
+/** Perché questo elemento è nella sessione: già fatto, scelto per un suono, o
+ *  tutt'e due (v1.40.0, coi «suoni deboli»). `null` = niente da dire. */
+internal fun etichettaScelta(recente: Double?, suono: String?): String? = listOfNotNull(
+    recente?.let { "🔁 già fatta · ultimi voti ${Math.round(it)}" },
+    suono?.let { "🎯 per il suono /$it/" },
+).joinToString(" · ").ifEmpty { null }
+
 /** Fine sessione: il voto, e com'è andato l'aggiornamento di Obiettivi. */
 @Composable
 internal fun Riepilogo(voto: Int, n: Int, media: Double, parole: Boolean, esito: String?, onNuova: (() -> Unit)?) {
@@ -303,7 +323,7 @@ internal fun Riepilogo(voto: Int, n: Int, media: Double, parole: Boolean, esito:
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("🏁 Sessione finita", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Voto: $voto/10", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = colore(voto * 10.0))
-            Text("$n ${if (parole) "parole" else "frasi"}, media dei punteggi migliori ${uno(media)}/100.")
+            Text("$n ${if (parole) "parole" else "frasi"}, media ${uno(media)}/100. Il primo tentativo conta il doppio del migliore.")
             Text(
                 esito ?: "Aggiorno Obiettivi…",
                 color = if (esito?.startsWith("⚠️") == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -334,6 +354,10 @@ fun MotiviVerdetto(v: Verdetto) {
             append("» · suono /${d.fonema}/, sotto ${d.soglia}")
         } else AnnotatedString("✗ $m")
         Text(testo, color = Color(0xFFC62828), style = MaterialTheme.typography.bodyMedium)
+        // v1.40.0: non solo quale suono, ma come si fa.
+        if (d is Difetto.Suono) Consigli.per(d.fonema)?.let {
+            Text("💡 $it", style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -386,7 +410,7 @@ private fun Risultato(e: Esito, parola: Boolean) {
 }
 
 @Composable
-private fun RigaPunteggio(nome: String, valore: Double) {
+internal fun RigaPunteggio(nome: String, valore: Double) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(nome)
         Text(uno(valore), fontWeight = FontWeight.Bold, color = colore(valore))
@@ -394,7 +418,7 @@ private fun RigaPunteggio(nome: String, valore: Double) {
 }
 
 @Composable
-private fun ParolaChip(p: Parola) {
+internal fun ParolaChip(p: Parola) {
     val fondo = when (p.errore) {
         "Omission" -> Color(0xFF9E9E9E)
         "Insertion" -> Color(0xFF7E57C2)
