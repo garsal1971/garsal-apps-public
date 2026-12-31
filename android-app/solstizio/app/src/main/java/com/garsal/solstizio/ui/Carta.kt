@@ -126,9 +126,8 @@ fun DialogoCarta(
                 .background(Color(0xF7020617))
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onChiudi)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(SpazioDialogo),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
             Box(
                 Modifier
@@ -138,7 +137,7 @@ fun DialogoCarta(
                         rotationY = rot
                         cameraDistance = 14f * density
                     }
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(if (opera != null) FormaCarta else RoundedCornerShape(20.dp))
                     .clickable {
                         if (!girata && !scoperta) onScopri()
                         girata = !girata
@@ -168,20 +167,20 @@ fun DialogoCarta(
                     }
                 }
             }
-            // Carta-opera: sulla carta solo giorno e temperature, tutto il resto qui fuori.
             Spacer(Modifier.height(16.dp))
-            if (opera != null && rot >= 90f) BottoneInfo { InfoOpera(giorno, periodo, opera) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Il riprova sta fuori dalla carta: dentro, un tocco la girerebbe.
-                if (giorno == oggi && meteo !is StatoMeteo.Carico &&
-                    (meteo is StatoMeteo.Manca || (meteo as? StatoMeteo.Pronto)?.avviso != null)
-                ) {
-                    OutlinedButton(onClick = { tentativo++ }) { Text("↻ Riprova il meteo", color = Oro3) }
-                }
-                Button(
-                    onClick = onChiudi,
-                    colors = ButtonDefaults.buttonColors(containerColor = Oro2, contentColor = Color(0xFF2B1F04)),
-                ) { Text("Chiudi") }
+            // ⚠️ Chiudi sta subito sotto la carta e Info tiene il suo posto anche sul dorso: davanti
+            // e dietro devono avere tutto nello stesso punto. Quel che va e viene sta in fondo.
+            Button(
+                onClick = onChiudi,
+                colors = ButtonDefaults.buttonColors(containerColor = Oro2, contentColor = Color(0xFF2B1F04)),
+            ) { Text("Chiudi") }
+            // Carta-opera: sulla carta solo giorno e temperature, tutto il resto qui fuori.
+            if (opera != null) BottoneInfo(visibile = rot >= 90f) { InfoOpera(giorno, periodo, opera) }
+            // Il riprova sta fuori dalla carta: dentro, un tocco la girerebbe.
+            if (giorno == oggi && meteo !is StatoMeteo.Carico &&
+                (meteo is StatoMeteo.Manca || (meteo as? StatoMeteo.Pronto)?.avviso != null)
+            ) {
+                OutlinedButton(onClick = { tentativo++ }) { Text("↻ Riprova il meteo", color = Oro3) }
             }
         }
     }

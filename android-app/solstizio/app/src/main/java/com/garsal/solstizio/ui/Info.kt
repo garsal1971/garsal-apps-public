@@ -23,8 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -45,11 +47,14 @@ private val DATA = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ITALIA
 private val ORA = DateTimeFormatter.ofPattern("HH:mm", Locale.ITALIAN)
 private val Chiaro = Color(0xFFCFD8E3)
 
-/** Sotto la carta resta il solo bottone: il riquadro con le informazioni si apre toccandolo. */
+/**
+ * Sotto la carta resta il solo bottone: il riquadro con le informazioni si apre toccandolo.
+ * Con [visibile] spento il posto resta occupato: girando la carta non si sposta niente.
+ */
 @Composable
-internal fun BottoneInfo(modifier: Modifier = Modifier, contenuto: @Composable ColumnScope.() -> Unit) {
+internal fun BottoneInfo(modifier: Modifier = Modifier, visibile: Boolean = true, contenuto: @Composable ColumnScope.() -> Unit) {
     var aperto by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { aperto = true }, modifier) { Text("ℹ️ Info", color = Oro3) }
+    OutlinedButton(onClick = { aperto = true }, if (visibile) modifier else modifier.alpha(0f).clearAndSetSemantics {}, enabled = visibile) { Text("ℹ️ Info", color = Oro3) }
     if (aperto) Dialog(onDismissRequest = { aperto = false }) { RiquadroInfo({ aperto = false }, contenuto) }
 }
 
