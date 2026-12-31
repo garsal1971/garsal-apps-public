@@ -144,13 +144,15 @@ internal fun DialogoBologna(
     var girata by remember { mutableStateOf(scoperta) }
     Dialog(onDismissRequest = onChiudi, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxSize().background(Color(0xF7020617)).verticalScroll(rememberScrollState()).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            Modifier.fillMaxSize().background(Color(0xF7020617)).verticalScroll(rememberScrollState()).padding(SpazioDialogo),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CartaGrande(giorno, periodo, carta, scoperta, tentativo, girata, { girata = it }, Modifier.widthIn(max = 420.dp).fillMaxWidth(), onScopri = onScopri)
-            if (scoperta && girata) BottoneInfo(Modifier.padding(top = 8.dp)) { InfoBologna(giorno, periodo, carta) }
-            OutlinedButton(onClick = { tentativo++ }, Modifier.padding(top = 8.dp)) { Text("↻ Ricarica l'immagine", color = Oro3, textAlign = TextAlign.Center) }
-            OutlinedButton(onClick = onChiudi) { Text("Chiudi", color = Oro3) }
+            CartaGrande(giorno, periodo, carta, scoperta, tentativo, girata, { girata = it }, Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+                invito = "👆 Tocca per girarla", invitoGirata = "👆 Tocca per girarla", onScopri = onScopri)
+            // Come nell'altra carta: Chiudi, poi Info (che sul dorso tiene il posto), poi il resto.
+            OutlinedButton(onClick = onChiudi, Modifier.padding(top = 8.dp)) { Text("Chiudi", color = Oro3) }
+            BottoneInfo(visibile = scoperta && girata) { InfoBologna(giorno, periodo, carta) }
+            OutlinedButton(onClick = { tentativo++ }) { Text("↻ Ricarica l'immagine", color = Oro3, textAlign = TextAlign.Center) }
         }
     }
 }

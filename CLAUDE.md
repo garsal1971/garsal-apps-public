@@ -4286,7 +4286,8 @@ nessuna bolla in `cm_apps`, icona propria (il rosone delle stagioni, non il marc
     a caso. Coi giorni che mancano la mette l'app (`targhetta.webp`); i dorsi (`dorso_<stagione>.webp`)
     sono fissi, con «Bologna» e l'anno scritti dall'app in Federo (licenza OFL). ⚠️ Quelle scritte seguono la
     larghezza della carta e non i caratteri di sistema; le stesse cose sono ripetute fuori in testo normale.
-  - L'app (`CarteBologna.kt`) tiene copia di elenco e immagini. La home si apre **sempre sul dorso** (v1.1.2), anche a
+  - L'app (`CarteBologna.kt`) tiene copia di elenco e immagini. Nella carta aperta (v1.1.8) fronte e dorso hanno tutto nello stesso punto:
+    Chiudi, poi ℹ️ Info (che sul dorso tiene il posto vuoto), poi il resto; la carta parte in alto come in home (`SpazioDialogo`). La home si apre **sempre sul dorso** (v1.1.2), anche a
     carta già vista: sotto «La carta di oggi · N giorni alla primavera · Tocca per vederla», e si ricopre uscendo. 🎴 è l'album di **tutte** le stagioni
     (`ui/Album.kt`): ⚠️ **una carta di Bologna si raccoglie solo nel suo giorno**
     (v1.1.6): dopo mezzanotte è persa per sempre e nell'album resta il dorso grigio «Persa», che non si apre

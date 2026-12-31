@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,6 +73,9 @@ private val OroScuro = Color(0xFF8A5F10)
 
 /** Gli angoli dei disegni sono tondi: si ritagliano in proporzione alla carta. */
 internal val FormaCarta = RoundedCornerShape(8)
+
+/** I margini di una carta aperta: in alto quanto la barra della home, così la carta non si sposta aprendosi. */
+internal val SpazioDialogo = PaddingValues(16.dp, 56.dp, 16.dp, 16.dp)
 
 private fun dorso(s: TipoEvento) = when (s) {
     TipoEvento.EQUINOZIO_PRIMAVERA -> R.drawable.dorso_primavera
@@ -164,6 +168,7 @@ internal fun CartaGrande(
     onGira: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     invito: String = "✨ Tocca la carta per scoprirla",
+    invitoGirata: String? = null,
     titolo: @Composable () -> Unit = {},
     onScopri: () -> Unit,
 ) {
@@ -197,7 +202,7 @@ internal fun CartaGrande(
         val avviso = when {
             carta == null -> "La carta di oggi sta ancora nascendo: riprova fra poco"
             immagine?.isFailure == true -> "Non riesco a scaricare l'immagine: ${motivoRete(immagine.exceptionOrNull())}"
-            bmp != null && !girata -> invito
+            bmp != null -> if (girata) invitoGirata else invito
             else -> null
         }
         if (avviso != null) Text(avviso, color = Oro3, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
