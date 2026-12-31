@@ -11,10 +11,10 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
- * Posizionamento delle sfere: copia di `BubbleLayout` di `appsphere-native`
- * senza il riquadro del totale, che qui non c'è. Decide solo dove stanno i
- * cerchi — nessuna regola sui dati — quindi una differenza fra le due copie si
- * vede e non sbaglia nessun conto.
+ * Posizionamento delle sfere: copia di `BubbleLayout` di `appsphere-native`.
+ * Decide solo dove stanno i cerchi — nessuna regola sui dati — quindi una
+ * differenza fra le due copie si vede e non sbaglia nessun conto. Una è voluta:
+ * da sotto il riquadro del totale qui si esce solo verso l'interno.
  */
 object BubbleLayout {
 
@@ -29,13 +29,28 @@ object BubbleLayout {
         val r: Float,
     )
 
+    /** Il rettangolo occupato dal riquadro del totale, in pixel. */
+    data class Pannello(val x: Float, val y: Float, val w: Float, val h: Float)
+
     /**
      * Diametro proporzionale al punteggio: `area = (score/maxScore) * MAX_AREA`,
      * con un minimo di 6 cm² perché la bolla resti toccabile anche a punteggio
      * zero. Identico al web, densità inclusa.
+     *
+     * ⚠️ **I «6 cm²» sono quelli del web, e il web non li misura col righello.**
+     * `sizeOf()` lavora in CSS px e li converte a 96 dpi — ma su Android un CSS
+     * px *è* un dp, e un dp è 1/160 di pollice: quei 6 cm² valgono in realtà
+     * ~2,1 cm² veri, cioè un pavimento di **104,5 dp** di diametro. Prendendo
+     * `160f` — la densità vera — il pavimento diventava di 6 cm² fisici, cioè
+     * **174 dp**: un terzo più largo, e su uno schermo da 393 dp ci finivano
+     * sopra quasi tutte le bolle. Il risultato era una home di cerchi tutti
+     * uguali, in cui 10 punti e 5952 differivano del 26 % invece che del 110 %,
+     * e la proporzionalità — che è tutto il senso delle bolle — non si vedeva
+     * più. Il fattore giusto è quindi quello del web, `96f`, non la densità
+     * dello schermo: qui si stanno convertendo dp, non centimetri.
      */
     fun diametro(punteggio: Int, punteggioMax: Int, densita: Float): Float {
-        val pxPerCm = densita * 96f / 2.54f   // il «cm» del web: 96 dp per pollice
+        val pxPerCm = densita * 96f / 2.54f       // il "cm" del web: 96 dp per pollice
         val areaMin = 6f * pxPerCm * pxPerCm
         val diametroMax = 220f * densita
         val areaMax = PI.toFloat() * (diametroMax / 2f) * (diametroMax / 2f)
@@ -75,11 +90,13 @@ object BubbleLayout {
      * Assesta le posizioni dopo il primo disegno: si separano le coppie che si
      * toccano finché nessuno si muove più (o dopo 300 giri).
      */
-    fun assesta(nodi: List<Nodo>, w: Float, h: Float) {
+    fun assesta(nodi: List<Nodo>, w: Float, h: Float, pannello: List<Pannello> = emptyList()) {
         repeat(300) {
             val prima = nodi.map { it.x to it.y }
             separaCoppie(nodi, fissato = null)
-            nodi.forEach { limita(it, w, h) }
+            // Prima il bordo dello schermo, poi il pannello: l'ultima parola è
+            // sua, altrimenti il limite lo rimetterebbe sotto il riquadro.
+            nodi.forEach { limita(it, w, h); scansaPannello(it, pannello) }
             val spostamento = nodi.mapIndexed { i, n ->
                 abs(n.x - prima[i].first) + abs(n.y - prima[i].second)
             }.sum()
@@ -102,10 +119,13 @@ object BubbleLayout {
         trascinato: Int,
         w: Float,
         h: Float,
+        pannello: List<Pannello> = emptyList(),
     ) {
         val dn = nodi.firstOrNull { it.indice == trascinato } ?: return
 
-        limita(dn, w, h)
+        // Anche la bolla in mano scansa il pannello, come nel web: il dito può
+        // portarla lì sopra, e il riquadro del totale resterebbe coperto.
+        scansaPannello(dn, pannello)
 
         repeat(8) {
             // ── Fase 1: si spostano gli altri, il trascinato sta fermo ──
@@ -118,6 +138,7 @@ object BubbleLayout {
                     nodi.forEach {
                         if (it.indice != trascinato) {
                             limita(it, w, h)
+                            scansaPannello(it, pannello)
                         }
                     }
                     val spostamento = nodi.mapIndexed { i, n ->
@@ -152,6 +173,7 @@ object BubbleLayout {
             dn.x += spintaX
             dn.y += spintaY
             limita(dn, w, h)
+            scansaPannello(dn, pannello)
             if (abs(dn.x - primaX) + abs(dn.y - primaY) < 0.01f) return
         }
     }
@@ -186,6 +208,43 @@ object BubbleLayout {
                 }
             }
         }
+    }
+
+    /**
+     * Sposta la bolla fuori dal riquadro del totale, se ci finisce sopra —
+     * `pushFromPanel` del web, caso limite compreso.
+     *
+     * Il caso normale è spingere il centro lontano dal punto più vicino del
+     * rettangolo. Quando invece il centro è **dentro** il rettangolo quella
+     * direzione non esiste (distanza zero): si esce da sopra o da destra, dal
+     * più vicino dei due.
+     */
+    private fun scansaPannello(n: Nodo, pannelli: List<Pannello>) {
+        pannelli.forEach { scansaPannello(n, it) }
+    }
+
+    private fun scansaPannello(n: Nodo, p: Pannello?) {
+        if (p == null) return
+        val vicinoX = n.x.coerceIn(p.x, max(p.x, p.x + p.w))
+        val vicinoY = n.y.coerceIn(p.y, max(p.y, p.y + p.h))
+        val dx = n.x - vicinoX
+        val dy = n.y - vicinoY
+        val distanza = hypot(dx, dy)
+        val minima = n.r + GAP
+        if (distanza >= minima) return
+
+        if (distanza > 0.001f) {
+            val fattore = (minima - distanza) / distanza
+            n.x += dx * fattore
+            n.y += dy * fattore
+            return
+        }
+
+        // Il riquadro sta nell'angolo in basso a sinistra: uscendo da quei due
+        // lati la sfera finirebbe fuori dallo schermo.
+        val destra = (p.x + p.w) - n.x
+        val sopra = n.y - p.y
+        if (destra < sopra) n.x = p.x + p.w + n.r + GAP else n.y = p.y - n.r - GAP
     }
 
     /** Tiene il centro dentro lo schermo, bordo e margine compresi. */

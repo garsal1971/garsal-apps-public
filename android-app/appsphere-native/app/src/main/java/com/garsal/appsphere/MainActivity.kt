@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -55,6 +57,7 @@ import com.garsal.appsphere.eventslog.EventsLogScreen
 import com.garsal.appsphere.frz.ForziereScreen
 import com.garsal.appsphere.finanza.FinanzaScreen
 import com.garsal.appsphere.home.HomeScreen
+import com.garsal.appsphere.home.HomeViewModel
 import com.garsal.appsphere.home.PortedApps
 import com.garsal.appsphere.home.Route
 import com.garsal.appsphere.memo.MemoScreen
@@ -66,6 +69,7 @@ import com.garsal.appsphere.notifiche.Push
 import com.garsal.appsphere.obiettivi.ObiettiviScreen
 import com.garsal.appsphere.obiettivi.PianoScreen
 import com.garsal.appsphere.peso.PesoScreen
+import com.garsal.appsphere.premi.PremiScreen
 import com.garsal.appsphere.piante.PianteScreen
 import com.garsal.appsphere.spuntiamola.SpuntiamolaScreen
 import com.garsal.appsphere.tafiri.TaFiriScreen
@@ -231,7 +235,7 @@ class MainActivity : FragmentActivity() {
             return
         }
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        if (PortedApps.perHtmlFile.values.any { it.route == rotta }) rottaChiesta.value = rotta
+        if (rotta == Route.PREMI || PortedApps.perHtmlFile.values.any { it.route == rotta }) rottaChiesta.value = rotta
     }
 
     /**
@@ -417,6 +421,17 @@ private fun Navigazione(activity: FragmentActivity) {
     NavHost(navController = nav, startDestination = Route.HOME) {
         composable(Route.HOME) {
             HomeScreen(onApriApp = { rotta -> nav.navigate(rotta) })
+        }
+        // Dalla home a bolle il catalogo si apre senza passare di qui.
+        composable(Route.PREMI) { qui ->
+            val casa: HomeViewModel = viewModel(remember(qui) { nav.getBackStackEntry(Route.HOME) })
+            val stato by casa.state.collectAsStateWithLifecycle()
+            fun esci() {
+                casa.ricaricaPuntiSpesi()
+                nav.popBackStack()
+            }
+            BackHandler { esci() }
+            PremiScreen(lordo = stato.totaleLordo, onIndietro = { esci() })
         }
         composable(Route.SPUNTIAMOLA) {
             SpuntiamolaScreen(onIndietro = { nav.popBackStack() })

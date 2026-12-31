@@ -39,6 +39,8 @@ private data class BollaSalvata(
 internal object CacheBolle {
     const val PREFS = "appsphere"
     const val CHIAVE = "bolle_cache"
+    const val LORDO = "totale_lordo"
+    const val SPESI = "punti_spesi"
 }
 
 data class HomeState(
@@ -376,6 +378,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 .putInt(CHIAVE_LORDO, lordo)
                 .putInt(CHIAVE_SPESI, spesi)
                 .apply()
+            SfereProvider.avvisa(getApplication())
         } catch (e: Exception) {
             Log.w("AppSphereHome", "cache bolle non salvata: ${e.message}")
         }
@@ -383,8 +386,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val CHIAVE_CACHE = CacheBolle.CHIAVE
-        const val CHIAVE_LORDO = "totale_lordo"
-        const val CHIAVE_SPESI = "punti_spesi"
+        const val CHIAVE_LORDO = CacheBolle.LORDO
+        const val CHIAVE_SPESI = CacheBolle.SPESI
 
         /** I 15 secondi di inattività dopo cui il widget si richiude (web: `captureTimeout`). */
         const val ATTESA_CATTURA = 15_000L

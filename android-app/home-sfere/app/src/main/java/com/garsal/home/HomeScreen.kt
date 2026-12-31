@@ -62,6 +62,7 @@ class Azioni(
     val salvaPosizioni: (Map<String, Pair<Float, Float>>) -> Unit,
     val scegliPerBarra: (Int, AppInstallata?) -> Unit,
     val mettiNelCassetto: (Sfera, Boolean) -> Unit,
+    val apriPremi: () -> Boolean,
 )
 
 @Composable
@@ -136,6 +137,7 @@ fun HomeScreen(stato: HomeState, tornaAlCentro: Int, azioni: Azioni) {
                         },
                         onSalvaPosizioni = azioni.salvaPosizioni,
                         onCassetto = azioni.mettiNelCassetto,
+                        onTotale = { if (!azioni.apriPremi()) avvisa("AppSphere nativa non si apre") },
                     )
                     else -> PaginaPreferite(
                         stato, tornaAlCentro, onApri = apriApp, onMetti = { daMettere = it }, azioni = azioni,

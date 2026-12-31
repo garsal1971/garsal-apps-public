@@ -3,6 +3,7 @@ package com.garsal.appsphere.home
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.MatrixCursor
@@ -45,9 +46,11 @@ class SfereProvider : ContentProvider() {
         val firma = ctx.packageManager.checkSignatures(Binder.getCallingUid(), Process.myUid())
         if (firma != PackageManager.SIGNATURE_MATCH) throw SecurityException("firma diversa")
 
+        val prefs = ctx.getSharedPreferences(CacheBolle.PREFS, Context.MODE_PRIVATE)
+        if (uri.lastPathSegment == "totale") return totale(prefs)
+
         val righe = MatrixCursor(COLONNE)
-        val grezzo = ctx.getSharedPreferences(CacheBolle.PREFS, Context.MODE_PRIVATE)
-            .getString(CacheBolle.CHIAVE, null) ?: return righe
+        val grezzo = prefs.getString(CacheBolle.CHIAVE, null) ?: return righe
         try {
             Json.parseToJsonElement(grezzo).jsonArray.map { it.jsonObject }.forEach { b ->
                 val file = b.getValue("htmlFile").jsonPrimitive.content
@@ -70,6 +73,17 @@ class SfereProvider : ContentProvider() {
         return righe
     }
 
+    /**
+     * Il numero del riquadro rosso della home (`HomeState.totaleNetto`), o
+     * nessuna riga se non è mai stato letto: uno zero sarebbe un punteggio.
+     * Quello delle app nascoste non esce di qui.
+     */
+    private fun totale(prefs: SharedPreferences) = MatrixCursor(arrayOf("totale")).apply {
+        if (prefs.contains(CacheBolle.LORDO)) addRow(
+            arrayOf<Any>(prefs.getInt(CacheBolle.LORDO, 0) - prefs.getInt(CacheBolle.SPESI, 0))
+        )
+    }
+
     override fun getType(uri: Uri) = "vnd.android.cursor.dir/vnd.garsal.sfera"
 
     // Sola lettura.
@@ -77,7 +91,11 @@ class SfereProvider : ContentProvider() {
     override fun delete(uri: Uri, s: String?, a: Array<out String>?) = 0
     override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<out String>?) = 0
 
-    private companion object {
-        val COLONNE = arrayOf("html_file", "nome", "punteggio", "mostra_punteggio", "colore", "route")
+    companion object {
+        /** Dice a «Home Sfere» che i numeri sono cambiati, anche se è già a schermo. */
+        fun avvisa(context: Context) = context.contentResolver
+            .notifyChange(Uri.parse("content://${context.packageName}.sfere"), null)
+
+        private val COLONNE = arrayOf("html_file", "nome", "punteggio", "mostra_punteggio", "colore", "route")
     }
 }

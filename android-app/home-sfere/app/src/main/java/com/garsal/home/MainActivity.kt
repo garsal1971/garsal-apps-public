@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
                         salvaPosizioni = vm::salvaPosizioni,
                         scegliPerBarra = vm::scegliPerBarra,
                         mettiNelCassetto = vm::mettiNelCassetto,
+                        apriPremi = vm::apriPremi,
                     ),
                 )
             }
