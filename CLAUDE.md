@@ -4226,6 +4226,9 @@ voce di cui parla, così resta leggibile anche quando quella voce non c'è più 
 
 ## Solstizio — una carta al giorno fino al prossimo solstizio o equinozio
 
+⚠️ **A schermo si chiama «Almanacco»** (v1.1.4: titolo e nome sotto l'icona). Pacchetto, cartella, APK, workflow,
+funzione e tabelle restano `solstizio` / `slz_*`: cambiarli ne farebbe un'altra app. Icone della barra in `ui/Icone.kt`.
+
 `android-app/solstizio/` è un **progetto Gradle standalone** (come `spese-in-giro/`),
 `applicationId` `com.garsal.solstizio`, APK `Solstizio-latest.apk` su R2, workflow
 `build-solstizio.yml`. Kotlin + Compose. **Fuori dalla suite**: niente login, niente Supabase,
