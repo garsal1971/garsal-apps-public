@@ -74,7 +74,9 @@ fun PaginaTutte(
     val trovate = remember(stato.app, ricerca) { cerca(stato.app, ricerca) }
     val griglia = rememberLazyGridState()
     // Cambiata la ricerca (o l'ordine) si riparte dall'alto, dove sta la più usata.
-    LaunchedEffect(trovate) { griglia.scrollToItem(0) }
+    // Conta l'ordine e non il resto: un'icona aggiornata non deve far saltare l'elenco.
+    val ordine = remember(trovate) { trovate.map { it.chiave } }
+    LaunchedEffect(ordine) { griglia.scrollToItem(0) }
 
     Pannello {
         OutlinedTextField(
