@@ -3422,6 +3422,16 @@ portafogli**, dal più grande. ⚠️ I numeri vengono da `computeHoldings` × `
 come nel dettaglio portafoglio (senza prezzo si ripiega sul costo); **fuori dossier, liquidità e
 portafogli a saldi** (crypto). Aggiungere un report = una voce in `REPORTS` più la sua funzione.
 
+### 👀 Sotto occhio (`fnz_watchlist`, Finanza v1.57.0)
+
+(1 gennaio 2027, `20270101200000_fnz_watchlist.sql`.) Investimenti → 👀: i titoli da seguire, anche non
+posseduti, con prezzo, variazione di oggi, variazione dall'inserimento, 3 mesi in miniatura e una nota; il
+tocco apre il grafico coi periodi. Solo web, senza avvisi né prezzo obiettivo (scelta di Salvatore).
+- ⚠️ **Ogni titolo è una riga di `fnz_products`**: un titolo nuovo nasce anche lì, perché `get-prices`
+  legge i simboli da quella tabella. Togliendolo dalla lista resta in Prodotti.
+- `prezzo_iniziale` (in euro) NULL = prezzo non ancora letto: lo scrive `completaWatchlist` al primo
+  prezzo trovato. ⚠️ Lo storico di un titolo nuovo comincia dal giorno in cui lo si aggiunge.
+
 ### 📥 Da confermare — le note informative di Directa (`fnz_pending_transactions`)
 
 (1 dicembre 2026, `20261201230000_fnz_pending_transactions.sql`, finanza.html v1.39.0,
