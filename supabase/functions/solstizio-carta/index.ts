@@ -1,5 +1,5 @@
 // ============================================================
-// solstizio-carta v1.3.0 — la carta del giorno dell'app Solstizio
+// solstizio-carta v1.3.1 — la carta del giorno dell'app Solstizio
 //
 // Chi la chiama: il job pg_cron 'solstizio-carta', ogni ora (solo service role).
 // Se la carta di oggi (ora di Roma) c'è già, recupera al più UN giorno mancante degli ultimi
@@ -18,6 +18,7 @@
 //    Cloudflare riparte, e prima il suo rifiuto riguarda ancora la quota di ieri.
 // ⚠️ {"prova": "<modello Alibaba>", "giorno"} disegna con Alibaba (stessa chiave di Qwen) UNA
 //    immagine in prova/ nel bucket, senza toccare slz_carte: serve a guardarne lo stile. Può costare.
+//    Con {"prova": "cloudflare"} la disegna Cloudflare (gratis): dice anche se la quota è sbloccata.
 //
 // Secrets: CLOUDFLARE_AI_TOKEN (permesso Workers AI), CLOUDFLARE_ACCOUNT_ID, DASHSCOPE_API_KEY.
 // ============================================================
@@ -27,7 +28,7 @@ import jpeg from 'npm:jpeg-js@0.4.4';
 import UPNG from 'npm:upng-js@2.1.0';
 import { giornoRoma, isoDi, type Meteo, numeroGiorno, scena } from './scena.ts';
 
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const DAL = '2027-01-01';
 const BUCKET = 'solstizio-carte';
 const MODELLO = '@cf/black-forest-labs/flux-2-klein-9b';
@@ -119,11 +120,12 @@ Deno.serve(async (req) => {
       if (!/^[a-z0-9.-]+$/.test(body.prova) || !/^\d{4}-\d{2}-\d{2}$/.test(body.giorno ?? '')) return json({ ok: false, error: 'prova non valida' }, 400);
       giorno = body.giorno!;
       const s = scena(giorno, await meteoDi(giorno));
-      const { img, tipo } = await disegnaAlibaba(body.prova, s.corto, s.seme);
+      const cf = body.prova === 'cloudflare';
+      const { img, tipo } = cf ? { img: await disegna(s.prompt, s.seme), tipo: 'image/jpeg' } : await disegnaAlibaba(body.prova, s.corto, s.seme);
       const percorso = `prova/${giorno}-${body.prova}-${Date.now().toString(36)}.${tipo === 'image/jpeg' ? 'jpg' : 'png'}`;
       const { error: ep } = await sb.storage.from(BUCKET).upload(percorso, img, { contentType: tipo });
       if (ep) throw new Error(`Storage: ${ep.message}`);
-      return json({ ok: true, version: VERSION, prova: body.prova, giorno, luogo: s.luogo, percorso, byte: img.length, lunghezza_prompt: s.corto.length });
+      return json({ ok: true, version: VERSION, prova: body.prova, giorno, luogo: s.luogo, percorso, byte: img.length, lunghezza_prompt: (cf ? s.prompt : s.corto).length });
     }
     if (body.pronta) {
       if (!/^prova\/[\w.-]+$/.test(body.pronta) || !/^\d{4}-\d{2}-\d{2}$/.test(body.giorno ?? '')) return json({ ok: false, error: 'pronta non valida' }, 400);
