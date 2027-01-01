@@ -4283,7 +4283,8 @@ nessuna bolla in `cm_apps`, icona propria (il rosone delle stagioni, non il marc
   - Una carta che c'è non si rifà, salvo `{"giorno", "forza": true}`: il percorso cambia, o i telefoni
     terrebbero la copia vecchia. `scena.ts` ha una copia di Meeus (`Astro.kt`) per i giorni degli eventi.
   - ⚠️ La cornice la disegna l'IA (la fa anche vietandola) ma **senza targhetta**: ci scriverebbe numeri
-    a caso. Coi giorni che mancano la mette l'app (`targhetta.webp`); i dorsi (`dorso_<stagione>.webp`)
+    a caso. La mette l'app (`targhetta.webp`): dal 2/1/2027 la data in grande («2 Gennaio») e sotto i giorni che
+    mancano (v1.1.9; la carta del 1° gennaio resta coi soli giorni); i dorsi (`dorso_<stagione>.webp`)
     sono fissi, con «Bologna» e l'anno scritti dall'app in Federo (licenza OFL). ⚠️ Quelle scritte seguono la
     larghezza della carta e non i caratteri di sistema; le stesse cose sono ripetute fuori in testo normale.
   - L'app (`CarteBologna.kt`) tiene copia di elenco e immagini. Nella carta aperta (v1.1.8) fronte e dorso hanno tutto nello stesso punto:
