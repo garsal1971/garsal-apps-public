@@ -4,7 +4,7 @@
 // targhetta: dentro ci scriverebbe numeri a caso. La targhetta coi giorni la mette l'app.
 
 export type Meteo = { codice: number | null; min: number | null; max: number | null; media: number | null; nuvole: number | null; neve: number | null };
-export type Scena = { luogo: string; didascalia: string; prompt: string; seme: number };
+export type Scena = { luogo: string; didascalia: string; prompt: string; corto: string; seme: number };
 type Luogo = { nome: string; en: string; interno?: boolean };
 
 export const LUOGHI: Luogo[] = [
@@ -217,7 +217,15 @@ export function scena(giorno: string, m: Meteo): Scena {
     `Subject: ${luogo.en}. ` + (f ? `Occasion: ${f.en}. ` : '') + `Time: ${luce[ora]}. ` + (tEn ? `Weather: ${tEn}. ` : '') + senzaNeve + freddo + caldo +
     ` Season: ${natura}. ` + (f ? '' : `One small surprise detail: ${dEn}. `) +
     `Vertical composition, the main building centred in the middle of the picture, sky above, quiet foreground at the bottom. The border has no plaque and no label. No people in the foreground. No text, no letters, no numbers, no signs, no signature.`;
+  // Per Alibaba, che legge circa 800 caratteri e taglia il resto: le stesse cose in meno parole, e
+  // dette in positivo — il suo modello tende a disegnare quel che gli si chiede di non disegnare.
+  const naturaCorta = senzaNeve ? natura.replace(/hoarfrost( and |, )?/, '') : natura;
+  // In coda sta quel che si può perdere: cornice per intero, stagione e dettaglio.
+  const corto = [`Art Nouveau poster illustration, bold contour lines, whiplash curves, flat harmonious colours, antique gold. Vertical, main building centred, quiet empty foreground, slim ornate border touching the image edges`,
+    `Subject: ${luogo.en}`, f && `Occasion: ${f.en}`, `Time: ${luce[ora]}`, tEn && `Weather: ${tEn}`,
+    senzaNeve && 'Bare dry grey stone ground, clean dark roofs', freddo.trim().replace(/\.$/, ''), caldo.trim().replace(/\.$/, ''),
+    `Border: ${cornice}`, `Season: ${naturaCorta}`, !f && `Small detail: ${dEn}`].filter(Boolean).join('. ') + '.';
   const did = [f ? f.nome[0].toUpperCase() + f.nome.slice(1) : null, oraIt[ora], tIt || null, ora === 'notte' && !coperto ? l.nome : null, f ? null : `con ${dIt}`].filter(Boolean).join(' · ');
-  return { luogo: luogo.nome, didascalia: did[0].toUpperCase() + did.slice(1), prompt, seme };
+  return { luogo: luogo.nome, didascalia: did[0].toUpperCase() + did.slice(1), prompt, corto, seme };
 }
 export { g as numeroGiorno, iso as isoDi };

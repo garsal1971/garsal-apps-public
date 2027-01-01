@@ -4280,6 +4280,12 @@ nessuna bolla in `cm_apps`, icona propria (il rosone delle stagioni, non il marc
   Secrets `CLOUDFLARE_AI_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
   - ⚠️ Piano gratuito: 10.000 neuroni al giorno, ~1.400 a carta; a quota finita dà l'errore 4006 e non
     addebita. I giorni mancanti si recuperano fino a 7 indietro, uno per giro. ~0,9 MB a immagine.
+  - 🇨🇳 **Alibaba è la riserva** (v1.2.0, 1° gennaio 2027: Cloudflare dava 429 «quota finita» anche ore dopo il
+    reset): se Cloudflare rifiuta disegna `z-image-turbo` con la chiave di Qwen (`DASHSCOPE_API_KEY`), circa 1,5
+    centesimi a immagine a credito finito. Al più **una sua carta al giorno** e 3 tentativi per carta. Ha un
+    prompt suo (`scena().corto`, sotto gli 800 caratteri: il resto lo taglia) e il PNG si salva in JPEG.
+  - `{"prova": "z-image-turbo", "giorno"}` disegna in `prova/` senza toccare le carte; `{"pronta": "prova/…",
+    "giorno"}` la mette in `pronte/<giorno>`, che quel giorno vince su tutte e due le IA.
   - Una carta che c'è non si rifà, salvo `{"giorno", "forza": true}`: il percorso cambia, o i telefoni
     terrebbero la copia vecchia. `scena.ts` ha una copia di Meeus (`Astro.kt`) per i giorni degli eventi.
   - ⚠️ La cornice la disegna l'IA (la fa anche vietandola) ma **senza targhetta**: ci scriverebbe numeri
