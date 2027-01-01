@@ -1476,6 +1476,11 @@ esponenziali di **peso**, **massa grassa (kg)** e **% di grasso**, più il loro 
   oggi compreso. Prima era esponenziale (α = 2/(N+1)) coi giorni senza pesata stimati col trend.
   Le colonne si chiamano ancora `ema_*` di proposito: cambia il calcolo, non la tabella, e web,
   nativo e `ps_punti` leggono le stesse colonne.
+- ⚠️ **La media riparte dall'inizio della dieta** (1 gennaio 2027,
+  `20270101180000_ps_media_mobile_da_inizio_dieta.sql`, web v4.26.9): la finestra di N giorni non
+  scende mai sotto lo `start_date` dell'obiettivo, quindi il primo giorno vale la sola pesata di quel
+  giorno. Solo per gli obiettivi che iniziano dall'1/1/2027, aperti o chiusi: quelli di prima restano
+  com'erano. `trg_ps_objectives_ema` rifà le medie quando un obiettivo nasce, si sposta o si elimina.
 - **N** sta in `cm_settings`, chiave `ps_ema_days` (di partenza 7, fra 2 e 90). Si cambia da
   ⚙️ Impostazioni, che poi chiama `ps_ema_ricalcola`.
 - **Un giorno senza pesata non si stima**: la sua media è quella delle pesate della finestra, e
