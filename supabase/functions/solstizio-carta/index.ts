@@ -1,5 +1,5 @@
 // ============================================================
-// solstizio-carta v1.1.0 — la carta del giorno dell'app Solstizio
+// solstizio-carta v1.2.0 — la carta del giorno dell'app Solstizio
 //
 // Chi la chiama: il job pg_cron 'solstizio-carta', ogni ora (solo service role).
 // Se la carta di oggi (ora di Roma) c'è già, recupera al più UN giorno mancante degli ultimi
@@ -10,6 +10,10 @@
 //    A quota finita Cloudflare risponde con un errore (4006) e non addebita: si riprova dopo.
 // ⚠️ Una carta che c'è non si rifà mai, salvo {"giorno": "AAAA-MM-GG", "forza": true}.
 //
+// ⚠️ Se Cloudflare rifiuta disegna ALIBABA (Z-Image, stessa chiave di Qwen), che può costare circa
+//    1,5 centesimi: al più UNA sua carta al giorno, e mai più di 3 tentativi per carta.
+// ⚠️ Un'immagine in pronte/<giorno>.* nel bucket vince su tutte e non costa niente. Ce la mette
+//    {"pronta": "prova/…", "giorno"}.
 // ⚠️ {"prova": "<modello Alibaba>", "giorno"} disegna con Alibaba (stessa chiave di Qwen) UNA
 //    immagine in prova/ nel bucket, senza toccare slz_carte: serve a guardarne lo stile. Può costare.
 //
@@ -17,12 +21,16 @@
 // ============================================================
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import jpeg from 'npm:jpeg-js@0.4.4';
+import UPNG from 'npm:upng-js@2.1.0';
 import { giornoRoma, isoDi, type Meteo, numeroGiorno, scena } from './scena.ts';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const DAL = '2027-01-01';
 const BUCKET = 'solstizio-carte';
 const MODELLO = '@cf/black-forest-labs/flux-2-klein-9b';
+const ALIBABA = 'z-image-turbo';
+const MAX_ALIBABA = 3;
 const MAX_TENTATIVI = 8;   // per giorno: un prompt rifiutato non deve consumare la quota all'infinito
 
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
@@ -78,10 +86,24 @@ async function disegnaAlibaba(modello: string, prompt: string, seme: number): Pr
   });
   const j = await r.json().catch(() => null);
   const url = j?.output?.choices?.[0]?.message?.content?.find((c: { image?: string }) => c.image)?.image;
-  if (!url) throw new Error(`Alibaba HTTP ${r.status}: ${j?.code ?? ''} ${j?.message ?? 'risposta senza immagine'}`);
+  if (!url) {
+    const e = new Error(`Alibaba HTTP ${r.status}: ${j?.code ?? ''} ${j?.message ?? 'risposta senza immagine'}`);
+    (e as Error & { esterno?: boolean }).esterno = [401, 403, 429].includes(r.status) || r.status >= 500 || j?.code === 'Arrearage';
+    throw e;
+  }
   const f = await fetch(url, { signal: AbortSignal.timeout(30000) });
   if (!f.ok) throw new Error(`Alibaba, immagine: HTTP ${f.status}`);
-  return { img: new Uint8Array(await f.arrayBuffer()), tipo: (f.headers.get('content-type') || 'image/png').split(';')[0] };
+  return inJpeg(new Uint8Array(await f.arrayBuffer()));
+}
+
+// Alibaba dà PNG da 2 MB: in JPEG sono 0,4, e lo spazio del bucket è contato.
+function inJpeg(img: Uint8Array): { img: Uint8Array; tipo: string } {
+  if (img[0] !== 0x89) return { img, tipo: 'image/jpeg' };
+  try {
+    const p = UPNG.decode(img.slice().buffer);
+    const o = jpeg.encode({ data: new Uint8Array(UPNG.toRGBA8(p)[0]), width: p.width, height: p.height }, 88);
+    return { img: new Uint8Array(o.data), tipo: 'image/jpeg' };
+  } catch (e) { console.error('conversione in JPEG', e); return { img, tipo: 'image/png' }; }
 }
 
 Deno.serve(async (req) => {
@@ -89,17 +111,27 @@ Deno.serve(async (req) => {
   let giorno = '';
   try {
     const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const body = await req.json().catch(() => ({})) as { giorno?: string; forza?: boolean; prova?: string };
+    const body = await req.json().catch(() => ({})) as { giorno?: string; forza?: boolean; prova?: string; pronta?: string };
     const oggi = giornoRoma(new Date());
     if (body.prova) {
       if (!/^[a-z0-9.-]+$/.test(body.prova) || !/^\d{4}-\d{2}-\d{2}$/.test(body.giorno ?? '')) return json({ ok: false, error: 'prova non valida' }, 400);
       giorno = body.giorno!;
       const s = scena(giorno, await meteoDi(giorno));
-      const { img, tipo } = await disegnaAlibaba(body.prova, s.prompt, s.seme);
+      const { img, tipo } = await disegnaAlibaba(body.prova, s.corto, s.seme);
       const percorso = `prova/${giorno}-${body.prova}-${Date.now().toString(36)}.${tipo === 'image/jpeg' ? 'jpg' : 'png'}`;
       const { error: ep } = await sb.storage.from(BUCKET).upload(percorso, img, { contentType: tipo });
       if (ep) throw new Error(`Storage: ${ep.message}`);
-      return json({ ok: true, version: VERSION, prova: body.prova, giorno, luogo: s.luogo, percorso, byte: img.length, lunghezza_prompt: s.prompt.length });
+      return json({ ok: true, version: VERSION, prova: body.prova, giorno, luogo: s.luogo, percorso, byte: img.length, lunghezza_prompt: s.corto.length });
+    }
+    if (body.pronta) {
+      if (!/^prova\/[\w.-]+$/.test(body.pronta) || !/^\d{4}-\d{2}-\d{2}$/.test(body.giorno ?? '')) return json({ ok: false, error: 'pronta non valida' }, 400);
+      const { data: f, error: ef } = await sb.storage.from(BUCKET).download(body.pronta);
+      if (ef || !f) throw new Error(`Storage: ${ef?.message ?? 'file mancante'}`);
+      const { img, tipo } = inJpeg(new Uint8Array(await f.arrayBuffer()));
+      const percorso = `pronte/${body.giorno}.${tipo === 'image/jpeg' ? 'jpg' : 'png'}`;
+      const { error: ep } = await sb.storage.from(BUCKET).upload(percorso, img, { contentType: tipo, upsert: true });
+      if (ep) throw new Error(`Storage: ${ep.message}`);
+      return json({ ok: true, version: VERSION, percorso, byte: img.length });
     }
     if (body.giorno && (!/^\d{4}-\d{2}-\d{2}$/.test(body.giorno) || body.giorno > oggi)) return json({ ok: false, error: 'giorno non valido' }, 400);
     const candidati = body.giorno ? [body.giorno] : [...Array(8)].map((_, i) => isoDi(numeroGiorno(oggi) - i)).filter((d) => d >= DAL);
@@ -120,22 +152,45 @@ Deno.serve(async (req) => {
     const tentativi = riga(giorno)?.tentativi ?? 0;
     const s = scena(giorno, meteo ?? { codice: null, min: null, max: null, media: null, nuvole: null, neve: null });
     const base = { giorno, luogo: s.luogo, didascalia: s.didascalia, meteo, prompt: s.prompt, modello: MODELLO };
-    let img: Uint8Array;
-    // Ogni nuovo tentativo cambia seme: rifare lo stesso darebbe la stessa immagine.
-    try { img = await disegna(s.prompt, s.seme + (body.forza ? Date.now() % 100000 : tentativi)); }
-    catch (e) {
-      if (!(e as { esterno?: boolean }).esterno && !riga(giorno)?.percorso) await sb.from('slz_carte').upsert({ ...base, tentativi: tentativi + 1 });
-      throw e;
+    let img: Uint8Array | null = null, tipo = 'image/jpeg';
+    const { data: pronte } = body.forza ? { data: null } : await sb.storage.from(BUCKET).list('pronte', { search: giorno });
+    if (pronte?.length) {
+      const { data: f } = await sb.storage.from(BUCKET).download(`pronte/${pronte[0].name}`);
+      if (f) { img = new Uint8Array(await f.arrayBuffer()); tipo = pronte[0].name.endsWith('.png') ? 'image/png' : tipo; base.modello = 'pronta'; }
+    }
+    if (!img) {
+      // Ogni nuovo tentativo cambia seme: rifare lo stesso darebbe la stessa immagine.
+      const seme = s.seme + (body.forza ? Date.now() % 100000 : tentativi);
+      try { img = await disegna(s.prompt, seme); }
+      catch (e1) {
+        let esterno = !!(e1 as { esterno?: boolean }).esterno, motivo = (e1 as Error).message;
+        const { data: sue, error: es } = await sb.from('slz_carte').select('creata_il').eq('modello', ALIBABA).not('percorso', 'is', null).order('creata_il', { ascending: false }).limit(1);
+        const gia = !!es || (!!sue?.length && giornoRoma(new Date(sue[0].creata_il)) === oggi);
+        if (gia) motivo += ' | Alibaba: una carta al giorno, già fatta';
+        else if (tentativi >= MAX_ALIBABA) motivo += ' | Alibaba: tentativi finiti';
+        else {
+          try {
+            ({ img, tipo } = await disegnaAlibaba(ALIBABA, s.corto, seme));
+            base.modello = ALIBABA; base.prompt = s.corto;
+            // L'immagine è già pagata: il tentativo si conta prima, o un guasto qui sotto la rifarebbe ogni ora.
+            await sb.from('slz_carte').upsert({ ...base, tentativi: tentativi + 1 });
+          } catch (e2) { motivo += ` | ${(e2 as Error).message}`; esterno = esterno && !!(e2 as { esterno?: boolean }).esterno; }
+        }
+        if (!img) {
+          if (!esterno && !riga(giorno)?.percorso) await sb.from('slz_carte').upsert({ ...base, tentativi: tentativi + 1 });
+          throw new Error(motivo);
+        }
+      }
     }
     // Il nome cambia a ogni disegno: i telefoni tengono le immagini in copia per nome.
-    const percorso = `${giorno.slice(0, 4)}/${giorno}-${Date.now().toString(36)}.jpg`;
-    const { error: eu } = await sb.storage.from(BUCKET).upload(percorso, img, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    const percorso = `${giorno.slice(0, 4)}/${giorno}-${Date.now().toString(36)}.${tipo === 'image/png' ? 'png' : 'jpg'}`;
+    const { error: eu } = await sb.storage.from(BUCKET).upload(percorso, img, { contentType: tipo, cacheControl: '31536000' });
     if (eu) throw new Error(`Storage: ${eu.message}`);
     const { error: er } = await sb.from('slz_carte').upsert({ ...base, percorso, tentativi: tentativi + 1, creata_il: new Date().toISOString() });
     if (er) { await sb.storage.from(BUCKET).remove([percorso]); throw new Error(er.message); }
     const vecchio = riga(giorno)?.percorso;
     if (vecchio) await sb.storage.from(BUCKET).remove([vecchio]);
-    return json({ ok: true, version: VERSION, giorno, luogo: s.luogo, didascalia: s.didascalia, percorso, byte: img.length });
+    return json({ ok: true, version: VERSION, giorno, luogo: s.luogo, didascalia: s.didascalia, modello: base.modello, percorso, byte: img.length });
   } catch (e) {
     console.error(giorno, e);
     return json({ ok: false, version: VERSION, giorno, error: (e as Error).message }, 500);
