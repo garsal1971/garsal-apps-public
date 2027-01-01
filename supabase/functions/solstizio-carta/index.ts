@@ -1,5 +1,5 @@
 // ============================================================
-// solstizio-carta v1.2.0 — la carta del giorno dell'app Solstizio
+// solstizio-carta v1.3.0 — la carta del giorno dell'app Solstizio
 //
 // Chi la chiama: il job pg_cron 'solstizio-carta', ogni ora (solo service role).
 // Se la carta di oggi (ora di Roma) c'è già, recupera al più UN giorno mancante degli ultimi
@@ -12,8 +12,10 @@
 //
 // ⚠️ Se Cloudflare rifiuta disegna ALIBABA (Z-Image, stessa chiave di Qwen), che può costare circa
 //    1,5 centesimi: al più UNA sua carta al giorno, e mai più di 3 tentativi per carta.
-// ⚠️ Un'immagine in pronte/<giorno>.* nel bucket vince su tutte e non costa niente. Ce la mette
-//    {"pronta": "prova/…", "giorno"}.
+// ⚠️ Un'immagine in pronte/<giorno>.* nel bucket è la prima riserva: si usa se Cloudflare rifiuta,
+//    prima di Alibaba, e non costa niente. Ce la mette {"pronta": "prova/…", "giorno"}.
+// ⚠️ Le riserve aspettano la mezzanotte UTC (l'una a Roma, le due d'estate): è lì che la quota di
+//    Cloudflare riparte, e prima il suo rifiuto riguarda ancora la quota di ieri.
 // ⚠️ {"prova": "<modello Alibaba>", "giorno"} disegna con Alibaba (stessa chiave di Qwen) UNA
 //    immagine in prova/ nel bucket, senza toccare slz_carte: serve a guardarne lo stile. Può costare.
 //
@@ -25,7 +27,7 @@ import jpeg from 'npm:jpeg-js@0.4.4';
 import UPNG from 'npm:upng-js@2.1.0';
 import { giornoRoma, isoDi, type Meteo, numeroGiorno, scena } from './scena.ts';
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const DAL = '2027-01-01';
 const BUCKET = 'solstizio-carte';
 const MODELLO = '@cf/black-forest-labs/flux-2-klein-9b';
@@ -153,20 +155,23 @@ Deno.serve(async (req) => {
     const s = scena(giorno, meteo ?? { codice: null, min: null, max: null, media: null, nuvole: null, neve: null });
     const base = { giorno, luogo: s.luogo, didascalia: s.didascalia, meteo, prompt: s.prompt, modello: MODELLO };
     let img: Uint8Array | null = null, tipo = 'image/jpeg';
-    const { data: pronte } = body.forza ? { data: null } : await sb.storage.from(BUCKET).list('pronte', { search: giorno });
-    if (pronte?.length) {
-      const { data: f } = await sb.storage.from(BUCKET).download(`pronte/${pronte[0].name}`);
-      if (f) { img = new Uint8Array(await f.arrayBuffer()); tipo = pronte[0].name.endsWith('.png') ? 'image/png' : tipo; base.modello = 'pronta'; }
-    }
-    if (!img) {
+    {
       // Ogni nuovo tentativo cambia seme: rifare lo stesso darebbe la stessa immagine.
       const seme = s.seme + (body.forza ? Date.now() % 100000 : tentativi);
       try { img = await disegna(s.prompt, seme); }
       catch (e1) {
         let esterno = !!(e1 as { esterno?: boolean }).esterno, motivo = (e1 as Error).message;
+        const attesa = !body.forza && new Date().toISOString().slice(0, 10) < giorno;
+        if (!attesa && !body.forza) {
+          const { data: pronte } = await sb.storage.from(BUCKET).list('pronte', { search: giorno });
+          const { data: f } = pronte?.length ? await sb.storage.from(BUCKET).download(`pronte/${pronte[0].name}`) : { data: null };
+          if (f) { img = new Uint8Array(await f.arrayBuffer()); tipo = pronte![0].name.endsWith('.png') ? 'image/png' : tipo; base.modello = 'pronta'; }
+        }
         const { data: sue, error: es } = await sb.from('slz_carte').select('creata_il').eq('modello', ALIBABA).not('percorso', 'is', null).order('creata_il', { ascending: false }).limit(1);
         const gia = !!es || (!!sue?.length && giornoRoma(new Date(sue[0].creata_il)) === oggi);
-        if (gia) motivo += ' | Alibaba: una carta al giorno, già fatta';
+        if (attesa) motivo += ' | riserve: si aspetta la quota nuova di Cloudflare';
+        else if (img) console.log(giorno, 'uso la pronta:', motivo);
+        else if (gia) motivo += ' | Alibaba: una carta al giorno, già fatta';
         else if (tentativi >= MAX_ALIBABA) motivo += ' | Alibaba: tentativi finiti';
         else {
           try {

@@ -4285,7 +4285,9 @@ nessuna bolla in `cm_apps`, icona propria (il rosone delle stagioni, non il marc
     centesimi a immagine a credito finito. Al più **una sua carta al giorno** e 3 tentativi per carta. Ha un
     prompt suo (`scena().corto`, sotto gli 800 caratteri: il resto lo taglia) e il PNG si salva in JPEG.
   - `{"prova": "z-image-turbo", "giorno"}` disegna in `prova/` senza toccare le carte; `{"pronta": "prova/…",
-    "giorno"}` la mette in `pronte/<giorno>`, che quel giorno vince su tutte e due le IA.
+    "giorno"}` la mette in `pronte/<giorno>`, usata quel giorno se Cloudflare rifiuta, prima di Alibaba.
+  - ⚠️ Pronta e Alibaba aspettano la **mezzanotte UTC** del giorno della carta (l'una a Roma), quando riparte la
+    quota di Cloudflare: una carta di riserva nasce quindi dopo l'una e non a mezzanotte.
   - Una carta che c'è non si rifà, salvo `{"giorno", "forza": true}`: il percorso cambia, o i telefoni
     terrebbero la copia vecchia. `scena.ts` ha una copia di Meeus (`Astro.kt`) per i giorni degli eventi.
   - ⚠️ La cornice la disegna l'IA (la fa anche vietandola) ma **senza targhetta**: ci scriverebbe numeri
