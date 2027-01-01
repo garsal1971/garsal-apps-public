@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "5.24.0"; // 1ANT (Anthropic) fissato su Yahoo ANT (Nasdaq, USD→EUR); TAO (Bittensor) nella mappa CoinGecko; bilancio di tempo (niente 504), cambi da Yahoo; simboli in parallelo, fonte ricordata (source/source_ref), TD a turni, timeout; fonte per tipo: BTPi→SoldiOnline, BTP→rendimentibtp, ETF→JustETF(HTML)/Yahoo/Investing, crypto→CoinGecko(batch)+Coinbase, azioni→TD/GoogleFinance
+const VERSION = "5.24.1"; // Yahoo in pence (GBp/GBX) diviso 100; 1ANT (Anthropic) fissato su Yahoo ANT (Nasdaq, USD→EUR); TAO (Bittensor) nella mappa CoinGecko; bilancio di tempo (niente 504), cambi da Yahoo; simboli in parallelo, fonte ricordata (source/source_ref), TD a turni, timeout; fonte per tipo: BTPi→SoldiOnline, BTP→rendimentibtp, ETF→JustETF(HTML)/Yahoo/Investing, crypto→CoinGecko(batch)+Coinbase, azioni→TD/GoogleFinance
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -526,6 +526,19 @@ async function fetchJustEtfHtmlPrice(
 
 // ── Yahoo Finance scraper ─────────────────────────────────────────────────
 
+// Londra quota molti titoli in pence, che Yahoo chiama `GBp` (e altri `GBX`). Con un
+// semplice toUpperCase() diventano `GBP`, cioè sterline: prezzo 100 volte più alto.
+// Il confronto va fatto PRIMA di mettere in maiuscolo.
+function penceInSterline(
+  price: number | null, valuta: string | null | undefined,
+): { price: number | null; currency: string } {
+  const v = (valuta ?? "").trim();
+  if (v === "GBp" || v.toUpperCase() === "GBX") {
+    return { price: price === null ? null : price / 100, currency: "GBP" };
+  }
+  return { price, currency: v.toUpperCase() };
+}
+
 // Searches the ISIN on Yahoo Finance, then fetches the quote.
 // Preferred for EU ETFs (LU/IE ISINs): returns price only if currency is EUR.
 async function fetchYahooFinanceByIsin(
@@ -594,8 +607,8 @@ async function fetchYahooQuoteEur(
       return null;
     }
 
-    const price = parseNumber(meta.regularMarketPrice ?? meta.chartPreviousClose);
-    const currency = (meta.currency as string ?? "").toUpperCase();
+    const { price, currency } = penceInSterline(
+      parseNumber(meta.regularMarketPrice ?? meta.chartPreviousClose), meta.currency as string);
 
     if (price === null || price <= 0) {
       dbLog(dbEntries, "WARN", `Yahoo Finance: invalid price for ${ySymbol}`, { isin, symbol: ySymbol, price }, requestId);
@@ -650,8 +663,8 @@ async function fetchYahooFinanceByTicker(
       dbLog(dbEntries, "WARN", `Yahoo Finance direct: no meta for ${yTicker}`, { yTicker }, requestId);
       return null;
     }
-    const price = parseNumber(meta.regularMarketPrice ?? meta.chartPreviousClose);
-    const currency = ((meta.currency as string) ?? "").toUpperCase();
+    const { price, currency } = penceInSterline(
+      parseNumber(meta.regularMarketPrice ?? meta.chartPreviousClose), meta.currency as string);
     if (price === null || price <= 0) {
       dbLog(dbEntries, "WARN", `Yahoo Finance direct: invalid price for ${yTicker}`, { yTicker, price }, requestId);
       return null;

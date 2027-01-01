@@ -2920,6 +2920,11 @@ Aggiungendo una fonte nuova: il prezzo va restituito e passato a `pushPrice()`, 
 `rows` a mano — e prima di fidarsi di un campo JSON conviene guardare **cosa misura**, non come
 si chiama.
 
+⚠️ **Londra quota in pence** (v5.24.1, 1 gennaio 2027): Yahoo scrive `GBp`, che in maiuscolo diventa
+`GBP`, cioè sterline, e il prezzo usciva 100 volte più alto (INRG, letto da `INRG.L`). Le due letture da
+Yahoo passano da `penceInSterline()`, che guarda la valuta **prima** di metterla in maiuscolo. Il
+controllo del 50 % non aiuta su un titolo nuovo: senza un prezzo di prima non ha con cosa confrontare.
+
 ### ⚡ get-prices v5.21+: fonte ricordata, simboli in parallelo
 
 - **`fnz_price_cache.source` / `source_ref`** (`20261007220000_fnz_price_cache_fonte.sql`):
