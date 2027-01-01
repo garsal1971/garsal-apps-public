@@ -59,11 +59,13 @@ import com.garsal.solstizio.Periodo
 import com.garsal.solstizio.R
 import com.garsal.solstizio.TipoEvento
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /*
  * La carta di Bologna: l'immagine arriva dal server già con la sua cornice Art Nouveau; l'app ci
- * mette sopra la targhetta coi giorni che mancano. Il dorso ha il simbolo della stagione e
+ * mette sopra la targhetta con la data e i giorni che mancano. Il dorso ha il simbolo della stagione e
  * «Bologna» con l'anno.
  */
 
@@ -113,20 +115,26 @@ internal fun DorsoBologna(giorno: LocalDate, periodo: Periodo, modifier: Modifie
     }
 }
 
-/** I giorni che mancano, sulla targhetta. */
-private fun scritteTarghetta(giorno: LocalDate, periodo: Periodo): Pair<String, String> {
+/** La carta di Capodanno 2027 è nata coi soli giorni sulla targhetta, e resta così. */
+private val DATA_DAL = LocalDate.of(2027, 1, 2)
+private val GIORNO_MESE = DateTimeFormatter.ofPattern("d MMMM", Locale.ITALIAN)
+
+/** La targhetta: in grande la data della carta («2 Gennaio»), sotto i giorni che mancano. */
+private class Targhetta(val sopra: String, val sotto: String, val altaSotto: Float)
+
+private fun targhetta(giorno: LocalDate, periodo: Periodo): Targhetta {
     val n = ChronoUnit.DAYS.between(giorno, periodo.ultimo)
     val t = periodo.prossimo.tipo
-    return when (n) {
-        0L -> "Oggi" to "comincia l'${t.stagione}".replace("l'primavera", "la primavera")
-        1L -> "1 giorno" to t.verso
-        else -> "$n giorni" to t.verso
-    }
+    val giorni = if (n == 1L) "1 giorno" else "$n giorni"
+    if (giorno < DATA_DAL) return Targhetta(giorni, t.verso, 0.052f)
+    val data = GIORNO_MESE.format(giorno).split(" ").joinToString(" ") { p -> p.replaceFirstChar { it.uppercase() } }
+    val inizio = "Oggi comincia l'${t.stagione}".replace("l'primavera", "la primavera")
+    return Targhetta(data, if (n == 0L) inizio else "$giorni ${t.verso}", 0.043f)
 }
 
 @Composable
 internal fun FronteBologna(carta: CartaBologna, periodo: Periodo, immagine: Bitmap, modifier: Modifier = Modifier) {
-    val (sopra, sotto) = scritteTarghetta(carta.giorno, periodo)
+    val t = targhetta(carta.giorno, periodo)
     BoxWithConstraints(modifier.aspectRatio(2f / 3f)) {
         val w = maxWidth
         Image(remember(immagine) { immagine.asImageBitmap() }, "${carta.luogo}. ${carta.didascalia}",
@@ -135,8 +143,8 @@ internal fun FronteBologna(carta: CartaBologna, periodo: Periodo, immagine: Bitm
             contentAlignment = Alignment.Center) {
             Image(painterResource(R.drawable.targhetta), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Scritta(sopra, w * 0.085f, Inchiostro)
-                Scritta(sotto, w * 0.052f, OroScuro)
+                Scritta(t.sopra, w * 0.085f, Inchiostro)
+                Scritta(t.sotto, w * t.altaSotto, OroScuro)
             }
         }
     }
