@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Peso e Calorie v4.26.8</title>
+  <title>Peso e Calorie v4.26.9</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -1903,8 +1903,8 @@
            qui), non perché si contino le funzioni aggiunte. */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-        var APP_VERSION = 'v4.26.8';
-        var BUILD_TIME  = '2026-12-21T23:32:00Z';
+        var APP_VERSION = 'v4.26.9';
+        var BUILD_TIME  = '2027-01-01T16:40:00Z';
 
         // Estrae "YYYY-MM-DD" nell'ora locale (evita il bug UTC a mezzanotte)
         function localDateStr(d) {
@@ -10786,6 +10786,7 @@ function renderImpostazioni() {
       <input class="form-input" id="ema-giorni" type="number" min="2" max="90" step="1" value="${nEma}" style="max-width:8rem" />
       <div class="form-hint">Media mobile semplice: la media delle pesate degli ultimi N giorni
         (oggi compreso), che pesano tutte uguale.
+        All'inizio di una dieta la media <strong>riparte da capo</strong>: le pesate di prima non contano.
         Il valore di un giorno è l'<strong>ultima pesata</strong> della giornata; un giorno senza pesata
         non si stima, e senza nessuna pesata negli ultimi N giorni la media non c'è.
         Sugli obiettivi sulla massa grassa i punti si danno sulla media della massa grassa,
