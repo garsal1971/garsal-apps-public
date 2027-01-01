@@ -1,5 +1,5 @@
 // ============================================================
-// solstizio-carta v1.3.1 — la carta del giorno dell'app Solstizio
+// solstizio-carta v1.3.2 — la carta del giorno dell'app Solstizio
 //
 // Chi la chiama: il job pg_cron 'solstizio-carta', ogni ora (solo service role).
 // Se la carta di oggi (ora di Roma) c'è già, recupera al più UN giorno mancante degli ultimi
@@ -14,6 +14,7 @@
 //    1,5 centesimi: al più UNA sua carta al giorno, e mai più di 3 tentativi per carta.
 // ⚠️ Un'immagine in pronte/<giorno>.* nel bucket è la prima riserva: si usa se Cloudflare rifiuta,
 //    prima di Alibaba, e non costa niente. Ce la mette {"pronta": "prova/…", "giorno"}.
+//    Con "fissa": true va in fisse/<giorno>.*: quel giorno esce lei, senza chiedere a nessuna IA.
 // ⚠️ Le riserve aspettano la mezzanotte UTC (l'una a Roma, le due d'estate): è lì che la quota di
 //    Cloudflare riparte, e prima il suo rifiuto riguarda ancora la quota di ieri.
 // ⚠️ {"prova": "<modello Alibaba>", "giorno"} disegna con Alibaba (stessa chiave di Qwen) UNA
@@ -28,7 +29,7 @@ import jpeg from 'npm:jpeg-js@0.4.4';
 import UPNG from 'npm:upng-js@2.1.0';
 import { giornoRoma, isoDi, type Meteo, numeroGiorno, scena } from './scena.ts';
 
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 const DAL = '2027-01-01';
 const BUCKET = 'solstizio-carte';
 const MODELLO = '@cf/black-forest-labs/flux-2-klein-9b';
@@ -114,7 +115,7 @@ Deno.serve(async (req) => {
   let giorno = '';
   try {
     const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const body = await req.json().catch(() => ({})) as { giorno?: string; forza?: boolean; prova?: string; pronta?: string };
+    const body = await req.json().catch(() => ({})) as { giorno?: string; forza?: boolean; prova?: string; pronta?: string; fissa?: boolean };
     const oggi = giornoRoma(new Date());
     if (body.prova) {
       if (!/^[a-z0-9.-]+$/.test(body.prova) || !/^\d{4}-\d{2}-\d{2}$/.test(body.giorno ?? '')) return json({ ok: false, error: 'prova non valida' }, 400);
@@ -132,7 +133,7 @@ Deno.serve(async (req) => {
       const { data: f, error: ef } = await sb.storage.from(BUCKET).download(body.pronta);
       if (ef || !f) throw new Error(`Storage: ${ef?.message ?? 'file mancante'}`);
       const { img, tipo } = inJpeg(new Uint8Array(await f.arrayBuffer()));
-      const percorso = `pronte/${body.giorno}.${tipo === 'image/jpeg' ? 'jpg' : 'png'}`;
+      const percorso = `${body.fissa === true ? 'fisse' : 'pronte'}/${body.giorno}.${tipo === 'image/jpeg' ? 'jpg' : 'png'}`;
       const { error: ep } = await sb.storage.from(BUCKET).upload(percorso, img, { contentType: tipo, upsert: true });
       if (ep) throw new Error(`Storage: ${ep.message}`);
       return json({ ok: true, version: VERSION, percorso, byte: img.length });
@@ -157,7 +158,17 @@ Deno.serve(async (req) => {
     const s = scena(giorno, meteo ?? { codice: null, min: null, max: null, media: null, nuvole: null, neve: null });
     const base = { giorno, luogo: s.luogo, didascalia: s.didascalia, meteo, prompt: s.prompt, modello: MODELLO };
     let img: Uint8Array | null = null, tipo = 'image/jpeg';
-    {
+    const messaDaParte = async (dove: 'fisse' | 'pronte') => {
+      const { data: l, error: el } = await sb.storage.from(BUCKET).list(dove, { search: giorno });
+      if (el) throw new Error(`Storage: ${el.message}`);
+      if (!l?.length) return;
+      const { data: f, error: ef } = await sb.storage.from(BUCKET).download(`${dove}/${l[0].name}`);
+      if (ef || !f) throw new Error(`Storage: ${ef?.message ?? 'file mancante'}`);
+      img = new Uint8Array(await f.arrayBuffer()); tipo = l[0].name.endsWith('.png') ? 'image/png' : 'image/jpeg'; base.modello = 'pronta';
+    };
+    // Se la fissa c'è ma non si legge ci si ferma e si riprova fra un'ora: non deve uscirne un'altra.
+    if (!body.forza) await messaDaParte('fisse');
+    if (!img) {
       // Ogni nuovo tentativo cambia seme: rifare lo stesso darebbe la stessa immagine.
       const seme = s.seme + (body.forza ? Date.now() % 100000 : tentativi);
       try { img = await disegna(s.prompt, seme); }
@@ -165,9 +176,7 @@ Deno.serve(async (req) => {
         let esterno = !!(e1 as { esterno?: boolean }).esterno, motivo = (e1 as Error).message;
         const attesa = !body.forza && new Date().toISOString().slice(0, 10) < giorno;
         if (!attesa && !body.forza) {
-          const { data: pronte } = await sb.storage.from(BUCKET).list('pronte', { search: giorno });
-          const { data: f } = pronte?.length ? await sb.storage.from(BUCKET).download(`pronte/${pronte[0].name}`) : { data: null };
-          if (f) { img = new Uint8Array(await f.arrayBuffer()); tipo = pronte![0].name.endsWith('.png') ? 'image/png' : tipo; base.modello = 'pronta'; }
+          try { await messaDaParte('pronte'); } catch (e) { console.error(giorno, e); }
         }
         const { data: sue, error: es } = await sb.from('slz_carte').select('creata_il').eq('modello', ALIBABA).not('percorso', 'is', null).order('creata_il', { ascending: false }).limit(1);
         const gia = !!es || (!!sue?.length && giornoRoma(new Date(sue[0].creata_il)) === oggi);
