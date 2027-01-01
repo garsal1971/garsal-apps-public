@@ -1,5 +1,5 @@
 // ============================================================
-// solstizio-carta v1.0.0 — la carta del giorno dell'app Solstizio
+// solstizio-carta v1.1.0 — la carta del giorno dell'app Solstizio
 //
 // Chi la chiama: il job pg_cron 'solstizio-carta', ogni ora (solo service role).
 // Se la carta di oggi (ora di Roma) c'è già, recupera al più UN giorno mancante degli ultimi
@@ -10,13 +10,16 @@
 //    A quota finita Cloudflare risponde con un errore (4006) e non addebita: si riprova dopo.
 // ⚠️ Una carta che c'è non si rifà mai, salvo {"giorno": "AAAA-MM-GG", "forza": true}.
 //
-// Secrets: CLOUDFLARE_AI_TOKEN (permesso Workers AI), CLOUDFLARE_ACCOUNT_ID.
+// ⚠️ {"prova": "<modello Alibaba>", "giorno"} disegna con Alibaba (stessa chiave di Qwen) UNA
+//    immagine in prova/ nel bucket, senza toccare slz_carte: serve a guardarne lo stile. Può costare.
+//
+// Secrets: CLOUDFLARE_AI_TOKEN (permesso Workers AI), CLOUDFLARE_ACCOUNT_ID, DASHSCOPE_API_KEY.
 // ============================================================
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { giornoRoma, isoDi, type Meteo, numeroGiorno, scena } from './scena.ts';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const DAL = '2027-01-01';
 const BUCKET = 'solstizio-carte';
 const MODELLO = '@cf/black-forest-labs/flux-2-klein-9b';
@@ -59,13 +62,45 @@ async function disegna(prompt: string, seme: number): Promise<Uint8Array> {
   return Uint8Array.from(atob(img), (c) => c.charCodeAt(0));
 }
 
+// Alibaba Model Studio: la chiamata è sincrona e torna un indirizzo temporaneo, da scaricare subito.
+async function disegnaAlibaba(modello: string, prompt: string, seme: number): Promise<{ img: Uint8Array; tipo: string }> {
+  const chiave = Deno.env.get('DASHSCOPE_API_KEY');
+  if (!chiave) throw new Error('manca il Secret DASHSCOPE_API_KEY');
+  const base = new URL(Deno.env.get('DASHSCOPE_BASE_URL') || 'https://dashscope-intl.aliyuncs.com').origin;
+  const r = await fetch(`${base}/api/v1/services/aigc/multimodal-generation/generation`, {
+    method: 'POST', headers: { Authorization: `Bearer ${chiave.trim()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: modello,
+      input: { messages: [{ role: 'user', content: [{ text: prompt }] }] },
+      parameters: { size: '832*1248', prompt_extend: false, seed: seme % 2147483647 },
+    }),
+    signal: AbortSignal.timeout(110000),
+  });
+  const j = await r.json().catch(() => null);
+  const url = j?.output?.choices?.[0]?.message?.content?.find((c: { image?: string }) => c.image)?.image;
+  if (!url) throw new Error(`Alibaba HTTP ${r.status}: ${j?.code ?? ''} ${j?.message ?? 'risposta senza immagine'}`);
+  const f = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  if (!f.ok) throw new Error(`Alibaba, immagine: HTTP ${f.status}`);
+  return { img: new Uint8Array(await f.arrayBuffer()), tipo: (f.headers.get('content-type') || 'image/png').split(';')[0] };
+}
+
 Deno.serve(async (req) => {
   if (ruolo(req) !== 'service_role') return json({ ok: false, error: 'non autorizzato' }, 401);
   let giorno = '';
   try {
     const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    const body = await req.json().catch(() => ({})) as { giorno?: string; forza?: boolean };
+    const body = await req.json().catch(() => ({})) as { giorno?: string; forza?: boolean; prova?: string };
     const oggi = giornoRoma(new Date());
+    if (body.prova) {
+      if (!/^[a-z0-9.-]+$/.test(body.prova) || !/^\d{4}-\d{2}-\d{2}$/.test(body.giorno ?? '')) return json({ ok: false, error: 'prova non valida' }, 400);
+      giorno = body.giorno!;
+      const s = scena(giorno, await meteoDi(giorno));
+      const { img, tipo } = await disegnaAlibaba(body.prova, s.prompt, s.seme);
+      const percorso = `prova/${giorno}-${body.prova}-${Date.now().toString(36)}.${tipo === 'image/jpeg' ? 'jpg' : 'png'}`;
+      const { error: ep } = await sb.storage.from(BUCKET).upload(percorso, img, { contentType: tipo });
+      if (ep) throw new Error(`Storage: ${ep.message}`);
+      return json({ ok: true, version: VERSION, prova: body.prova, giorno, luogo: s.luogo, percorso, byte: img.length, lunghezza_prompt: s.prompt.length });
+    }
     if (body.giorno && (!/^\d{4}-\d{2}-\d{2}$/.test(body.giorno) || body.giorno > oggi)) return json({ ok: false, error: 'giorno non valido' }, 400);
     const candidati = body.giorno ? [body.giorno] : [...Array(8)].map((_, i) => isoDi(numeroGiorno(oggi) - i)).filter((d) => d >= DAL);
     if (!candidati.length) return json({ ok: true, version: VERSION, nota: `si comincia il ${DAL}` });
