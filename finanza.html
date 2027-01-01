@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GarsalFinanza v1.56.0</title>
+  <title>GarsalFinanza v1.57.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&family=Darker+Grotesque:wght@700&display=swap" rel="stylesheet" />
@@ -504,6 +504,7 @@
         <button class="nav-item"        data-action="nav" data-view="fondi">🤝 Fondi</button>
         <button class="nav-item"        data-action="nav" data-view="prodotti">📋 Prodotti</button>
         <button class="nav-item"        data-action="nav" data-view="prezzi">🏷️ Prezzi</button>
+        <button class="nav-item"        data-action="nav" data-view="sotto-occhio">👀 Sotto Occhio</button>
       </div>
 
       <div class="nav-sublabel">Asset</div>
@@ -596,6 +597,7 @@
       <div id="view-conto-risparmio"    class="view"></div>
       <div id="view-prodotti"           class="view"></div>
       <div id="view-prezzi"             class="view"></div>
+      <div id="view-sotto-occhio"       class="view"></div>
       <div id="view-analisi-costi"      class="view"></div>
       <div id="view-configurazione"     class="view"></div>
       <div id="view-tag-config"         class="view"></div>
@@ -640,8 +642,8 @@
 /* ── Config ─────────────────────────────────────────────────── */
 function isoLocaleData(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
-const APP_VERSION = 'v1.56.0';
-const APP_BUILD   = '2026-12-28T00:09:25Z';
+const APP_VERSION = 'v1.57.0';
+const APP_BUILD   = '2027-01-01T17:26:04Z';
 const _IS_DEV     = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const SUPABASE_URL      = 'https://jajlmmdsjlvzgcxiiypk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImphamxtbWRzamx2emdjeGlpeXBrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTU0NjYsImV4cCI6MjA4NTUzMTQ2Nn0.ikaipwxOvIn43epayQ4mSZQkXtin3aaGEPouafwJFxU';
@@ -883,7 +885,7 @@ async function loadAll() {
   S.bankConnections   = bankConnections;
   S.institutions      = institutions;
   await Promise.all([loadPosizioni(), loadQuoteFondi(), loadSaldi(), loadCrediti()]);
-  await Promise.all([loadPending(), loadProventi()]);
+  await Promise.all([loadPending(), loadProventi(), loadWatchlist()]);
   if (tagCats.length === 0) {
     await Promise.all(DEFAULT_TAG_CATS.map(tc => sbIns('fnz_tag_categories', { ...tc, user_id: S.session.user.id })));
     S.tagCats = await sbQ('fnz_tag_categories', 'select=*&order=name.asc');
@@ -891,6 +893,7 @@ async function loadAll() {
   await loadPricesFromCache();
   await caricaPriceHistory();
   computePricesFromHistory();
+  await completaWatchlist();
   S.dashboardSnapshots = await sbQ(
     'fnz_dashboard_snapshots',
     'select=snapshot_date,patrimonio_netto,portafogli_totali,asset_totali,debiti_totali,updated_at&order=snapshot_date.asc'
@@ -935,10 +938,11 @@ async function reload() {
   S.bankConnections   = bankConnections;
   S.institutions      = institutions;
   await Promise.all([loadPosizioni(), loadQuoteFondi(), loadSaldi(), loadCrediti()]);
-  await Promise.all([loadPending(), loadProventi()]);
+  await Promise.all([loadPending(), loadProventi(), loadWatchlist()]);
   await loadPricesFromCache();
   await caricaPriceHistory();
   computePricesFromHistory();
+  await completaWatchlist();
   S.dashboardSnapshots = await sbQ(
     'fnz_dashboard_snapshots',
     'select=snapshot_date,patrimonio_netto,portafogli_totali,asset_totali,debiti_totali,updated_at&order=snapshot_date.asc'
@@ -8319,6 +8323,213 @@ async function openPriceDetailModal(symbol) {
     });
   }
 }
+/* ══════════════ 👀 SOTTO OCCHIO ════════════════════════════════
+   I titoli da seguire, posseduti o no (fnz_watchlist). Ognuno è una riga di fnz_products:
+   è da lì che get-prices sa quali prezzi leggere.
+   ⚠️ prezzo_iniziale NULL = prezzo non ancora letto (un titolo nuovo): lo scrive
+   completaWatchlist appena un prezzo c'è. Finché manca, la variazione è «—» e non zero. */
+async function loadWatchlist() {
+  try { S.watchlist = await sbQ('fnz_watchlist', 'select=*&order=aggiunto_il.desc,created_at.desc'); S.watchErr = null; }
+  catch (e) { console.warn('Sotto occhio non letto:', e); S.watchlist = []; S.watchErr = e.message; }
+}
+async function completaWatchlist() {
+  for (const w of S.watchlist || []) {
+    if (w.prezzo_iniziale != null) continue;
+    const prezzo = S.prices[S.products.find(p => p.id === w.product_id)?.symbol]?.price;
+    if (!(prezzo > 0)) continue;
+    try {
+      // Il filtro is.null: un'altra scheda può averlo già scritto, e il primo prezzo resta quello.
+      const [riga] = await sbUpd('fnz_watchlist', `id=eq.${w.id}&prezzo_iniziale=is.null`, { prezzo_iniziale: prezzo });
+      if (riga) w.prezzo_iniziale = riga.prezzo_iniziale;
+    } catch (e) { console.warn('Prezzo iniziale non scritto:', e); }
+  }
+}
+// Lo storico dei grafichini (3 mesi), dei soli titoli in lista che non si sono ancora letti.
+async function caricaStoricoWatch(simboli) {
+  S.watchStorico = S.watchStorico || new Map();
+  const mancano = simboli.filter(x => !S.watchStorico.has(x));
+  if (!mancano.length) return;
+  mancano.forEach(x => S.watchStorico.set(x, []));
+  try {
+    const da = isoLocaleData(new Date(Date.now() - 92 * 864e5));
+    const elenco = mancano.map(x => `"${x.replace(/"/g, '')}"`).join(',');
+    const righe = await sbQTutto('fnz_price_history',
+      `symbol=in.(${encodeURIComponent(elenco)})&price_date=gte.${da}&select=symbol,price_date,price&order=price_date.asc,symbol.asc`);
+    const visti = new Set();
+    for (const h of righe) {
+      const k = h.symbol + '|' + h.price_date, v = parseFloat(h.price);
+      if (visti.has(k) || !Number.isFinite(v)) continue;
+      visti.add(k);
+      S.watchStorico.get(h.symbol)?.push({ d: h.price_date, v });
+    }
+    if (S.view === 'sotto-occhio') renderWatchlist();
+  } catch (e) { console.warn('Storico non letto:', e); mancano.forEach(x => S.watchStorico.delete(x)); }
+}
+function renderWatchlist() {
+  const righe = (S.watchlist || []).map(w => ({ w, p: S.products.find(x => x.id === w.product_id) })).filter(x => x.p);
+  const storico = S.watchStorico || new Map();
+  setHtml('view-sotto-occhio', `
+    <div class="view-header">
+      <div><h2 class="page-title">👀 Sotto occhio</h2><p class="page-sub">I titoli da seguire, anche se non li hai. Tocca un titolo per il grafico.</p></div>
+      <div class="hstack gap-8">
+        <button class="btn btn-sm btn-outline" data-action="refresh-prices">⟳ Aggiorna prezzi</button>
+        <button class="btn btn-sm btn-primary" data-action="watch-new">+ Aggiungi titolo</button>
+      </div>
+    </div>
+    ${S.watchErr ? `<div class="empty-state"><div class="empty-icon">⚠️</div><p>Lista non letta: ${esc(S.watchErr)}</p></div>`
+    : righe.length === 0 ? `<div class="empty-state"><div class="empty-icon">👀</div><p>Nessun titolo sotto occhio.</p></div>`
+    : `<div class="card"><div class="table-wrap"><table class="table">
+        <thead><tr><th></th><th>Titolo</th><th>Prezzo</th><th>Oggi</th><th>Da inserimento</th><th>3 mesi</th></tr></thead>
+        <tbody>${righe.map(({ w, p }) => {
+          const pd = S.prices[p.symbol];
+          const ini = w.prezzo_iniziale != null ? parseFloat(w.prezzo_iniziale) : null;
+          const pct = ini && pd?.price != null ? (pd.price - ini) / ini * 100 : null;
+          return `<tr style="cursor:pointer" data-action="watch-open" data-product-id="${p.id}">
+            <td><div class="hstack gap-4">
+              <button class="btn-icon" data-action="watch-edit" data-id="${w.id}" title="Modifica nota">✎</button>
+              <button class="btn-icon btn-icon-danger" data-action="watch-del" data-id="${w.id}" title="Togli dalla lista">✕</button>
+            </div></td>
+            <td style="min-width:150px"><span class="mono fw-600">${esc(p.symbol)}</span> ${assetBadge(p.asset_type)}${infoProdotto(p)}
+              <div class="text-sm">${esc(p.name)}</div>
+              ${w.nota ? `<div class="text-muted text-sm" style="white-space:pre-wrap;overflow-wrap:anywhere">📝 ${esc(w.nota)}</div>` : ''}</td>
+            <td class="mono fw-600">${pd ? fmtEURc(pd.price) : S.watchCerco ? '<span class="text-muted text-sm">cerco…</span>' : '<span class="text-muted text-sm">nessun prezzo</span>'}</td>
+            <td class="mono ${pnlCls(pd?.change_pct ?? null)}">${fmtPct(pd?.change_pct)}</td>
+            <td class="mono ${pnlCls(pct)}">${fmtPct(pct)}<div class="text-muted text-sm">${ini != null ? fmtEURc(ini) + ' · ' : ''}${fmtDate(w.aggiunto_il)}</div></td>
+            <td class="spark-cell">${sparklineHtml(p.symbol, storico)}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div></div>`}`);
+  caricaStoricoWatch(righe.map(x => x.p.symbol));
+}
+function openWatchTitolo(productId) {
+  const p = S.products.find(x => x.id === productId);
+  if (!p) return;
+  const txs = S.transactions.filter(t => t.product_id === productId);
+  openModal(`${esc(p.symbol)} · ${esc(p.name)}`, `
+    ${p.description ? `<div class="text-muted text-sm" style="margin-bottom:12px">${esc(p.description)}</div>` : ''}
+    ${graficoPosizioneHtml(productId)}`);
+  if (!txs.length) $('pos-tx-info').textContent = '';   // senza transazioni non c'è nessun pallino da spiegare
+  disegnaGraficoPosizione(productId, txs);
+}
+const WATCH_TIPI = [['stock', 'Azione'], ['etf', 'ETF'], ['bond', 'Obbligazione'], ['crypto', 'Crypto'], ['fund', 'Fondo'], ['other', 'Altro']];
+function openWatchModal() {
+  const gia = new Set((S.watchlist || []).map(w => w.product_id));
+  const liberi = S.products.filter(p => !gia.has(p.id));
+  openModal('👀 Aggiungi un titolo', `
+    <form id="modal-form">
+      <div class="form-group">
+        <label class="form-label">Titolo</label>
+        <select name="product_id" class="form-input form-select" id="watch-prod">
+          <option value="">➕ Titolo nuovo…</option>
+          ${liberi.map(p => `<option value="${p.id}">${esc(p.name)} (${esc(p.symbol)})</option>`).join('')}
+        </select>
+      </div>
+      <fieldset id="watch-nuovo" style="border:0;min-width:0">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Simbolo * <span class="text-muted text-sm">(es. ENI.MI, AAPL, VWCE.DE)</span></label>
+            <input name="symbol" class="form-input mono" required placeholder="ENI.MI" style="text-transform:uppercase" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nome *</label>
+            <input name="name" class="form-input" required placeholder="Eni SpA" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">ISIN <span class="text-muted text-sm">(facoltativo, ma aiuta a trovare il prezzo di ETF e obbligazioni)</span></label>
+          <input name="isin" class="form-input mono" maxlength="12" style="text-transform:uppercase" />
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label class="form-label">Tipo</label>
+            <select name="asset_type" class="form-input form-select">${WATCH_TIPI.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Valuta</label>
+            <select name="currency" class="form-input form-select">${VALUTE_TX.map(c => `<option>${c}</option>`).join('')}</select>
+          </div>
+        </div>
+        <p class="text-muted text-sm mb-12">Viene aggiunto anche a 📋 Prodotti: è da lì che si leggono i prezzi.</p>
+      </fieldset>
+      <div class="form-group">
+        <label class="form-label">Nota <span class="text-muted text-sm">(perché lo segui)</span></label>
+        <textarea name="nota" class="form-input" rows="2"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-action="close-modal">Annulla</button>
+        <button type="submit" class="btn btn-primary">Aggiungi</button>
+      </div>
+    </form>`, async data => {
+    let prod = S.products.find(p => p.id === data.product_id);
+    if (!prod) {
+      const symbol = data.symbol.trim().toUpperCase(), name = data.name.trim();
+      const isin = (data.isin || '').trim().toUpperCase() || null;
+      if (!symbol || !name) throw new Error('scrivi simbolo e nome del titolo.');
+      // Un titolo che c'è già si riusa: due prodotti uguali sarebbero due prezzi da tenere.
+      prod = S.products.find(p => p.symbol.toUpperCase() === symbol || (isin && p.isin === isin));
+      if (!prod) {
+        prod = await sbIns('fnz_products', { user_id: S.session.user.id, symbol, name, isin,
+          asset_type: data.asset_type, currency: data.currency, exchange: '', tags: {} });
+        S.products.push(prod);   // se il passo dopo fallisce, riprovando si ritrova questo
+      }
+    }
+    if (S.watchlist.some(w => w.product_id === prod.id)) throw new Error(`${prod.symbol} è già sotto occhio.`);
+    const prezzo = S.prices[prod.symbol]?.price;
+    const riga = await sbIns('fnz_watchlist', { user_id: S.session.user.id, product_id: prod.id,
+      aggiunto_il: isoLocaleData(new Date()), prezzo_iniziale: prezzo > 0 ? prezzo : null, nota: (data.nota || '').trim() || null });
+    S.watchlist.unshift(riga);
+    closeModal();
+    if (!(prezzo > 0)) cercaPrezzoWatch();   // può durare un minuto: la finestra non aspetta
+    if (S.view === 'sotto-occhio') renderWatchlist();
+  });
+  const sel = $('watch-prod'), box = $('watch-nuovo');
+  sel.addEventListener('change', () => { box.disabled = !!sel.value; box.style.display = sel.value ? 'none' : ''; });
+}
+async function cercaPrezzoWatch() {
+  S.watchCerco = (S.watchCerco || 0) + 1;
+  try {
+    await refreshPrices();
+    await caricaPriceHistory();
+    computePricesFromHistory();
+    await completaWatchlist();
+    S.watchStorico = null;
+  } catch (e) { console.warn('Prezzo del titolo nuovo:', e); }
+  S.watchCerco--;
+  if (S.view === 'sotto-occhio') renderWatchlist();
+}
+function openWatchNotaModal(id) {
+  const w = S.watchlist.find(x => x.id === id);
+  if (!w) return;
+  const p = S.products.find(x => x.id === w.product_id);
+  openModal(`Nota: ${esc(p?.symbol || '')}`, `
+    <form id="modal-form">
+      <div class="form-group">
+        <label class="form-label">Perché lo segui</label>
+        <textarea name="nota" class="form-input" rows="4">${esc(w.nota || '')}</textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-action="close-modal">Annulla</button>
+        <button type="submit" class="btn btn-primary">Salva</button>
+      </div>
+    </form>`, async data => {
+    const nota = (data.nota || '').trim() || null;
+    await sbUpd('fnz_watchlist', `id=eq.${w.id}`, { nota });
+    w.nota = nota;
+    closeModal(); renderWatchlist();
+  });
+}
+async function eliminaWatch(id, btn) {
+  const w = S.watchlist.find(x => x.id === id);
+  if (!w) return;
+  const p = S.products.find(x => x.id === w.product_id);
+  if (!confirm(`Togliere ${p?.symbol || 'il titolo'} da «Sotto occhio»?\n\nIl titolo resta in Prodotti, e portafogli e transazioni non cambiano.`)) return;
+  btn.disabled = true;
+  try {
+    await sbDel('fnz_watchlist', `id=eq.${id}`);
+    S.watchlist = S.watchlist.filter(x => x.id !== id);
+    renderWatchlist();
+  } catch (e) { btn.disabled = false; alert('Errore: ' + e.message); }
+}
 function renderImpostazioni() {
   const u = S.session.user;
   setHtml('view-impostazioni', `
@@ -10532,6 +10743,7 @@ function render() {
     case 'conto-risparmio':    renderContoRisparmio();     break;
     case 'configurazione':     renderConfigurazione();     break;
     case 'prezzi':             renderPrezzi();             break;
+    case 'sotto-occhio':       renderWatchlist();          break;
     case 'prodotti':           renderProdotti();           break;
     case 'analisi-costi':      caOpen($('view-analisi-costi')); break;
     case 'tag-config':         renderTagConfig();          break;
@@ -10845,6 +11057,10 @@ document.addEventListener('click', async e => {
       // Toccandola resta aperto: sul telefono non c'è nessun «esce col mouse».
       if (prodTipFisso === t) chiudiProdTip(); else { prodTipFisso = t; mostraProdTip(t); }
       break;
+    case 'watch-new':       openWatchModal(); break;
+    case 'watch-edit':      openWatchNotaModal(t.dataset.id); break;
+    case 'watch-del':       eliminaWatch(t.dataset.id, t); break;
+    case 'watch-open':      openWatchTitolo(t.dataset.productId); break;
     case 'new-product':     openNewProductModal(); break;
     case 'edit-product':    openNewProductModal(t.dataset.id); break;
     case 'new-tagcat':      openTagCatModal(); break;
@@ -10899,6 +11115,7 @@ document.addEventListener('click', async e => {
       await refreshPrices();
       await caricaPriceHistory();
       computePricesFromHistory();
+      await completaWatchlist();
       render();
       break;
     case 'del-portfolio':
